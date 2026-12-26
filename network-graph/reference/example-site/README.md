@@ -4,7 +4,7 @@ These files are adapted from the ones that run WIP Computer Network Graph and Pl
 
 | File | What it does |
 |---|---|
-| `js/connections-claude-opus-5-5.js` | The graph viewer: plain SVG and JavaScript, no libraries. |
+| `../../network-graph.js` | The graph viewer: plain SVG and JavaScript, no libraries. |
 | `scripts/build-graph-claude-opus-5-5.mjs` | The graph build: reads the site's content and writes `graph.json`. |
 | `data/graph-example.json` | A small made-up example of the output: one dot (Northwind Audio) and what links to it from the site and public sources, each line with its source. Every name and source in it is invented. |
 | `scripts/fetch-tracklists.mjs` | Playlist Insights, step 1: each playlist's tracks from its public Apple Music page. |

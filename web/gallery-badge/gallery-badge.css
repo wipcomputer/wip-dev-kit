@@ -1,11 +1,4 @@
-/* Gallery badge styles. MIT License. Copyright (c) 2026 WIP Computer, Inc. Part of WIP Computer Dev Kit.
-   Copied from the source site's index.html at commit 816eebe, unchanged except that the site's own names became generic (see AGENTS.md). The picture link around the badge must be position: relative
-   (the site does it for .home-art-pic and .credit-entry .ce-cover.is-lead). */
-
-    /* The gallery badge: a quiet, translucent circle in the corner whose mark slowly turns from a stack of pictures into a
-       play button and back, so it's clear the picture opens a gallery you can play through. Reusable: window.SITE_API.galleryBadge(). */
-    .credit-entry .ce-cover.is-lead { position: relative; }
-    .gallery-badge { position: absolute; right: 12px; bottom: 12px; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-      background: rgba(0,0,0,.26); color: rgba(255,255,255,.92); pointer-events: none; }
-    .gallery-badge svg { width: 18px; height: 18px; overflow: visible; }
-    @media (prefers-reduced-motion: reduce) { .gallery-badge animate { display: none; } }
+/* WIP Computer Dev Kit v1.0.0 | MIT License | Copyright (c) 2026 WIP Computer, Inc. */
+.gallery-badge { position: absolute; right: 12px; bottom: 12px; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,.26); color: rgba(255,255,255,.92); pointer-events: none; }
+.gallery-badge svg { width: 18px; height: 18px; overflow: visible; }

@@ -7,7 +7,3 @@
        change it later in one place (and the rem sizes follow the root). */
     :root { --ts: 1; } html { font-size: calc(16px * var(--ts)); }
     @media (max-width: 833px) { :root { --ts: 1.06; } }
-
-/* Examples, as the site writes them: */
-.example-label { font-size: calc(12px * var(--ts, 1)); }
-.example-title { font: 600 calc(15px * var(--ts, 1))/1.25 var(--font-sans); }

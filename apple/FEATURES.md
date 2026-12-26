@@ -3,13 +3,7 @@
 
 For people and agents. Every web feature the kit gives you today, one line each, with the file it lives in. How to add it to a site: [tools/web-player/SKILL.md](tools/web-player/SKILL.md). What each element looks like and why: [DESIGN.md](DESIGN.md).
 
-Paths are short. They all sit under `tools/web-player/reference/example-site/`:
-
-- `player.js` is `js/player.js`
-- `player.css` is `css/player.css`
-- `player.html` is the pop-out player page
-- `fetch-previews.mjs` and `make-musickit-token.mjs` are in `scripts/`
-- `musickit-config.js` is `js/musickit-config.js`
+The tables use short names for files under `tools/web-player/`. `player.js` and `player.css` mean `player/aptik-player.js` and `player/aptik-player.css`. The examples open the same page with `?popout` for the player window. Optional catalog and token tools live in `integrations/scripts/`.
 
 "Phone" means the phone player: a touch screen with no hover, or any window narrower than 834 px (`(hover: none) and (pointer: coarse), (max-width: 833px)`). "Desktop" means everything else.
 
@@ -17,7 +11,7 @@ The three players: the embedded player (the track lists in a page), the mini pla
 
 ## The module (start here)
 
-These sit under `tools/web-player/`. Every feature below now runs from `player/aptik-player.js` and `player/aptik-player.css`, the same two files the working site loads; `player.js` and `player.css` in the tables are the older hand-synced copy of the same code.
+These sit under `tools/web-player/`. Every feature below now runs from `player/aptik-player.js` and `player/aptik-player.css`, the same two files the working site loads.
 
 | Feature | Where |
 |---|---|
@@ -102,17 +96,17 @@ These sit under `tools/web-player/`. Every feature below now runs from `player/a
 
 | Feature | Where |
 |---|---|
-| Desktop: a pop-up window (`player.html?album=ID&i=N`, 440 by 760) for one album or playlist. | `player.js` (`openBig`), `player.html` |
-| Opened from the bar, it is a remote: the music keeps playing in the page, so switching never stops it. | `player.html`, `player.js` (`SITE_API.player`) |
-| Opened alone, it plays the previews by itself. | `player.html` |
-| It plays a song hosted on the site too (`?audio=`, a relative path on the site only). | `player.html`, `player.js` (`specOf`) |
+| Desktop: a pop-up window (`the pop-out page?album=ID&i=N`, 440 by 760) for one album or playlist. | `player.js` (`openBig`), `the pop-out page` |
+| Opened from the bar, it is a remote: the music keeps playing in the page, so switching never stops it. | `the pop-out page`, `player.js` (`AptikPlayback.player`) |
+| Opened alone, it plays the previews by itself. | `the pop-out page` |
+| It plays a song hosted on the site too (`?audio=`, a relative path on the site only). | `the pop-out page`, `player.js` (`specOf`) |
 | It follows the page: play another album, mix or playlist and the open window reloads with it. | `player.js` (`syncBig`) |
-| Drawn like the bar: cover, title, deck with progress and times, repeat, previous, play, next, volume, then the track rows. | `player.html` |
-| Small player hands the track back to the bar at the same moment and closes the window. | `player.html`, `player.js` (`miniPlay`) |
+| Drawn like the bar: cover, title, deck with progress and times, repeat, previous, play, next, volume, then the track rows. | `the pop-out page` |
+| Small player hands the track back to the bar at the same moment and closes the window. | `the pop-out page`, `player.js` (`miniPlay`) |
 | The bar steps aside while the window is open and comes back when it closes. | `player.js` (`backToSmall`), `player.css` (`.is-big`) |
-| Repeat and volume work the bar's own controls, so both players agree. | `player.html` |
-| Previous and next go grey at the ends, as on the bar. | `player.html` (`paintEnds`) |
-| A hosted song shows no sign-in and no Apple Music words. | `player.html` |
+| Repeat and volume work the bar's own controls, so both players agree. | `the pop-out page` |
+| Previous and next go grey at the ends, as on the bar. | `the pop-out page` (`paintEnds`) |
+| A hosted song shows no sign-in and no Apple Music words. | `the pop-out page` |
 
 ## Pop-out player: phone sheet
 
@@ -169,7 +163,7 @@ These sit under `tools/web-player/`. Every feature below now runs from `player/a
 | The page behind does not scroll while it is open; the sheet does. | `player.js` |
 | It closes by itself when playback stops for good. | `player.js` (`nowPaint`) |
 | Covers: `playerArt`, then Apple's artwork, else the entry's own cover, else a dark square with a music note. | `player.js` (`artOf`) |
-| Desktop: the same sheet, in a phone-wide column (440 px), through `SITE_API.openPlayer()`; the bar hides until it closes. | `player.css`, `player.js` |
+| Desktop: the same sheet, in a phone-wide column (440 px), through `AptikPlayback.openPlayer()`; the bar hides until it closes. | `player.css`, `player.js` |
 
 ## Playback
 
@@ -178,14 +172,14 @@ These sit under `tools/web-player/`. Every feature below now runs from `player/a
 | 30-second previews from Apple's public catalog, for anyone, with no account. | `player.js`, `fetch-previews.mjs` |
 | A preview reads "Title (preview)"; signed in, or a song hosted on the site, the title alone. | `player.js` (`shownTitle`) |
 | Always in order, no shuffle. An old saved shuffle setting is cleared. | `player.js` |
-| Repeat cycles off, the list, one. A one-track list offers only off and one. Remembered. | `player.js` (`player-repeat`), `player.html` |
+| Repeat cycles off, the list, one. A one-track list offers only off and one. Remembered. | `player.js` (`player-repeat`), `the pop-out page` |
 | Previous and next go grey by position on the bar, the pill and the sheet. Greyed, not disabled, so a hold still scrubs. | `player.js` (`paintModes`) |
-| Hold previous or next to scrub back or forward, faster the longer it is held. A quick press still changes track. | `player.js` (`holdScrub`), `player.html` |
+| Hold previous or next to scrub back or forward, faster the longer it is held. A quick press still changes track. | `player.js` (`holdScrub`), `the pop-out page` |
 | After five minutes paused with nobody using the site, the mini player resets. Sign-in stays; an open pop-out is left alone. | `player.js` (`idleCheck`) |
 | Volume on the desktop bar: an upright capsule over the speaker, below the bar when it is near the top. | `player.js`, `player.css` (`.mp-volcard`) |
-| A click on the speaker mutes; another brings the level back. The saved level stays as it was. | `player.js`, `player.html` |
-| The mouse wheel changes the volume. The level is remembered. | `player.js` (`player-volume`), `player.html` |
-| No volume control on phones (a web page cannot set it on iOS). | `player.css`, `player.html` |
+| A click on the speaker mutes; another brings the level back. The saved level stays as it was. | `player.js`, `the pop-out page` |
+| The mouse wheel changes the volume. The level is remembered. | `player.js` (`player-volume`), `the pop-out page` |
+| No volume control on phones (a web page cannot set it on iOS). | `player.css`, `the pop-out page` |
 | Tracks hosted on the site stream in 20-second pieces through Media Source, about a minute ahead. | `player.js` (`attach`) |
 | Safari plays an AAC piece list natively; where nothing streams, the pieces play back to back. | `player.js` |
 | MP3 pieces kept exactly as the original, or AAC in fMP4. | `player.js`, `tools/web-player/SKILL.md` |
@@ -195,23 +189,23 @@ These sit under `tools/web-player/`. Every feature below now runs from `player/a
 
 | Feature | Where |
 |---|---|
-| Sign in with Apple Music on the bar and the pop-out window: full tracks, in order. | `player.js` (`signIn`), `player.html` |
+| Sign in with Apple Music on the bar and the pop-out window: full tracks, in order. | `player.js` (`signIn`), `the pop-out page` |
 | Phone: Connect to Apple Music under the controls in the sheet, one line, its icon level with the words. | `player.js` (`.ps-connect`) |
-| One sign-in for both players. The pop-out window signs in, then the page picks it up. | `player.js`, `player.html` |
+| One sign-in for both players. The pop-out window signs in, then the page picks it up. | `player.js`, `the pop-out page` |
 | An earlier sign-in connects by itself on the next visit, without asking. It waits, paused, for a tap. | `player.js` (`signIn('silent')`) |
-| MusicKit loads ahead of time, so the click goes straight to Apple's window and is not blocked. | `player.js` (`loadMK`), `player.html` |
+| MusicKit loads ahead of time, so the click goes straight to Apple's window and is not blocked. | `player.js` (`loadMK`), `the pop-out page` |
 | Signed in, the person turns solid blue and its tooltip says so. | `player.js`, `player.css` (`.is-signed`) |
 | Signed in, a row in the same list moves Apple's queue; a different list builds a new one. | `player.js` (`mkGo`) |
 | Signed in, songs hosted on the site still play from the site. | `player.js` (`onApple`) |
 | Sign out from the blue person on the bar or Log Out in the ⋯ menu. The same track carries on as a preview, paused. | `player.js` (`signOut`, `amSignedNote`) |
-| Apple's own error box is off; a short note of the kit's own says what happened. | `player.js` (`suppressErrorDialog`, `amNote`), `player.html` |
+| Apple's own error box is off; a short note of the kit's own says what happened. | `player.js` (`suppressErrorDialog`, `amNote`), `the pop-out page` |
 | A sign-in says why when it fails, and confirms when it works. | `player.js` (`signInNow`) |
 | No token yet: sign-in is greyed with a "coming soon" note, and previews still play. | `player.js`, `musickit-config.js` |
 | A song hosted on the site hides every sign-in and Connect. | `player.js` (`is-hosted`), `player.css` |
 | Repeat and volume carry over to MusicKit. | `player.js` (`mkModes`) |
 | Makes the developer token on the person's own computer, from their key. 180 days. | `make-musickit-token.mjs` |
 | A published token names only https addresses with a real domain. `--dev` makes a one-day local token. | `make-musickit-token.mjs` |
-| A local token loads only on localhost or a `.local` address. | `player.html`, `make-musickit-token.mjs` |
+| A local token loads only on localhost or a `.local` address. | `the pop-out page`, `make-musickit-token.mjs` |
 
 ## Previews and track data
 
@@ -264,10 +258,10 @@ These sit under `tools/web-player/`. Every feature below now runs from `player/a
 | Feature | Where |
 |---|---|
 | Esc closes an open menu first, then the sheet. | `player.js` |
-| Space plays and pauses while the sheet is open (desktop), and in the pop-out window. | `player.js` (`sheetSpace`), `player.html` |
-| Left and Right arrows seek 5 seconds on every seek line. | `player.js`, `player.html` |
+| Space plays and pauses while the sheet is open (desktop), and in the pop-out window. | `player.js` (`sheetSpace`), `the pop-out page` |
+| Left and Right arrows seek 5 seconds on every seek line. | `player.js`, `the pop-out page` |
 | Enter or Space on a card's list button opens and closes its tracks. | `player.js` |
-| The volume slider takes the arrow keys. | `player.js`, `player.html` |
+| The volume slider takes the arrow keys. | `player.js`, `the pop-out page` |
 
 ## Accessibility
 
@@ -276,13 +270,13 @@ These sit under `tools/web-player/`. Every feature below now runs from `player/a
 | The bar is a labelled region ("Now playing"). | `player.js` |
 | The sheet is a modal dialog, inert and hidden from screen readers while closed. | `player.js` |
 | Focus moves into the sheet and goes back where it was on close (desktop). | `player.js` |
-| Seek lines are sliders with their current and total values. | `player.js`, `player.html` |
-| Every button has a label that follows its state (Play or Pause, Mute or Unmute, Repeat: off, all, one). | `player.js`, `player.html` |
-| Greyed ends carry `aria-disabled`. | `player.js`, `player.html` |
+| Seek lines are sliders with their current and total values. | `player.js`, `the pop-out page` |
+| Every button has a label that follows its state (Play or Pause, Mute or Unmute, Repeat: off, all, one). | `player.js`, `the pop-out page` |
+| Greyed ends carry `aria-disabled`. | `player.js`, `the pop-out page` |
 | The ⋯ and Share menus are `role="menu"` with menu items, and their buttons carry `aria-expanded`. | `player.js` |
 | The track list marks the playing track with `aria-current`. | `player.js` |
-| Visible focus rings on keyboard focus only. | `player.css`, `player.html` |
-| Every icon is drawn in the kit, share and the music-note mark included, with no Apple logos, symbols or fonts. | `player.js`, `player.html` |
+| Visible focus rings on keyboard focus only. | `player.css`, `the pop-out page` |
+| Every icon is drawn in the kit, share and the music-note mark included, with no Apple logos, symbols or fonts. | `player.js`, `the pop-out page` |
 
 ## Reduced motion
 
@@ -300,9 +294,9 @@ These sit under `tools/web-player/`. Every feature below now runs from `player/a
 |---|---|
 | Optional `--ts` on `:root` scales every font size. | `player.css` |
 | Classes on `<html>` for the site: `is-sheet-open`, `is-bar-resizing`, `am-can`. | `player.js` |
-| An API on `window.SITE_API`: `openPlayer`, `openTrack`, `cueTrack`, `miniPlay`, `signInNow`, `signOut`, `amNote`, `player.state()` and more. | `player.js` |
+| An API on `window.AptikPlayback`: `openPlayer`, `openTrack`, `cueTrack`, `miniPlay`, `signInNow`, `signOut`, `amNote`, `player.state()` and more. | `player.js` |
 | The mini player carries `data-hts-avoid`, so a highlight-to-share pill keeps clear of it. | `player.js` |
-| In the pop-out window, a selected track can link to that track on the site, if the site has a highlight-to-share script. | `player.html` |
+| In the pop-out window, a selected track can link to that track on the site, if the site has a highlight-to-share script. | `the pop-out page` |
 
 ## On the site, not in the kit
 

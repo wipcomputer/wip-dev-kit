@@ -33,7 +33,7 @@ Features Apple Music on the web does not give a website yet. Each tool is a stop
 ## Before you start
 
 - Start with [the player module](tools/web-player/player/) and [the examples](tools/web-player/examples/). The examples use local test tones and illustrations. No package install or Apple account is needed.
-- The older `reference/example-site/` copy documents integrations that depend on the original site structure. MusicKit sign-in and full-track playback still need an end-to-end test with a key.
+- Optional catalog and token helpers live in `tools/web-player/integrations/`. MusicKit sign-in and full-track playback still need an end-to-end test with a key.
 - Never ask for, write or commit a MusicKit key (`*.p8`). Your person makes the token on their own computer.
 
 ## Working in this repo
