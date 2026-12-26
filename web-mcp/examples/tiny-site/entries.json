@@ -1,0 +1,76 @@
+{
+  "about": "An invented notebook, used to show and test WIP Computer Web MCP Kit. None of these people or places are real.",
+  "entries": [
+    {
+      "id": "harbor-lights-ep",
+      "title": "Harbor Lights (EP)",
+      "kind": "record",
+      "date": "2019-05-10",
+      "url": "/notes/harbor-lights-ep",
+      "people": ["Juniper Vale", "Otto Linden"],
+      "tags": ["music", "ep"],
+      "role": "Songwriter, producer",
+      "text": "Four songs written with **Otto Linden** in a week at Low Tide Studio in Port Ellery. Otto played bass and recorded the room. Released on Low Tide Records.\n\nThe title track came from the ferry horn at six in the morning.",
+      "links": [{ "label": "Listen", "url": "https://music.tiny-site.example/harbor-lights" }]
+    },
+    {
+      "id": "paper-lanterns-winter-tour",
+      "title": "The Paper Lanterns: Winter Tour",
+      "kind": "performance",
+      "date": "2020-12-01",
+      "url": "https://tiny-site.example/notes/paper-lanterns-winter-tour",
+      "people": ["Juniper Vale", "Otto Linden", "Rosa Imbert"],
+      "tags": ["music", "live"],
+      "text": "Nine nights along the coast with The Paper Lanterns: Juniper Vale on guitar and voice, Otto Linden on bass, Rosa Imbert on drums. The last night was in Port Ellery."
+    },
+    {
+      "id": "glaze-study-4",
+      "title": "Glaze Study No. 4",
+      "kind": "art",
+      "date": "2021-03-14",
+      "url": "/notes/glaze-study-4",
+      "people": ["Juniper Vale"],
+      "tags": ["ceramics"],
+      "text": "Twelve test tiles in a blue that drifts to green where it pools. Fired in the shared kiln at the Port Ellery harbor workshop."
+    },
+    {
+      "id": "notes-on-tide-tables",
+      "title": "Notes on Tide Tables",
+      "kind": "essay",
+      "date": "2022-07-02",
+      "url": "/notes/notes-on-tide-tables",
+      "tags": ["writing", "sound"],
+      "text": "An essay about timing a day by the water. It starts with Otto Linden's field recordings of the harbor at low tide, which later became the bed of [Harbor Lights](https://tiny-site.example/notes/harbor-lights-ep)."
+    },
+    {
+      "id": "lantern-setlist-app",
+      "title": "Lantern: a setlist app",
+      "kind": "project",
+      "date": "2023-09-20",
+      "url": "/notes/lantern-setlist-app",
+      "people": ["Juniper Vale", "Rosa Imbert"],
+      "tags": ["software", "music"],
+      "text": "A small app for building setlists on a phone, made with Rosa Imbert after the winter tour. It keeps the keys, the tunings and who sings what.",
+      "links": [{ "label": "Code", "url": "https://code.tiny-site.example/lantern" }]
+    },
+    {
+      "id": "kiln-diary-spring",
+      "title": "Kiln Diary, Spring",
+      "kind": "note",
+      "date": "2024-04-18",
+      "url": "/notes/kiln-diary-spring",
+      "tags": ["ceramics", "writing"],
+      "text": "Three firings, two cracked lids, one good bowl. Notes on cone temperatures and on waiting."
+    },
+    {
+      "id": "quiet-harbor-film",
+      "title": "Quiet Harbor (short film)",
+      "kind": "film",
+      "date": "2024-11-02",
+      "url": "/notes/quiet-harbor-film",
+      "people": ["Mina Okafor", "Juniper Vale"],
+      "tags": ["film", "score"],
+      "text": "A twelve-minute film by Mina Okafor about the last ferry captain in Port Ellery. Score by Juniper Vale, with a reprise of Harbor Lights."
+    }
+  ]
+}

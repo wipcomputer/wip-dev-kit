@@ -1,0 +1,9 @@
+{
+  "site": "Sample Site",
+  "owner": "Sample Owner",
+  "content": "data/sample",
+  "parts": { "graph": true, "questions": false, "playlists": false },
+  "playlists": [],
+  "pictureFolders": [],
+  "questionsPort": 8765
+}

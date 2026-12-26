@@ -1,0 +1,6 @@
+.DS_Store
+node_modules/
+# review queues and archives the owner tools write
+private/
+_trash/
+review-queue.jsonl

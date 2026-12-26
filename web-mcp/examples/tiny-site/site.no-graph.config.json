@@ -1,0 +1,6 @@
+{
+  "name": "Juniper Vale's Notebook",
+  "description": "The same invented notebook, without a graph, with its entries from a module.",
+  "baseUrl": "https://tiny-site.example",
+  "entries": { "module": "entries.mjs" }
+}

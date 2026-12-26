@@ -1,0 +1,25 @@
+[
+  {
+    "id": "gallery:example-one",
+    "page": "gallery",
+    "title": "Example One",
+    "picture": "example-one.png",
+    "label": ["Example Artist", "Example One, 2026", "Example City", "A placeholder caption."],
+    "link": "https://example.com/#gallery/example-one"
+  },
+  {
+    "id": "gallery:example-two",
+    "page": "gallery",
+    "title": "Example Two",
+    "picture": "example-two.png",
+    "label": ["Photographer unknown", "Untitled, 2025", "Location unknown"],
+    "link": "https://example.com/#gallery/example-two"
+  },
+  {
+    "id": "about:intro",
+    "page": "about",
+    "title": "About, first paragraph",
+    "quote": "This is a placeholder paragraph. The owner may want to change a word or two.",
+    "link": "https://example.com/#about/intro"
+  }
+]

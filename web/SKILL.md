@@ -1,0 +1,49 @@
+---
+name: wip-wip-kit
+description: A catalog of small interface pieces for websites, taken from a working site, each with its code and a SKILL.md that says what it does, how to add it, how to test it and how to improve it. Infinite UI (a whole-site photo viewer, page-to-page gestures, the player handoff), Highlight to share, Page Dictate, type size and a gallery badge. Use when your person wants one of these on their site, or wants to improve one.
+license: MIT
+interface: [skill]
+metadata:
+  display-name: "WIP Computer Dev Kit web components"
+  version: "0.0.0"
+  homepage: "https://github.com/wipcomputer/wip-dev-kit/tree/main/web"
+  author: "WIP Computer, Inc."
+  category: web
+compatibility: Any static website. Plain HTML, CSS and JavaScript; no build step, no framework.
+---
+
+# WIP Computer Dev Kit web components
+
+One folder per piece. Each folder's `SKILL.md` covers what it does, how to add it to a site (files, markup, hooks and globals, CSS variables, what to call), the content it needs, how to test it, its limits and a "How to improve" list.
+
+## Catalog
+
+| Piece | What it does | Status | Read |
+|---|---|---|---|
+| infinite-ui | Moving through a site without losing your place (the umbrella for the three below) | live on the site | [infinite-ui/SKILL.md](infinite-ui/SKILL.md) |
+| infinite-ui/photo-viewer | Full-screen pictures: galleries, ∞ whole-site mode, ends that close with a round ×, black or white, captions, phone swipes | site code, not packaged | [infinite-ui/photo-viewer/SKILL.md](infinite-ui/photo-viewer/SKILL.md) |
+| infinite-ui/gestures | Next and Previous runways, floating arrows, the even slide, the side menu's swipe and guards, close targets bigger than the mark | site code, not packaged | [infinite-ui/gestures/SKILL.md](infinite-ui/gestures/SKILL.md) |
+| infinite-ui/player-handoff | How the small player, the full player, the big player and player cards hand off without stopping the music | interaction spec; code in WIP Computer Apple Kit | [infinite-ui/player-handoff/SKILL.md](infinite-ui/player-handoff/SKILL.md) |
+| highlight-to-share | Select text, get a link to that entry, section, picture or track ("Copy link to section"), on by default. Desktop: a pill under the selection. Phones: beside the system's Copy bar, share sheet on tap. Options: `resolve`, `toggleMount`, `root`, `url`, `mark` | drop-in script | [highlight-to-share/SKILL.md](highlight-to-share/SKILL.md) |
+| page-dictate | Admin only: step through a page's items, tap Change, dictate what should change; Save sends the note to the agent, which applies it and marks it done (Waiting or Done on the page). Local server, token per run, notes kept out of git | drop-in client and reference server | [page-dictate/SKILL.md](page-dictate/SKILL.md) |
+| type-size | One setting, `--ts`, scales every font size; phones 1.06 | CSS pattern | [type-size/SKILL.md](type-size/SKILL.md) |
+| gallery-badge | A corner badge that morphs from a stack of pictures into a play button: this picture opens a gallery | one function | [gallery-badge/SKILL.md](gallery-badge/SKILL.md) |
+
+## How to pick
+
+- Readers should be able to point at an exact place on the site: highlight-to-share.
+- Pictures in many places, looked at one after another: infinite-ui/photo-viewer (add gallery-badge to the pictures that open a set).
+- A one-page site whose pages should flow into each other, or a phone menu that opens with a swipe: infinite-ui/gestures.
+- A music player with more than one view: infinite-ui/player-handoff, with the player from WIP Computer Apple Kit (https://github.com/wipcomputer/wip-dev-kit/tree/main/apple).
+- The owner wants to go through a page and tell their agent what to fix, by voice, from their phone: page-dictate.
+- Type a little bigger on phones, or a text size control later: type-size.
+- Easiest first: type-size and gallery-badge (no dependencies), then highlight-to-share (one script and a resolver; a `mark` icon is optional). The Infinite UI pieces are the site's own code and need adapting.
+
+## Before you start
+
+- Except for highlight-to-share and page-dictate, the code is the site's working copy, extracted from its `index.html` with a header saying what it needs. Expect to adapt names (`window.SITE_API`, `window.SITE`, class names, example ids). Show your person each change before you make it.
+- Every piece is MIT. Take any of it.
+
+## Working in this repo
+
+See the [WIP Computer Dev Kit guide](../SKILL.md).

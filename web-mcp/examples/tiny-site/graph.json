@@ -1,0 +1,38 @@
+{
+  "about": "The invented notebook's WIP Computer Network Graph. Every edge says where it comes from.",
+  "nodes": [
+    { "id": "juniper", "kind": "person", "label": "Juniper Vale", "aliases": ["J. Vale"] },
+    { "id": "otto", "kind": "person", "label": "Otto Linden" },
+    { "id": "rosa", "kind": "person", "label": "Rosa Imbert" },
+    { "id": "mina", "kind": "person", "label": "Mina Okafor" },
+    { "id": "lanterns", "kind": "group", "label": "The Paper Lanterns" },
+    { "id": "low-tide", "kind": "label", "label": "Low Tide Records", "url": "https://lowtide.tiny-site.example" },
+    { "id": "port-ellery", "kind": "place", "label": "Port Ellery" },
+    { "id": "w:harbor-lights", "kind": "work", "label": "Harbor Lights", "year": "2019", "entry": "harbor-lights-ep" },
+    { "id": "w:winter-tour", "kind": "work", "label": "Winter Tour", "year": "2020", "entry": { "id": "paper-lanterns-winter-tour" } },
+    { "id": "w:glaze-4", "kind": "work", "label": "Glaze Study No. 4", "year": "2021", "entry": { "title": "Glaze Study No. 4" } },
+    { "id": "b:tide-tables", "kind": "writing", "label": "Notes on Tide Tables", "year": "2022", "entry": { "url": "/notes/notes-on-tide-tables" } },
+    { "id": "pr:lantern", "kind": "project", "label": "Lantern", "year": "2023", "entry": "lantern-setlist-app" },
+    { "id": "w:quiet-harbor", "kind": "work", "label": "Quiet Harbor", "year": "2024", "entry": "quiet-harbor-film" }
+  ],
+  "edges": [
+    { "s": "juniper", "t": "w:harbor-lights", "label": "wrote and produced", "kind": "role", "src": { "node": "w:harbor-lights", "quote": "Songwriter, producer" } },
+    { "s": "otto", "t": "w:harbor-lights", "label": "co-wrote, played bass", "kind": "credit", "src": { "entry": "harbor-lights-ep", "quote": "Four songs written with Otto Linden" } },
+    { "s": "w:harbor-lights", "t": "low-tide", "label": "released on", "kind": "credit", "src": { "entry": "harbor-lights-ep", "quote": "Released on Low Tide Records." } },
+    { "s": "w:harbor-lights", "t": "port-ellery", "label": "recorded in", "kind": "place", "src": { "entry": "harbor-lights-ep", "quote": "at Low Tide Studio in Port Ellery" } },
+    { "s": "juniper", "t": "lanterns", "label": "guitar and voice", "kind": "credit", "src": { "entry": "paper-lanterns-winter-tour", "quote": "Juniper Vale on guitar and voice" } },
+    { "s": "otto", "t": "lanterns", "label": "bass", "kind": "credit", "src": { "entry": "paper-lanterns-winter-tour", "quote": "Otto Linden on bass" } },
+    { "s": "rosa", "t": "lanterns", "label": "drums", "kind": "credit", "src": { "entry": "paper-lanterns-winter-tour", "quote": "Rosa Imbert on drums" } },
+    { "s": "lanterns", "t": "w:winter-tour", "label": "played", "kind": "link" },
+    { "s": "juniper", "t": "w:glaze-4", "label": "made", "kind": "role" },
+    { "s": "w:glaze-4", "t": "port-ellery", "label": "fired in", "kind": "place", "src": { "node": "w:glaze-4", "quote": "the Port Ellery harbor workshop" } },
+    { "s": "b:tide-tables", "t": "otto", "label": "mentions", "kind": "mention", "src": { "node": "b:tide-tables", "quote": "Otto Linden's field recordings of the harbor" } },
+    { "s": "b:tide-tables", "t": "w:harbor-lights", "label": "links to", "kind": "link", "src": { "node": "b:tide-tables" } },
+    { "s": "juniper", "t": "pr:lantern", "label": "made", "kind": "role", "src": { "node": "pr:lantern" } },
+    { "s": "rosa", "t": "pr:lantern", "label": "co-made", "kind": "credit", "src": { "node": "pr:lantern", "quote": "made with Rosa Imbert after the winter tour" } },
+    { "s": "mina", "t": "w:quiet-harbor", "label": "directed", "kind": "credit", "src": { "node": "w:quiet-harbor", "quote": "A twelve-minute film by Mina Okafor" } },
+    { "s": "juniper", "t": "w:quiet-harbor", "label": "scored", "kind": "credit", "src": { "node": "w:quiet-harbor", "quote": "Score by Juniper Vale" } },
+    { "s": "otto", "t": "low-tide", "label": "runs", "kind": "public", "src": { "url": "https://lowtide.tiny-site.example/about", "title": "Low Tide Records: About", "quote": "Low Tide is run by Otto Linden out of the old net loft." } },
+    { "s": "juniper", "t": "otto", "label": "met at art school", "kind": "firsthand", "src": { "said": "2024-01-09", "quote": "Otto and I met in the first week of art school." } }
+  ]
+}

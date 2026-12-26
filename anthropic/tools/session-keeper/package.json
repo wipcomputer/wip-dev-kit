@@ -1,0 +1,33 @@
+{
+  "name": "@wipcomputer/wip-session-keeper",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Brings Claude Code CLI sessions back after a restart: same name, same conversation, Remote Control on. A stopgap until Claude Code does this itself.",
+  "license": "MIT",
+  "type": "module",
+  "main": "core.mjs",
+  "bin": {
+    "wip-session-keeper": "cli.mjs"
+  },
+  "files": [
+    "core.mjs",
+    "cli.mjs",
+    "launchd.mjs",
+    "SKILL.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "os": [
+    "darwin"
+  ],
+  "scripts": {
+    "test": "node --test test/core.test.mjs test/cli.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wipcomputer/wip-dev-kit.git",
+    "directory": "anthropic/tools/session-keeper"
+  },
+  "author": "WIP Computer, Inc."
+}

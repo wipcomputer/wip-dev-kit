@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- Page Dictate: the host page. MIT License. Copyright (c) 2026 WIP Computer, Inc. Part of WIP Computer Dev Kit.
+     serve.py serves it at /?k=<this run's token>. Every request needs the token, so the site's stylesheet
+     (/site.css, only when serve.py has --css) and page-dictate.js are loaded with it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Page Dictate</title>
+<style>html, body { margin: 0; background: var(--bg, #fff); }</style>
+</head>
+<body>
+<div id="page-dictate"></div>
+<script>
+  /* Items and notes come from serve.py (/api/items, /api/notes). Pass load and send to use another backend. */
+  (function () {
+    const k = encodeURIComponent(new URLSearchParams(location.search).get('k') || '');
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/site.css?k=' + k; document.head.append(css);
+    const js = document.createElement('script'); js.src = '/page-dictate.js?k=' + k;
+    js.onload = () => PageDictate.install({ mount: document.getElementById('page-dictate') });
+    document.body.append(js);
+  })();
+</script>
+</body>
+</html>

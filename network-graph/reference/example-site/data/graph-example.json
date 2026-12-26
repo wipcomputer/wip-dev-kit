@@ -1,0 +1,316 @@
+{
+  "about": "A made-up example of graph.json. Every name, company, date and source here is invented for illustration; example.com and example.org are reserved domains. It shows one dot (Northwind Audio) and what links to it from the site and public sources, each line with its source. A real graph.json from a site has the same shape with hundreds of nodes and edges.",
+  "nodes": [
+    {
+      "id": "owner",
+      "kind": "person",
+      "label": "Sample Owner",
+      "sub": "Me",
+      "x": 0,
+      "y": 0,
+      "degree": 42,
+      "weight": 0
+    },
+    {
+      "id": "p:avery-stone",
+      "kind": "person",
+      "label": "Avery Stone",
+      "x": -181,
+      "y": -383,
+      "degree": 5,
+      "weight": 4
+    },
+    {
+      "id": "ch:lantern-music",
+      "kind": "chapter",
+      "label": "Lantern Music",
+      "sub": "2015 to 2020",
+      "cluster": "profile",
+      "entry": {
+        "page": "profile",
+        "title": "Lantern Music"
+      },
+      "x": -427,
+      "y": -448,
+      "degree": 4,
+      "weight": 2
+    },
+    {
+      "id": "ch:northwind-audio-harbor-media",
+      "kind": "chapter",
+      "label": "Northwind Audio & Harbor Media",
+      "sub": "2011 to 2015",
+      "cluster": "profile",
+      "entry": {
+        "page": "profile",
+        "title": "Northwind Audio & Harbor Media"
+      },
+      "context": [
+        {
+          "when": "at the time",
+          "date": "2013",
+          "text": "In 2013 Harbor Media described its studio team as campaign design and fan-club tools for touring artists.",
+          "sourceUrl": "https://example.org/harbor-media/studio-2013",
+          "sourceTitle": "Harbor Media Studio (example.org), 2013 snapshot",
+          "passage": "Campaign design, fan clubs and ticketing, all in one place for artists on the road."
+        },
+        {
+          "when": "what came later",
+          "date": "2016",
+          "text": "A trade newsletter named the Northwind and Harbor merger one of the year's quieter music-tech deals.",
+          "sourceUrl": "https://example.com/news/quiet-deals-2016",
+          "sourceTitle": "The Quiet Deals of 2016 (Example Music News, Dec 2016)",
+          "passage": "Northwind folding in Harbor Media barely made headlines, but it set up everything that followed."
+        }
+      ],
+      "observations": [],
+      "x": -98,
+      "y": -102,
+      "degree": 4,
+      "weight": 2
+    },
+    {
+      "id": "t:the-mixtape-booth",
+      "kind": "project",
+      "label": "The Mixtape Booth",
+      "sub": "Product Work · 2014",
+      "year": "2014",
+      "cluster": "tech",
+      "entry": {
+        "page": "tech",
+        "title": "The Mixtape Booth",
+        "id": "tech-mixtape-booth"
+      },
+      "x": -316,
+      "y": -116,
+      "degree": 2,
+      "weight": 1
+    },
+    {
+      "id": "c:northwind-audio",
+      "kind": "company",
+      "label": "Northwind Audio",
+      "x": -237,
+      "y": -459,
+      "degree": 12,
+      "weight": 10
+    },
+    {
+      "id": "c:harbor-media",
+      "kind": "company",
+      "label": "Harbor Media",
+      "x": 113,
+      "y": -315,
+      "degree": 6,
+      "weight": 5
+    },
+    {
+      "id": "c:lantern-labs",
+      "kind": "company",
+      "label": "Lantern Labs",
+      "x": -508,
+      "y": -521,
+      "degree": 5,
+      "weight": 3
+    },
+    {
+      "id": "p:jordan-reyes",
+      "kind": "person",
+      "label": "Jordan Reyes",
+      "x": -265,
+      "y": -545,
+      "degree": 4,
+      "weight": 3
+    },
+    {
+      "id": "c:northwind-holdings",
+      "kind": "company",
+      "label": "Northwind Holdings",
+      "x": -186,
+      "y": -704,
+      "degree": 1,
+      "weight": 1
+    },
+    {
+      "id": "p:mina-okafor",
+      "kind": "person",
+      "label": "Mina Okafor",
+      "x": -166,
+      "y": -597,
+      "degree": 2,
+      "weight": 2
+    },
+    {
+      "id": "p:theo-lindqvist",
+      "kind": "person",
+      "label": "Theo Lindqvist",
+      "x": -400,
+      "y": -733,
+      "degree": 1,
+      "weight": 1
+    },
+    {
+      "id": "p:dj-saltmarsh",
+      "kind": "person",
+      "label": "DJ Saltmarsh",
+      "alsoListening": true,
+      "x": -466,
+      "y": -597,
+      "degree": 1,
+      "weight": 1
+    }
+  ],
+  "edges": [
+    {
+      "s": "ch:northwind-audio-harbor-media",
+      "t": "c:northwind-audio",
+      "label": "covers my time at",
+      "kind": "link",
+      "src": {
+        "node": "ch:northwind-audio-harbor-media"
+      }
+    },
+    {
+      "s": "p:avery-stone",
+      "t": "c:northwind-audio",
+      "label": "first head of artist relations at Northwind Audio",
+      "kind": "public",
+      "src": {
+        "node": null,
+        "url": "https://example.com/news/avery-stone-joins-northwind",
+        "title": "Avery Stone Joins Northwind Audio (Example Music News)",
+        "quote": "Northwind Audio has hired Avery Stone as its first head of artist relations."
+      }
+    },
+    {
+      "s": "c:lantern-labs",
+      "t": "c:northwind-audio",
+      "label": "Lantern Labs agreed to buy Northwind (announced June 3, 2015)",
+      "kind": "public",
+      "src": {
+        "node": null,
+        "url": "https://example.com/press/lantern-acquires-northwind",
+        "title": "Lantern Labs press release, June 3, 2015",
+        "quote": "Lantern Labs today announced it has agreed to acquire the streaming service Northwind Audio."
+      }
+    },
+    {
+      "s": "owner",
+      "t": "c:northwind-audio",
+      "label": "product lead for artist tools at Northwind Audio",
+      "kind": "public",
+      "src": {
+        "node": null,
+        "url": "https://example.com/news/sample-owner-profile",
+        "title": "Example Music News: a profile of Sample Owner (2019)",
+        "quote": "Before Lantern, Sample Owner led artist tools at Northwind Audio, after starting out at Harbor Media."
+      }
+    },
+    {
+      "s": "p:jordan-reyes",
+      "t": "c:northwind-audio",
+      "label": "CEO of Northwind Audio (from Harbor Media)",
+      "kind": "public",
+      "src": {
+        "node": null,
+        "url": "https://example.com/news/avery-stone-joins-northwind",
+        "title": "Avery Stone Joins Northwind Audio (Example Music News)",
+        "quote": "Jordan Reyes, who ran Harbor Media, became the streamer's CEO."
+      }
+    },
+    {
+      "s": "c:northwind-holdings",
+      "t": "c:northwind-audio",
+      "label": "owned",
+      "kind": "public",
+      "src": {
+        "node": null,
+        "url": "https://example.org/wiki/Northwind_Audio",
+        "title": "Northwind Audio, Example Encyclopedia",
+        "quote": "Northwind Audio was a streaming service owned by Northwind Holdings."
+      }
+    },
+    {
+      "s": "c:northwind-audio",
+      "t": "c:harbor-media",
+      "label": "acquired (March 2, 2014)",
+      "kind": "public",
+      "src": {
+        "node": null,
+        "url": "https://example.org/wiki/Northwind_Audio",
+        "title": "Northwind Audio, Example Encyclopedia",
+        "quote": "On March 2, 2014, Northwind Audio acquired Harbor Media."
+      }
+    },
+    {
+      "s": "p:jordan-reyes",
+      "t": "c:northwind-audio",
+      "label": "left Harbor Media to become CEO of",
+      "kind": "public",
+      "src": {
+        "node": null,
+        "url": "https://example.org/wiki/Northwind_Audio",
+        "title": "Northwind Audio, Example Encyclopedia",
+        "quote": "Chief executive Jordan Reyes had left Harbor Media to join the service."
+      }
+    },
+    {
+      "s": "p:mina-okafor",
+      "t": "c:northwind-audio",
+      "label": "Chief Creative Officer of",
+      "kind": "public",
+      "src": {
+        "node": null,
+        "url": "https://example.org/wiki/Northwind_Audio",
+        "title": "Northwind Audio, Example Encyclopedia",
+        "quote": "Mina Okafor – Chief Creative Officer of Northwind Audio"
+      }
+    },
+    {
+      "s": "p:theo-lindqvist",
+      "t": "c:northwind-audio",
+      "label": "co-founder and chairman of",
+      "kind": "public",
+      "src": {
+        "node": null,
+        "url": "https://example.org/wiki/Northwind_Audio",
+        "title": "Northwind Audio, Example Encyclopedia",
+        "quote": "Theo Lindqvist – Co-founder and chairman of Northwind Holdings and Northwind Audio"
+      }
+    },
+    {
+      "s": "p:dj-saltmarsh",
+      "t": "c:northwind-audio",
+      "label": "co-founder of",
+      "kind": "public",
+      "src": {
+        "node": null,
+        "url": "https://example.org/wiki/Northwind_Audio",
+        "title": "Northwind Audio, Example Encyclopedia",
+        "quote": "DJ Saltmarsh – Co-founder of Northwind Audio"
+      }
+    },
+    {
+      "s": "c:northwind-audio",
+      "t": "ch:lantern-music",
+      "label": "replaced by (discontinued October 1, 2016)",
+      "kind": "public",
+      "src": {
+        "node": "ch:lantern-music",
+        "url": "https://example.org/wiki/Northwind_Audio",
+        "title": "Northwind Audio, Example Encyclopedia",
+        "quote": "Discontinued on October 1, 2016; replaced by Lantern Music"
+      }
+    },
+    {
+      "s": "t:the-mixtape-booth",
+      "t": "c:northwind-audio",
+      "label": "mentions",
+      "kind": "mention",
+      "src": {
+        "node": "t:the-mixtape-booth",
+        "quote": "At the festival you could record a 30-second Northwind Audio mixtape intro and post it."
+      }
+    }
+  ]
+}

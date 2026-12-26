@@ -1,0 +1,16 @@
+{
+  "description": "Remind a resumed session to re-arm its design watches. Silent unless this folder has an active watch.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/guard.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
