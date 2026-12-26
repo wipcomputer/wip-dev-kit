@@ -1,0 +1,9 @@
+{
+  "name": "Juniper Vale's Notebook",
+  "description": "An invented notebook of records, ceramics, writing and small software.",
+  "baseUrl": "https://tiny-site.example",
+  "entries": { "file": "entries.json" },
+  "graph": { "file": "graph.json" },
+  "reviewQueue": "private/review-queue.jsonl",
+  "trashDir": "private/_trash"
+}

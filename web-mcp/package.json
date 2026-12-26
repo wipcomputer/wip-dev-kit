@@ -1,0 +1,12 @@
+{
+  "name": "wip-web-mcp-kit",
+  "version": "0.1.0",
+  "description": "Let other agents search a published site, read an entry, link back to the original, and follow its WIP Computer Network Graph.",
+  "type": "module",
+  "license": "MIT",
+  "author": "WIP Computer, Inc.",
+  "private": true,
+  "bin": { "wip-web-mcp": "server/wip-web-mcp.mjs" },
+  "scripts": { "test": "node tests/run.mjs" },
+  "engines": { "node": ">=18" }
+}

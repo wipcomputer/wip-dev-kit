@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Player · Example Site</title>
+<!-- The big player. MIT License. Copyright (c) 2026 WIP Computer, Inc. Part of WIP Computer Apple Kit. -->
+<link rel="stylesheet" href="./css/tokens.css">
+<style>
+  /* The pop-out player: one playlist or album. Previews (30 seconds each) play for anyone; signed in to Apple Music,
+     the full tracks play in order. It is drawn like the site's own player bar (index.html, .mini-player on desktop):
+     the same icons, a flat #fafafa surface with a hairline border and a very soft shadow, the same type for the title
+     and artist, the thin line of progress with its times, and the site's track rows (.tp-list). */
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  .pp { --ink: #000; --ink-2: rgba(0,0,0,.36); --ink-3: rgba(0,0,0,.12);
+    max-width: 520px; margin: 0 auto; padding: 18px 20px 40px; font-family: var(--font-sans); }
+  .pp-head { display: grid; grid-template-columns: 96px 1fr; gap: 16px; align-items: end; }
+  .pp-cover { position: relative; width: 96px; height: 96px; border-radius: 10px; overflow: hidden; background: #e8e8ea; box-shadow: 0 0 0 .5px rgba(0,0,0,.08); }
+  .pp-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pp-cover svg { position: absolute; inset: 0; margin: auto; width: 46%; height: 46%; fill: rgba(0,0,0,.28); }
+  .pp-kicker { font: 10.5px/1.3 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-faint); }
+  .pp-title { font-family: var(--font-serif); font-style: italic; font-weight: 400; font-size: 30px; line-height: 1.05; letter-spacing: -0.02em; color: var(--fg-heading); margin: 6px 0 0; }
+  /* The deck: the bar's look, stood up. Title and artist, the line of progress with elapsed and remaining time, then
+     repeat, previous, play/pause, next and volume. */
+  .pp-deck { margin: 20px 0 0; padding: 14px 16px 8px; background: #fafafa; border: .5px solid rgba(0,0,0,.12); border-radius: 24px; box-shadow: 0 6px 24px rgba(0,0,0,.06); }
+  .pp-now { min-height: 39px; text-align: center; }
+  .pp-now .t, .pp-now .a { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pp-now .t { font: 600 15px/20px var(--font-sans); letter-spacing: -.01em; color: var(--ink); }
+  .pp-now .a { font: 400 14px/19px var(--font-sans); letter-spacing: -.005em; color: rgba(0,0,0,.52); }
+  .pp-seek { position: relative; height: 16px; margin: 8px 0 0; cursor: pointer; touch-action: none; }
+  .pp-seek b { position: absolute; left: 0; right: 0; top: 7px; height: 2px; border-radius: 3px; background: var(--ink-3); overflow: hidden; transition: height 160ms, top 160ms; }
+  .pp-seek i { position: absolute; inset: 0 auto 0 0; width: 0; background: rgba(0,0,0,.72); border-radius: inherit; }
+  .pp-seek:hover b, .pp.is-seeking .pp-seek b { height: 6px; top: 5px; }
+  .pp.is-seeking .pp-seek i { background: var(--ink); }
+  .pp-seek:focus { outline: none; } .pp-seek:focus-visible b { outline: 2px solid rgba(0,0,0,.4); outline-offset: 3px; }
+  .pp-times { display: flex; justify-content: space-between; margin: 1px 0 0; font: 500 11.5px/1 var(--font-sans); font-variant-numeric: tabular-nums; color: rgba(0,0,0,.55); }
+  .pp-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr); align-items: center; margin: 2px -6px 0; }
+  .pp-btn { flex: none; width: 40px; height: 40px; border: 0; padding: 0; background: none; border-radius: 50%; cursor: pointer; color: var(--ink);
+    display: inline-flex; align-items: center; justify-content: center; transition: color 140ms, transform 120ms; }
+  .pp-btn:hover { color: rgba(0,0,0,.6); } .pp-btn:active { transform: scale(.9); }
+  .pp-btn:is(:disabled, .is-end), .pp-btn:is(:disabled, .is-end):hover { color: var(--ink-3); cursor: default; transform: none; }   /* grey by position: the first track has no previous, the last no next, one track neither */
+  .pp-btn svg { width: 22px; height: 22px; fill: currentColor; }
+  .pp-btn:focus { outline: none; } .pp-btn:focus-visible { outline: 2px solid rgba(0,0,0,.4); outline-offset: -3px; }
+  .pp-play { width: 46px; height: 46px; margin: 0 2px; } .pp-play svg { width: 30px; height: 30px; }
+  .pp-prev svg, .pp-next svg { width: 26px; height: 26px; }
+  .pp-rep { justify-self: start; position: relative; color: var(--ink-2); } .pp-rep svg { width: 19px; height: 19px; }
+  .pp-rep.is-on { color: var(--ink); } .pp-rep:hover { color: rgba(0,0,0,.6); }
+  .pp-rep .one { display: none; } .pp-rep.is-one .one { display: block; }
+  .pp-rep.is-on::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+  /* Volume: the speaker (its waves follow the level; a click mutes) and the bar's slider beside it. */
+  .pp-volw { justify-self: end; display: flex; align-items: center; min-width: 0; } .pp-volw[hidden] { display: none; }
+  .pp-vol .w1, .pp-vol .w2, .pp-vol .mute { display: none; }
+  .pp-vol.lv1 .w1, .pp-vol.lv2 .w1, .pp-vol.lv2 .w2, .pp-vol.lv0 .mute { display: block; }
+  .pp-volw input { -webkit-appearance: none; appearance: none; width: 64px; min-width: 0; height: 16px; margin: 0 6px 0 0; background: none; cursor: pointer; }
+  .pp-volw input::-webkit-slider-runnable-track { height: 7px; border-radius: 4px; background: linear-gradient(90deg, var(--ink) var(--v, 100%), rgba(0,0,0,.14) var(--v, 100%)); }   /* the bar's volume: a thick line, no knob */
+  .pp-volw input::-moz-range-track { height: 7px; border-radius: 4px; background: linear-gradient(90deg, var(--ink) var(--v, 100%), rgba(0,0,0,.14) var(--v, 100%)); }
+  .pp-volw input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -2.5px; border: 0; background: transparent; }
+  .pp-volw input::-moz-range-thumb { width: 12px; height: 12px; border: 0; background: transparent; }
+  .pp-volw input:focus { outline: none; }
+  .pp-mode { margin: 10px 0 0; font: 11px var(--font-mono); letter-spacing: .06em; color: var(--fg-faint); }
+  /* The tracks: the site's rows. Number, the play triangle (a pause while it plays), title · artist, length on the right. */
+  .pp-list { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 6px; font: 14.5px/1.65 var(--font-sans); color: var(--fg); }
+  .pp-list li { display: flex; align-items: center; gap: 6px; }
+  .pp-list .n { font: 12px var(--font-mono); color: var(--fg-faint); min-width: 20px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  .pp-list .tp { flex: none; width: 20px; height: 20px; margin: 0 2px 0 -4px; border: 0; padding: 0; background: none; color: var(--fg-heading);
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; opacity: .5; transition: opacity 140ms var(--ease); }
+  .pp-list .tp svg { width: 12px; height: 12px; fill: currentColor; }
+  .pp-list .tp .pz { display: none; } .pp-list li.is-playing .tp .pz { display: block; } .pp-list li.is-playing .tp .pl { display: none; }
+  .pp-list .tp:hover, .pp-list li.is-on .tp, .pp-list li:has(.n:hover) .tp { opacity: 1; }
+  .pp-list li .n:hover { color: var(--fg-heading); }
+  .pp-list .tp-name { min-width: 0; color: var(--fg); overflow-wrap: anywhere; cursor: pointer; }
+  .pp-list .tp-name:hover { opacity: .65; }
+  .pp-list .tp-artist { color: var(--fg-faint); }
+  .pp-list li.is-on .tp-name { color: var(--fg-heading); }
+  .pp-list .tp-len { margin-left: auto; padding-left: 14px; font: 12px var(--font-mono); letter-spacing: .02em; color: var(--fg-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pp-list li.no-prev .tp { visibility: hidden; } .pp-list li.no-prev .n, .pp-list li.no-prev .tp-name { cursor: default; } .pp-list li.no-prev .tp-name:hover { opacity: 1; }
+  @media (hover: hover) and (pointer: fine) {   /* desktop: the same filled shape, a little bigger and easier to hit (a 24px target) */
+    .pp-list .tp { width: 24px; height: 24px; margin: 0 0 0 -6px; } .pp-list .tp svg { width: 15px; height: 15px; }
+  }
+  @media (hover: none) and (pointer: coarse) { .pp-volw { display: none; } }   /* phones: the buttons on the side set the volume (as on the site's phone player, no volume control) */
+  /* Top: Small player (the bar's expand arrows, turned inward) and sign-in (the bar's person). */
+  .pp-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 18px; }
+  .pp-small { border: 0; background: none; padding: 4px 0; cursor: pointer; font: 11px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-muted); display: inline-flex; align-items: center; gap: 6px; }
+  .pp-small:hover { color: var(--fg-heading); }
+  .pp-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .pp-small svg { width: 15px; height: 15px; }
+  .pp-signin, .pp-signed { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/1 var(--font-sans); color: var(--ink); white-space: nowrap; }
+  .pp-signin { background: #fafafa; border: .5px solid rgba(0,0,0,.12); border-radius: 999px; padding: 6px 12px 6px 9px; cursor: pointer; transition: color 140ms; }
+  .pp-signin:hover { color: rgba(0,0,0,.6); } .pp-signin[disabled] { cursor: default; opacity: .35; } .pp-signin[disabled]:hover { color: var(--ink); }
+  .pp-signin svg, .pp-signed svg { width: 16px; height: 16px; }
+  .pp-signed { color: var(--fg-muted); } .pp-signed svg { fill: currentColor; }
+  .pp-empty { margin-top: 40px; color: var(--fg-muted); }
+  /* A song hosted on the site (no Apple ids, as with the site's .ce-previews[data-audio] lists): no sign-in, no Apple Music words. */
+  .pp.is-hosted .pp-signin, .pp.is-hosted .pp-signed, .pp.is-hosted .pp-mode { display: none; }
+</style>
+</head>
+<body>
+<main class="pp" id="pp"><p class="pp-empty">Loading…</p></main>
+<script src="./js/content.js"></script>
+<script src="./js/highlight-to-share.js"></script>
+<script src="./js/musickit-config.js" onerror="window.MUSICKIT_CONFIG = null"></script>
+<script>if (/^(localhost|127\.0\.0\.1)$|\.local$/.test(location.hostname)) document.write('<script src="./js/musickit-config.dev.js" onerror="0"><\/script>');</script>
+<script>
+(async function () {
+  const S = window.SITE, root = document.getElementById('pp');
+  const q = new URLSearchParams(location.search), plUrl = q.get('pl'), albumId = q.get('album');
+  const local = v => v && /^[\w\-.%()'][\w\-./%()']*$/.test(v) && !v.includes('..') ? v : '';   // a song hosted on the site: only its own files (a relative path, no scheme, no leading slash)
+  const audioSrc = !plUrl && !albumId ? local(q.get('audio')) : '';
+  const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const [TL, PV] = await Promise.all([fetch('data/tracklists.json').then(r => r.json()).catch(() => ({ playlists: [] })), fetch('data/previews.json').then(r => r.json()).catch(() => ({ albums: {}, songs: {} }))]);
+
+  // What to play: a playlist (by its Apple Music link) or a Discography album (by its Apple album id).
+  let title = '', kicker = '', cover = '', tracks = [], queue = null;
+  if (plUrl) {
+    const meta = [...(S.playlists || []), ...(S.djPlaylists || []), ...(S.listenPlaylists || [])].find(p => p.href === plUrl) || {};
+    const pl = (TL.playlists || []).find(p => p.url === plUrl) || {};
+    title = meta.title || pl.title || 'Playlist'; kicker = 'Playlist'; cover = meta.cover || '';
+    tracks = (pl.tracks || []).map(t => ({ name: t.title, artist: t.artist, id: t.songId, ms: t.durationMs, preview: (PV.songs || {})[t.songId] || null }));
+    queue = { songs: tracks.map(t => t.id).filter(Boolean) };
+  } else if (albumId) {
+    const al = (PV.albums || {})[albumId] || { tracks: [] };
+    const item = [...(S.works.discography || []), ...(S.works.djMixes || []), ...(S.works.soundtracks || [])].find(d => JSON.stringify(d).includes('/' + albumId)) || {};
+    // The cover: Apple's artwork for the album or mix (saved in images/covers), else the entry's own cover photo, never the drawn version.
+    title = item.title || al.title || 'Album'; kicker = [item.artist, item.type].filter(Boolean).join(' · ') || 'Album'; cover = al.art || (item.image && (item.image.src || item.image)) || item.cover || '';
+    tracks = al.tracks.map(t => ({ name: t.name, artist: t.artist || item.artist || '', rowArtist: t.artist || '', id: t.id, ms: t.ms, preview: t.preview }));   // rows name an artist only when it isn't the album's, as on the site
+    queue = { album: albumId };
+  } else if (audioSrc) {   // a song hosted on the site (an unreleased cut, say): one track, from the site's own files
+    const name = q.get('name') || 'Song'; title = q.get('title') || name; kicker = q.get('artist') || ''; cover = local(q.get('cover'));
+    tracks = [{ name, artist: q.get('artist') || '', id: null, ms: 0, preview: audioSrc }];
+  }
+  if (!tracks.length) { root.innerHTML = '<p class="pp-empty">Nothing to play here yet.</p>'; return; }
+  document.title = title + ' · Player';
+  // A list whose tracks have no Apple id is a song hosted on the site (an unreleased cut, say): it
+  // needs no Apple Music, so the sign-in pill and the Apple Music words step aside. An Apple list shows them.
+  const hosted = !tracks.some(t => t.id);
+
+  // The site's own icons (index.html, the preview player): the bar's filled, rounded play and pause, previous and next,
+  // repeat (a 1 inside for repeat one), volume (its waves follow the level), the person for sign-in, the music glyph.
+  const D_PLAY = 'M7.2 4.7v14.6c0 1 1.1 1.6 1.9 1.1l11.4-7.3c.8-.5.8-1.7 0-2.2L9.1 3.6c-.8-.5-1.9.1-1.9 1.1z', D_PAUSE = '<rect x="5.6" y="4" width="4.6" height="16" rx="1.6"/><rect x="13.8" y="4" width="4.6" height="16" rx="1.6"/>';
+  const I_FWD = '<path d="M2.2 7v10c0 .9 1 1.4 1.7.9l7.2-5c.6-.4.6-1.4 0-1.8l-7.2-5c-.7-.5-1.7 0-1.7.9zM12.2 7v10c0 .9 1 1.4 1.7.9l7.2-5c.6-.4.6-1.4 0-1.8l-7.2-5c-.7-.5-1.7 0-1.7.9z"/>', I_BACK = `<g transform="matrix(-1 0 0 1 24 0)">${I_FWD}</g>`;
+  const I_NOTE = '<path d="M18.6 3.4v11.4a3.1 3.1 0 1 1-1.7-2.8V7.5l-7.5 1.6v8.2a3.1 3.1 0 1 1-1.7-2.8V5.8c0-.6.4-1 .9-1.1l8.9-1.9c.6-.1 1.1.3 1.1.6z"/>';
+  const ST = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+  const I_REP = `<path ${ST} d="M4 12.2V10.5c0-1.9 1.6-3.5 3.5-3.5h10M20 11.8v1.7c0 1.9-1.6 3.5-3.5 3.5h-10"/><path d="M16.6 3.8v6.4c0 .4.5.7.8.4l3.4-3.2c.2-.2.2-.6 0-.8l-3.4-3.2c-.3-.3-.8-.1-.8.4zM7.4 13.8v6.4c0 .4-.5.7-.8.4l-3.4-3.2c-.2-.2-.2-.6 0-.8l3.4-3.2c.3-.3.8-.1.8.4z"/><path class="one" d="M12.9 9.6v4.8h-1.5v-3.2l-.9.5v-1.4l1.2-.7z"/>`;
+  const I_VOL = `<path d="M3.5 9.4c0-.6.4-1 1-1h2.6l4-3.4c.6-.5 1.6-.1 1.6.8v12.4c0 .9-1 1.3-1.6.8l-4-3.4H4.5c-.6 0-1-.4-1-1z"/><path class="w1" ${ST} d="M15.6 9.2c1.4 1.6 1.4 4 0 5.6"/><path class="w2" ${ST} d="M18.4 6.6c2.8 3 2.8 7.8 0 10.8"/><path class="mute" ${ST} d="M16 9.6l4.8 4.8M20.8 9.6L16 14.4"/>`;
+  const I_PERSON = '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>';
+  const I_SMALL = '<path d="M14 4v6h6M20 4l-6 6M10 20v-6H4M4 20l6-6"/>';   // the bar's expand arrows (M14 4h6v6 ...), pointing in
+  const PLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${D_PLAY}"/></svg>`, PAUSE = `<svg viewBox="0 0 24 24" aria-hidden="true">${D_PAUSE}</svg>`;
+  const ROW_TP = `<svg class="pl" viewBox="0 0 24 24" aria-hidden="true"><path d="${D_PLAY}"/></svg><svg class="pz" viewBox="0 0 24 24" aria-hidden="true">${D_PAUSE}</svg>`;
+  const SIGNED = `<span class="pp-signed"><svg class="pp-line" viewBox="0 0 24 24" aria-hidden="true">${I_PERSON}</svg>Apple Music · signed in</span>`;
+  const len = ms => { if (!ms) return ''; const s = Math.round(ms / 1000); return `<span class="tp-len">${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span>`; };
+  const solo = tracks.length < 2;
+  root.classList.toggle('is-hosted', hosted);
+  root.innerHTML = `
+    <div class="pp-top"><button type="button" class="pp-small" aria-label="Small player: keep playing on the site"><svg class="pp-line" viewBox="0 0 24 24" aria-hidden="true">${I_SMALL}</svg>Small player</button><button type="button" class="pp-signin" title="Previews play for everyone. Sign in to hear the full tracks, in order."><svg class="pp-line" viewBox="0 0 24 24" aria-hidden="true">${I_PERSON}</svg><span class="lbl">Sign in with Apple Music</span></button></div>
+    <div class="pp-head"><div class="pp-cover">${cover ? `<img src="${esc(cover)}" alt="">` : `<svg viewBox="0 0 24 24" aria-hidden="true">${I_NOTE}</svg>`}</div><div><div class="pp-kicker">${esc(kicker)}</div><h1 class="pp-title">${esc(title)}</h1></div></div>
+    <div class="pp-deck">
+      <div class="pp-now"><span class="t"></span><span class="a"></span></div>
+      <div class="pp-seek" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><b><i></i></b></div>
+      <div class="pp-times"><span class="pp-el">0:00</span><span class="pp-rem">-:--</span></div>
+      <div class="pp-controls">
+        <button type="button" class="pp-btn pp-rep" aria-label="Repeat: off"><svg viewBox="0 0 24 24" aria-hidden="true">${I_REP}</svg></button>
+        <button type="button" class="pp-btn pp-prev${solo ? ' is-end' : ''}" aria-label="Previous track"${solo ? ' aria-disabled="true"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${I_BACK}</svg></button>
+        <button type="button" class="pp-btn pp-play" aria-label="Play">${PLAY}</button>
+        <button type="button" class="pp-btn pp-next${solo ? ' is-end' : ''}" aria-label="Next track"${solo ? ' aria-disabled="true"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${I_FWD}</svg></button>
+        <span class="pp-volw"><button type="button" class="pp-btn pp-vol lv2" aria-label="Volume: mute"><svg viewBox="0 0 24 24" aria-hidden="true">${I_VOL}</svg></button><input type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume"></span>
+      </div>
+    </div>
+    <p class="pp-mode">Previews · 30 seconds each</p>
+    <ol class="pp-list">${tracks.map((t, i) => `<li data-i="${i}"${t.preview ? '' : ' class="no-prev"'}><span class="n">${String(i + 1).padStart(2, '0')}</span><button type="button" class="tp" aria-label="${hosted ? 'Play ' : 'Play a preview of '}${esc(t.name)}"${t.preview ? '' : ' tabindex="-1"'}>${ROW_TP}</button><span class="tp-name">${esc(t.name)}${(plUrl ? t.artist : t.rowArtist) ? `<span class="tp-artist"> · ${esc(plUrl ? t.artist : t.rowArtist)}</span>` : ''}</span>${len(t.ms)}</li>`).join('')}</ol>`;
+
+  const $ = s => root.querySelector(s), rows = [...root.querySelectorAll('.pp-list li')];
+  // Highlight to share (when it's on, from the site's footer switch): a selected track links to that track on the site.
+  const slug = t => String(t || '').replace(/<[^>]+>/g, '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+  const entryId = plUrl ? 'pl-' + slug(title) : 'works-' + slug(title);
+  if (window.HighlightToShare) HighlightToShare.install({ toggleMount: [], resolve(node) { const li = node.closest('.pp-list li'); if (li) return { page: plUrl ? 'playlists' : 'works', id: entryId + '/t' + (+li.dataset.i + 1), label: tracks[+li.dataset.i].name };
+      return node.closest('.pp-head') ? { page: plUrl ? 'playlists' : 'works', id: entryId, label: title } : null; },
+    url: t => location.origin + location.pathname.replace(/player\.html$/, '') + '#' + t.page + '/' + t.id });
+  const audio = new Audio(); let at = -1, full = null, playing = false;   // full: MusicKit instance once signed in
+
+  const nextWithPreview = (i, dir) => { for (let k = i + dir; k >= 0 && k < tracks.length; k += dir) if (tracks[k].preview || full) return k; return -1; };   // signed in, every track plays
+  // Previous and next go grey by position, as on the site's bar: the first track has no previous, the last no next, a
+  // list of one track neither (repeat doesn't change it). Nothing on yet: the track play would start counts as current.
+  const paintEnds = () => { const i = at >= 0 ? at : nextWithPreview(-1, 1); [[$('.pp-prev'), solo || nextWithPreview(i, -1) < 0], [$('.pp-next'), solo || nextWithPreview(i, 1) < 0]].forEach(([b, off]) => { b.disabled = false; b.classList.toggle('is-end', off); b.setAttribute('aria-disabled', String(off)); }); };
+  // Rows and the deck: the current row lights up (its triangle turns to a pause while it plays), its words go on the deck.
+  const paintRows = () => rows.forEach((r, k) => { const on = k === at; r.classList.toggle('is-on', on); r.classList.toggle('is-playing', on && playing);
+    r.querySelector('.tp').setAttribute('aria-label', (on && playing ? 'Pause ' : hosted ? 'Play ' : 'Play a preview of ') + tracks[k].name); });
+  const show = i => { const t = tracks[i >= 0 ? i : Math.max(0, nextWithPreview(-1, 1))];   /* nothing on yet: the track play would start */ $('.pp-now .t').textContent = t ? t.name : ''; $('.pp-now .a').textContent = t ? t.artist : ''; paintRows(); paintEnds(); if (rows[i]) rows[i].scrollIntoView({ block: 'nearest' }); };
+  const setPlaying = on => { playing = !!on; $('.pp-play').innerHTML = on ? PAUSE : PLAY; $('.pp-play').setAttribute('aria-label', on ? 'Pause' : 'Play'); paintRows(); };
+  const playPreview = i => { if (i < 0 || !tracks[i] || !tracks[i].preview) return; at = i; audio.src = tracks[i].preview; audio.play().catch(() => setPlaying(false)); show(i); setPlaying(true); };
+
+  // The line of progress and its times, as on the bar: elapsed on the left, remaining on the right; click or drag to seek.
+  const fmt = s => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const seekEl = $('.pp-seek'); let dseek = null, pos = () => ({ t: 0, d: 0 }), seekTo = () => {};
+  const paintBar = (t, d) => { if (dseek) { t = dseek.f * dseek.d; d = dseek.d; }
+    $('.pp-seek i').style.width = (d > 0 ? Math.min(100, 100 * t / d) : 0) + '%';
+    $('.pp-el').textContent = fmt(t); $('.pp-rem').textContent = d > 0 ? '-' + fmt(d - Math.floor(t)) : '-:--';
+    seekEl.setAttribute('aria-valuemax', String(Math.round(d || 0))); seekEl.setAttribute('aria-valuenow', String(Math.round(t || 0))); seekEl.setAttribute('aria-valuetext', fmt(t)); };
+  const tick = () => { const { t, d } = pos(); paintBar(t, d); };
+  const seekAt = e => { const r = seekEl.querySelector('b').getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
+  seekEl.addEventListener('pointerdown', e => { if (e.button !== 0) return; const { d } = pos(); if (!(d > 0)) return; e.preventDefault(); dseek = { id: e.pointerId, d, f: seekAt(e) };
+    try { seekEl.setPointerCapture(e.pointerId); } catch (err) {} root.classList.add('is-seeking'); tick(); });
+  seekEl.addEventListener('pointermove', e => { if (!dseek || e.pointerId !== dseek.id) return; dseek.f = seekAt(e); tick(); });
+  const endSeek = e => { if (!dseek || e.pointerId !== dseek.id) return; const k = dseek; dseek = null; root.classList.remove('is-seeking'); if (e.type === 'pointerup') { seekTo(k.f * k.d); paintBar(k.f * k.d, k.d); } };
+  seekEl.addEventListener('pointerup', endSeek); seekEl.addEventListener('pointercancel', endSeek);
+  seekEl.addEventListener('keydown', e => { const k = { ArrowRight: 5, ArrowLeft: -5 }[e.key]; if (!k) return; e.preventDefault(); const { t, d } = pos(); if (d > 0) { seekTo(Math.min(d, Math.max(0, t + k))); setTimeout(tick, 50); } });
+
+  // Opened from the site: the site plays the music and this window is its remote, so switching between big and small
+  // never stops the song. (Opened on its own, with no site behind it, this window plays the previews itself.)
+  const key = plUrl ? 'pl=' + encodeURIComponent(plUrl) : audioSrc ? 'audio=' + encodeURIComponent(audioSrc) : 'album=' + albumId;
+  const site = () => { try { const o = window.opener; return o && !o.closed && o.SITE_API && o.SITE_API.player ? o.SITE_API.player : null; } catch (e) { return null; } };
+  // Repeat and volume live on the site's bar; the remote works its controls (same site, so its page is reachable).
+  const siteEl = s => { try { return site() ? window.opener.document.querySelector(s) : null; } catch (e) { return null; } };
+  const remote = !!site();
+
+  // Repeat: off, the list, one (a dot when on, a 1 for one). A list of one track offers only off and one. Always in order.
+  const repBtn = $('.pp-rep');
+  let repLocal = 0; try { repLocal = +localStorage.getItem('player-repeat') || 0; if (!(repLocal >= 0 && repLocal <= 2)) repLocal = 0; } catch (e) {}
+  const rep = () => { if (remote) { const b = siteEl('.mini-player .mp-rep'); return b ? (b.classList.contains('is-one') ? 2 : b.classList.contains('is-on') ? 1 : 0) : 0; } return repLocal === 1 && solo ? 0 : repLocal; };
+  const mkModes = () => { if (!full) return; try { full.shuffleMode = 0; full.repeatMode = [0, 2, 1][rep()]; } catch (e) {} };   // MusicKit: repeat none 0, one 1, all 2
+  const paintRep = () => { const r = rep(); repBtn.classList.toggle('is-on', r > 0); repBtn.classList.toggle('is-one', r === 2); repBtn.setAttribute('aria-label', 'Repeat: ' + ['off', 'all', 'one'][r]); };
+  repBtn.addEventListener('click', () => {
+    if (remote) { const b = siteEl('.mini-player .mp-rep'); if (b) b.click(); }
+    else { repLocal = solo ? (rep() === 2 ? 0 : 2) : (repLocal + 1) % 3; try { localStorage.setItem('player-repeat', String(repLocal)); } catch (e) {} mkModes(); }
+    paintRep(); });
+  paintRep();
+
+  // Volume: the speaker and its slider (remembered in this browser, shared with the site's bar).
+  const volBtn = $('.pp-vol'), volIn = $('.pp-volw input'); let lastVol = 1;
+  const siteVol = () => siteEl('.mini-player .mp-volw input');
+  const getVol = () => { if (remote) { const s = siteVol(); return s ? +s.value : 1; } return audio.volume; };
+  const paintVol = v => { volIn.value = String(v); volIn.style.setProperty('--v', (v * 100) + '%'); volBtn.className = volBtn.className.replace(/\blv\d\b/, '').trim() + ' lv' + (v === 0 ? 0 : v < .5 ? 1 : 2); volBtn.setAttribute('aria-label', v === 0 ? 'Volume: unmute' : 'Volume: mute'); };
+  const setVol = (v, save = true) => { v = Math.min(1, Math.max(0, +v)); if (!isFinite(v)) return;
+    if (remote) { const s = siteVol(); if (s) { s.value = String(v); s.dispatchEvent(new window.opener.Event('input', { bubbles: true })); } }
+    else { audio.volume = v; if (full) { try { full.volume = v; } catch (e) {} } if (save) { try { localStorage.setItem('player-volume', String(v)); } catch (e) {} } }
+    paintVol(v); };
+  volIn.addEventListener('input', () => setVol(volIn.value));
+  // A click on the speaker mutes; another brings the level back. The saved level (player-volume) stays as it was, so it is
+  // the one restored. Opened from the site: the site's own speaker does it, so both players agree.
+  volBtn.addEventListener('click', () => { const sb = remote && siteEl('.mini-player .mp-vol'); if (sb) { sb.click(); paintVol(getVol()); return; }
+    const v = getVol(); if (v > 0) { lastVol = v; setVol(0, false); } else setVol(lastVol || 1); });
+  root.querySelector('.pp-volw').addEventListener('wheel', e => { e.preventDefault(); setVol(getVol() - Math.sign(e.deltaY) * .05); }, { passive: false });
+  if (!remote) { try { const v = localStorage.getItem('player-volume'); if (v != null) audio.volume = Math.min(1, Math.max(0, +v)) || 0; } catch (e) {} }
+  if (remote && !siteVol()) root.querySelector('.pp-volw').hidden = true;
+  paintVol(getVol()); show(-1);
+
+  // Space plays or pauses (a focused button or slider keeps its own keys).
+  document.addEventListener('keydown', e => { if (e.key !== ' ' || e.metaKey || e.ctrlKey || e.altKey || e.target.closest('button, input, [role="slider"], a')) return; e.preventDefault(); $('.pp-play').click(); });
+  // Hold previous or next to scrub through the playing track (faster the longer it's held); a quick press changes track.
+  // Greyed ends stay pressable for this (a quick press there does nothing).
+  let scrubbed = null;
+  const holdScrub = btn => { let hold = 0, rp = 0, t0 = 0; const dir = btn.classList.contains('pp-next') ? 1 : -1;
+    const end = () => { clearTimeout(hold); clearInterval(rp); if (rp) { scrubbed = btn; setTimeout(() => { if (scrubbed === btn) scrubbed = null; }, 400); } hold = rp = 0; };
+    btn.addEventListener('pointerdown', e => { if (e.button) return; end(); t0 = Date.now();
+      hold = setTimeout(() => { rp = setInterval(() => { const { t, d } = pos(); if (!d) return; const held = (Date.now() - t0) / 1000;
+        seekTo(Math.max(0, Math.min(d - .5, t + dir * (d > 60 ? 3 : 1.5) * (held > 3 ? 3 : held > 1.5 ? 2 : 1)))); }, 200); }, 380); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(k => btn.addEventListener(k, end)); };
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.pp-prev, .pp-next'); if (!b) return;
+    if (b === scrubbed || b.classList.contains('is-end')) { e.preventDefault(); e.stopImmediatePropagation(); scrubbed = null; } }, true);
+  holdScrub($('.pp-prev')); holdScrub($('.pp-next'));
+  const rowHit = (r, fn) => r.addEventListener('click', e => { if (e.target.closest('.n, .tp, .tp-name')) fn(); });   // the number, the triangle and the name: one target
+
+  if (remote) {
+    const spec = plUrl ? { pl: plUrl } : audioSrc ? { audio: audioSrc } : { album: albumId };
+    const mine = st => st && st.key === key;
+    let last = +(q.get('i') || -1);   // the track this window last showed, kept even if the site's bar is closed
+    pos = () => { const st = site() && site().state(); return mine(st) ? { t: st.time, d: st.duration || 30 } : { t: 0, d: 0 }; };
+    seekTo = t => { if (mine(site() && site().state())) site().seek(t); };
+    const reflect = () => { const st = site() && site().state(); if (!site()) return;
+      if (mine(st)) { last = st.index; if (st.index !== at) { at = st.index; show(at); } if (st.playing !== playing) setPlaying(st.playing); }
+      else { if (at !== -1) { at = -1; show(-1); } if (playing) setPlaying(false); }
+      tick(); paintRep(); if (document.activeElement !== volIn) { const v = getVol(); if (+volIn.value !== v) paintVol(v); } };
+    setInterval(reflect, 250);
+    const startI = +(q.get('i') || -1); if (startI >= 0 && !mine(site().state())) site().playAt(spec, startI);
+    $('.pp-play').addEventListener('click', () => { const st = site().state(); if (mine(st)) site().toggle(); else site().playAt(spec, nextWithPreview(-1, 1)); });
+    $('.pp-next').addEventListener('click', () => { if (mine(site().state())) site().next(); });
+    $('.pp-prev').addEventListener('click', () => { if (mine(site().state())) site().prev(); });
+    rows.forEach((r, i) => rowHit(r, () => { if (!tracks[i].preview) return; const st = site().state(); if (mine(st) && st.index === i) site().toggle(); else site().playAt(spec, i); }));
+    // Small player: the site's bar takes over. If it was closed meanwhile, it comes back on this window's track, paused.
+    $('.pp-small').addEventListener('click', async () => { const st = site().state(); if (!mine(st)) await site().cueAt(spec, last >= 0 ? last : nextWithPreview(-1, 1)); site().backToSmall(); window.close(); });
+    reflect();
+  } else {
+    pos = () => full ? { t: full.currentPlaybackTime || 0, d: full.currentPlaybackDuration || 0 } : { t: audio.currentTime || 0, d: isFinite(audio.duration) ? audio.duration : 0 };
+    seekTo = t => { if (full) full.seekToTime(t); else if (at >= 0) audio.currentTime = t; };
+    setInterval(tick, 250);
+    audio.addEventListener('ended', () => { if (rep() === 2) return playPreview(at); let n = nextWithPreview(at, 1); if (n < 0 && rep() === 1) n = nextWithPreview(-1, 1);
+      if (n >= 0) playPreview(n); else { setPlaying(false); at = -1; show(-1); } });
+    audio.addEventListener('pause', () => { if (!full) setPlaying(false); });
+    audio.addEventListener('play', () => { if (!full) setPlaying(true); });
+    // Opened from the site's small player: carry on at the same track and moment.
+    const startI = +(q.get('i') || -1), startT = +(q.get('t') || 0);
+    if (startI >= 0 && tracks[startI] && tracks[startI].preview) { at = startI; audio.src = tracks[startI].preview; audio.addEventListener('loadedmetadata', () => { if (startT) audio.currentTime = startT; }, { once: true }); show(startI); audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false)); }
+    // Small player: hand the track back to the site (its mini player) at this moment, and close this window.
+    $('.pp-small').addEventListener('click', () => {
+      const o = window.opener; const spec = plUrl ? { pl: plUrl } : audioSrc ? { audio: audioSrc } : { album: albumId };
+      if (o && !o.closed && o.SITE_API && o.SITE_API.miniPlay && at >= 0) { o.SITE_API.miniPlay(spec, at, audio.currentTime || 0); audio.pause(); window.close(); return; }
+      location.href = './#' + (plUrl ? 'playlists' : 'works');   // no site window to go back to: open the site here
+    });
+    const toggle = () => { if (full) { full.isPlaying ? full.pause() : full.play(); return; } if (at < 0) return playPreview(nextWithPreview(-1, 1)); audio.paused ? audio.play() : audio.pause(); };
+    $('.pp-play').addEventListener('click', toggle);
+    $('.pp-next').addEventListener('click', () => { if (full) return full.skipToNextItem(); let n = nextWithPreview(at, 1); if (n < 0 && rep() === 1) n = nextWithPreview(-1, 1); playPreview(n); });
+    $('.pp-prev').addEventListener('click', () => { if (full) return full.skipToPreviousItem(); let p = nextWithPreview(at, -1); if (p < 0 && rep() === 1) p = nextWithPreview(tracks.length, -1); playPreview(p); });
+    rows.forEach((r, i) => rowHit(r, () => { if (full) { if (i === at) toggle(); else full.changeToMediaAtIndex(i); return; } if (i === at) toggle(); else playPreview(i); }));
+  }
+
+  // Signed in to Apple Music: the full tracks, in order, through MusicKit. Needs a developer token
+  // (js/musickit-config.js, made by scripts/make-musickit-token.mjs from your MusicKit key).
+  const signBtn = $('.pp-signin'), signLbl = t => { signBtn.querySelector('.lbl').textContent = t; };
+  if (hosted) return;   // a song hosted on the site: nothing for Apple Music to play
+  if (remote) {   // the remote: one sign-in, on the site's player, so full tracks play wherever you are
+    const paint = () => { if (site().signedIn()) { signBtn.outerHTML = SIGNED; $('.pp-mode').textContent = 'Apple Music · full tracks'; return true; }
+      signBtn.disabled = !site().canSignIn(); if (signBtn.disabled) signBtn.title = 'Full tracks with an Apple Music sign-in are coming soon. Previews play for everyone.'; return false; };
+    // Sign in here, inside this click (so Apple's window isn't blocked), then the site's player picks it up silently:
+    // MusicKit keeps the sign-in per site, and this window is the same site.
+    let mkHere = null;
+    const cfgR = window.MUSICKIT_CONFIG;
+    if (cfgR && cfgR.developerToken) (async () => { if (!window.MusicKit) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://js-cdn.music.apple.com/musickit/v3/musickit.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+      await MusicKit.configure({ developerToken: cfgR.developerToken, suppressErrorDialog: true, app: { name: cfgR.appName || 'Example Site', build: cfgR.build || '1.0' } }); mkHere = MusicKit.getInstance(); })().catch(() => {});
+    if (!paint()) signBtn.addEventListener('click', async () => { if (!mkHere) { signBtn.title = 'Still loading Apple Music; try again in a moment.'; return; }
+      signBtn.disabled = true; signLbl('Connecting…');
+      try { await mkHere.authorize(); await site().signIn('silent'); } catch (e) {}
+      if (!paint()) { signBtn.disabled = false; signLbl('Sign in with Apple Music'); signBtn.title = 'Couldn’t sign in to Apple Music. Previews still play.'; } });
+    return;
+  }
+  const cfg = window.MUSICKIT_CONFIG;
+  if (!cfg || !cfg.developerToken) { signBtn.disabled = true; signBtn.title = 'Full tracks with an Apple Music sign-in are coming soon. Previews play for everyone.'; return; }
+  // Load and configure MusicKit now, so the click goes straight to authorize() (no pop-up block).
+  const mkLoad = (async () => { if (!window.MusicKit) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://js-cdn.music.apple.com/musickit/v3/musickit.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    await MusicKit.configure({ developerToken: cfg.developerToken, suppressErrorDialog: true, app: { name: cfg.appName || 'Example Site', build: cfg.build || '1.0' } }); return MusicKit.getInstance(); })().catch(() => null);
+  let mkInst = null; mkLoad.then(i => { mkInst = i; });
+  signBtn.addEventListener('click', async () => {
+    if (!mkInst) { signBtn.title = 'Still loading Apple Music; try again in a moment.'; return; }
+    signBtn.disabled = true; signLbl('Connecting…');
+    try {
+      const mk = mkInst; await mk.authorize();
+      audio.pause(); full = mk;
+      await mk.setQueue({ ...queue, startPlaying: false });
+      mk.addEventListener('nowPlayingItemDidChange', () => { at = mk.queue ? mk.queue.position : -1; show(at); });
+      mk.addEventListener('playbackStateDidChange', () => setPlaying(mk.isPlaying));
+      mk.addEventListener('playbackProgressDidChange', tick);
+      mkModes(); try { mk.volume = audio.volume; } catch (e) {}
+      $('.pp-mode').textContent = 'Apple Music · full tracks';
+      signBtn.outerHTML = SIGNED;
+      rows.forEach(r => r.classList.remove('no-prev')); rows.forEach(r => r.querySelector('.tp').removeAttribute('tabindex')); paintEnds();
+      mk.play();
+    } catch (e) { signBtn.disabled = false; signLbl('Sign in with Apple Music'); signBtn.title = 'Couldn’t sign in to Apple Music. Previews still play.'; }
+  });
+})();
+</script>
+</body>
+</html>

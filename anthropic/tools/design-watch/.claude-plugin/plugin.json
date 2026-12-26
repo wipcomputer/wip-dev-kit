@@ -1,0 +1,8 @@
+{
+  "name": "design-watch",
+  "version": "0.1.0",
+  "description": "Tell a running Claude Code session when a Claude Design artifact gets a new version or a comment sent to Claude. A stopgap until Claude does this natively.",
+  "author": { "name": "WIP Computer, Inc." },
+  "homepage": "https://github.com/wipcomputer/wip-dev-kit/tree/main/anthropic",
+  "license": "MIT"
+}

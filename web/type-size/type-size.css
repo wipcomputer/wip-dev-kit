@@ -1,0 +1,13 @@
+/* Type size. MIT License. Copyright (c) 2026 WIP Computer, Inc. Part of WIP Computer Dev Kit.
+   Copied from the source site's index.html at commit 816eebe. One setting, --ts, multiplies every font size: 1 on desktop, 1.06 on phones and tablets.
+   Write every font size as calc(Npx * var(--ts, 1)); the rem sizes follow the root. */
+
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    /* Type size: every font size is multiplied by --ts. Phones and tablets set it a little bigger (6%); a text size control can
+       change it later in one place (and the rem sizes follow the root). */
+    :root { --ts: 1; } html { font-size: calc(16px * var(--ts)); }
+    @media (max-width: 833px) { :root { --ts: 1.06; } }
+
+/* Examples, as the site writes them: */
+.example-label { font-size: calc(12px * var(--ts, 1)); }
+.example-title { font: 600 calc(15px * var(--ts, 1))/1.25 var(--font-sans); }

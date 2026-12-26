@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Northbound Tapes</title>
+<!-- A second, made-up website with the same player: a small label with three pages (Home, Catalogue, About), its own
+     design, and nothing from the site the player came from. MIT License. Copyright (c) 2026 WIP Computer, Inc. Part of
+     WIP Computer Apple Kit. Every name, cover and track here is invented (the tracks are generated tones).
+     The test it passes: find an album, play it, and keep listening while you move between pages. -->
+<script>if (/[?&]popout(&|=|$)/.test(location.search)) document.documentElement.classList.add('is-popout');</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../player/aptik-player.css">
+<style>
+  :root { --font-sans: "Helvetica Neue", Arial, sans-serif; --font-mono: ui-monospace, Menlo, monospace; --font-serif: Georgia, serif;
+    --bg: #f3f1ea; --surface: #fff; --fg: #1d2b2a; --fg-heading: #0b1716; --fg-muted: #4b5b59; --fg-faint: #7f8d8b; --border: #d7d4c8;
+    --ink: #0b1716; --ink-2: rgba(11,23,22,.55); --ink-3: rgba(11,23,22,.18); --ease: cubic-bezier(.2,.7,.2,1); --ts: 1; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 var(--font-sans); }
+  .shell { max-width: 880px; margin: 0 auto; padding: 0 16px 160px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 22px 0; border-bottom: 2px solid var(--fg-heading); flex-wrap: wrap; }
+  .wordmark { font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-heading); text-decoration: none; }
+  nav a { margin-left: 18px; color: var(--fg-muted); text-decoration: none; } nav a.is-here { color: var(--fg-heading); font-weight: 700; }
+  [data-page] { padding-top: 28px; } [data-page][hidden] { display: none; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 0 0 12px; color: var(--fg-heading); } h2 { margin: 36px 0 16px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--fg-muted); }
+  .credit-entry { display: grid; grid-template-columns: 150px 1fr; gap: 22px; padding: 20px 0; border-top: 1px solid var(--border); }
+  .ce-cover img { width: 100%; aspect-ratio: 1; display: block; }
+  .ce-title { margin: 0; font-size: 20px; color: var(--fg-heading); } .ce-meta { margin: 0 0 12px; color: var(--fg-muted); }
+  .ce-tracks { list-style: none; margin: 0; padding: 0; }
+  .ce-tracks li { display: flex; align-items: center; gap: 6px; padding: 5px 0; }
+  .ce-tracks .n { font: 12px var(--font-mono); color: var(--fg-faint); min-width: 20px; }
+  .ce-tracks .tp-name { flex: 1; } .ce-tracks .tp-artist { color: var(--fg-faint); } .ce-tracks .tp-len { font: 12px var(--font-mono); color: var(--fg-faint); }
+  .ce-tracks li.is-playing .tp-name { font-weight: 700; color: var(--fg-heading); }
+  @media (max-width: 600px) { .credit-entry { grid-template-columns: 96px 1fr; gap: 14px; } nav a { margin: 0 14px 0 0; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header><a class="wordmark" href="#home">Northbound Tapes</a>
+    <nav><a href="#home" data-nav="home">Home</a><a href="#catalogue" data-nav="catalogue">Catalogue</a><a href="#about" data-nav="about">About</a></nav></header>
+  <main>
+    <section data-page="home"><h1>Small records from the north coast.</h1><p>New this month: <a href="#catalogue/works-tidal-rooms">Tidal Rooms</a> by Harbour Set.</p></section>
+    <section data-page="catalogue" hidden><h2>Albums</h2><div id="albums"></div><h2>Mixes</h2><div id="mixes"></div></section>
+    <section data-page="about" hidden><h1>About</h1><p>Northbound Tapes is an invented label. Its pages exist to show one music player running on a site it was never made for.</p></section>
+  </main>
+</div>
+<script src="../../player/aptik-player.js"></script>
+<script src="../../player/aptik-lists.js"></script>
+<script>
+  const M = '../media/';
+  const data = {
+    albums: [
+      { title: 'Tidal Rooms', artist: 'Harbour Set', year: 2026, cover: M + 'covers/cover-2.jpg', released: '2026-10-02', copyright: '℗ 2026 Northbound Tapes', quality: 'AAC 48',
+        links: ['https://music.apple.com/us/album/0', 'https://example.bandcamp.com/album/tidal-rooms'],
+        tracks: [{ title: 'Breakwater', src: M + 'audio/tone-5.m4a', duration: 14 }, { title: 'Slack Water', src: M + 'audio/tone-2.m4a', duration: 14 }, { title: 'Ferry Lights', src: M + 'audio/tone-6.m4a', duration: 14 }] },
+      { title: 'Salt Roads', artist: 'Harbour Set', year: 2024, cover: M + 'covers/cover-3.jpg',
+        tracks: [{ title: 'Salt Roads', src: M + 'audio/tone-3.m4a', duration: 14 }, { title: 'North Pier', src: M + 'audio/tone-4.m4a', duration: 14 }] },
+    ],
+    mixes: [
+      { title: 'Late Tide Mix', artist: 'Various Artists', year: 2025, cover: M + 'covers/cover-1.jpg',
+        tracks: [{ title: 'Opening', artist: 'Harbour Set', src: M + 'audio/tone-1.m4a', duration: 14 }, { title: 'Undertow', artist: 'Quiet Signal', src: M + 'audio/tone-4.m4a', duration: 14 }] },
+    ],
+  };
+  AptikLists.render(document.getElementById('albums'), data.albums);
+  AptikLists.render(document.getElementById('mixes'), data.mixes);
+
+  // The site's own router: one page shows at a time; the player lives outside the pages, so it keeps playing.
+  const route = () => { const [page, id] = (location.hash.slice(1) || 'home').split('/');
+    document.querySelectorAll('[data-page]').forEach(s => { s.hidden = s.dataset.page !== page; });
+    document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('is-here', a.dataset.nav === page));
+    if (id) { const el = document.getElementById(id); if (el) el.scrollIntoView(); } else window.scrollTo(0, 0); };
+  addEventListener('hashchange', route); route();
+
+  AptikPlayer.mount({
+    data, owner: 'Harbour Set', previews: AptikLists.previews(data), wordmark: 'Northbound Tapes',
+    entries: '[data-page="catalogue"]',
+    linkTo: id => '#catalogue' + (id ? '/' + id : ''),   // Share and the album rows: an entry's place on this site
+  });
+</script>
+</body>
+</html>

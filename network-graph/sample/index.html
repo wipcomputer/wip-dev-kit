@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Northwind Audio · WIP Computer Network Graph</title>
+  <style>
+    :root {
+      --bg: #faf9f6; --surface-2: #efede7; --border: #d2d1c9;
+      --fg-heading: #192a27; --fg-muted: #465a56; --fg-faint: #5e6e68;
+      --font-mono: ui-monospace, monospace; --font-serif: Georgia, serif;
+      background: var(--bg); color: var(--fg-heading); font: 16px/1.5 system-ui, sans-serif;
+    }
+    body { max-width: 1280px; margin: 0 auto; padding: 2vw 4vw; }
+    h1 { font: 400 clamp(30px, 5vw, 54px)/1.1 var(--font-serif); margin-bottom: 0; }
+    header p { color: var(--fg-muted); }
+    button { color: inherit; font: inherit; cursor: pointer; }
+    a { color: inherit; }
+    .lucide { width: 1em; height: 1em; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Northwind Audio</h1>
+    <p>Explore a fictional music company. Select a name to follow a connection. All sources are illustrative.</p>
+  </header>
+  <main data-page="connections" class="is-active">Loading the graph…</main>
+  <script src="../reference/example-site/js/connections-claude-opus-5-5.js"></script>
+  <script>
+    const container = document.querySelector('main');
+    async function showGraph() {
+      const response = await fetch('../reference/example-site/data/graph-example.json');
+      if (!response.ok) throw new Error('Missing example data');
+      const graph = await response.json();
+      await window.SITE_CONNECTIONS[0].mount(container, { graph, standalone: true });
+    }
+    showGraph().catch(() => {
+      container.textContent = 'Serve the repository root over HTTP and open /sample/. See the README for the command.';
+    });
+  </script>
+</body>
+</html>

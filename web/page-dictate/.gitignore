@@ -1,0 +1,5 @@
+# The owner's notes and the agent's marks, wherever the data folder is inside this piece. Never in git.
+changes.jsonl
+done.json
+done.json.tmp
+__pycache__/

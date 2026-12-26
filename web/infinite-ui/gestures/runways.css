@@ -1,0 +1,48 @@
+/* Page to page (Infinite UI gestures) styles. MIT License. Copyright (c) 2026 WIP Computer, Inc. Part of WIP Computer Dev Kit.
+   Copied from the source site's index.html at commit 816eebe: the nav underline that shows the pull, and the Next and Previous runways with their arrows, unchanged except that the site's own names became generic (see AGENTS.md).
+   Needs the site's CSS variables: --font-mono, --font-serif, --fg-faint, --fg-heading, --fg-muted, --border, --bg, --ts.
+   Set by the script: --progress and --progress-origin on nav links, --nr-show, --nr-bottom and --topbar-h on the arrows. */
+
+    /* Each nav item has an underline driven by --progress (0 → 1).
+       --progress-origin controls which side it grows from (left | right).
+       The active page sets --progress: 1 via .is-current; the snap-scroll
+       JS overrides --progress mid-scroll to drive the "pressure" indicator
+       under the next (or current) nav item. */
+    .topbar nav a::after {
+      content: '';
+      position: absolute; left: 0; right: 0; bottom: -3px;
+      height: 1px; background: currentColor;
+      transform: scaleX(var(--progress, 0));
+      transform-origin: var(--progress-origin, left);
+      transition: transform 80ms linear;
+    }
+    .topbar nav a.is-current { --progress: 1; }
+
+    /* Phones: room to keep scrolling past the footer (no bounce, no tug). 20% of the screen past the
+       footer, the next page slides up. The runway shows that page's name, faint, as if it's loading. */
+    .prev-runway { display: none; overflow-anchor: none; }
+    /* Every screen now (phones first, desktop the same since Dec 5): the Next runway under the footer, the Previous one above the page. */
+    @media all {
+      .next-runway { display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; height: 100vh;   /* tall enough to scroll nine tenths of a screen into */
+        padding: 40px 20px 0; border-top: 1px solid var(--border); box-sizing: border-box; }
+      @media (min-width: 834px) { html .next-runway { padding: 64px max(64px, calc(50% - 576px)) 0; } html .prev-runway.is-on { padding: 0 max(64px, calc(50% - 576px)) 64px; } }
+      /* Above each page on phones: the previous page's name. Each page opens scrolled just past it; scroll up into it
+         a third of a screen and the previous page comes down, the way the next one comes up from below the footer. */
+      .prev-runway.is-on { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; height: 100vh;   /* tall enough to scroll nine tenths of a screen into */
+        padding: 0 20px 40px; border-bottom: 1px solid var(--border); box-sizing: border-box; }
+      .prev-runway .nr-kicker { font-family: var(--font-mono); font-size: calc(11px * var(--ts)); letter-spacing: 0.14em; text-transform: uppercase; color: var(--fg-faint); }
+      .prev-runway .nr-title { font-family: var(--font-serif); font-style: italic; font-size: calc(40px * var(--ts)); line-height: 1.05; letter-spacing: -0.02em; color: var(--fg-faint); }
+      .next-runway .nr-kicker { font-family: var(--font-mono); font-size: calc(11px * var(--ts)); letter-spacing: 0.14em; text-transform: uppercase; color: var(--fg-faint); }
+      /* The arrow: a round button pointing the way you're going (down to the next section, up to the previous); tapping it goes there now. */
+      .next-runway .nr-arrow, .prev-runway .nr-arrow { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; align-self: flex-start;
+        border: .5px solid rgba(0,0,0,.14); background: var(--bg); color: var(--fg-heading); box-shadow: 0 2px 10px rgba(0,0,0,.06); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      /* Going back: the up arrow stays at the top centre, just under the bar, and fades in as the Previous runway shows; the words scroll with the page. */
+      .prev-runway .nr-arrow { position: fixed; left: 50%; top: calc(var(--topbar-h, 64px) + 18px); z-index: 70; opacity: var(--nr-show, 0); transform: translate(-50%, calc((var(--nr-show, 0) - 1) * 14px)); pointer-events: none; transition: opacity 120ms linear; }
+      .prev-runway .nr-arrow.is-shown { pointer-events: auto; }
+      /* Going on: the arrow floats at the bottom centre, just above the small player if it's up, and fades up as you scroll past the end. */
+      .next-runway .nr-arrow { position: fixed; left: 50%; bottom: var(--nr-bottom, calc(28px + env(safe-area-inset-bottom, 0px))); z-index: 70;
+        opacity: var(--nr-show, 0); transform: translate(-50%, calc((1 - var(--nr-show, 0)) * 14px)); pointer-events: none; transition: opacity 120ms linear; }
+      .next-runway .nr-arrow.is-shown { pointer-events: auto; }
+      .next-runway .nr-arrow svg, .prev-runway .nr-arrow svg { width: 20px; height: 20px; }
+      .next-runway .nr-title { font-family: var(--font-serif); font-style: italic; font-size: calc(40px * var(--ts)); line-height: 1.05; letter-spacing: -0.02em; color: var(--fg-faint); }
+    }

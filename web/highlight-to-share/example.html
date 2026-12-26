@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Highlight to Share example</title>
+<style>
+  body { max-width: 38rem; margin: 10vh auto; padding: 0 1.25rem; font: 1.125rem/1.55 system-ui, sans-serif }
+  section { margin-top: 3rem }
+</style>
+<main>
+  <h1>Field notes</h1>
+  <p>Select a few words in either entry to share a link to them.</p>
+  <section id="dawn">
+    <h2>Dawn</h2>
+    <p>The tide has covered the steps. Only the top rail is visible.</p>
+  </section>
+  <section id="dusk">
+    <h2>Dusk</h2>
+    <p>At low tide, the sand holds a line of tiny footprints.</p>
+  </section>
+</main>
+<script src="highlight-to-share.js"></script>
+<script>
+  HighlightToShare.install({
+    resolve(node) {
+      const section = node.closest('section[id]');
+      if (!section) return null;
+      return { page: 'notes', id: section.id, label: section.querySelector('h2').textContent };
+    },
+    url(target) {
+      return new URL('#' + target.id, location.href).href;
+    }
+  });
+</script>
+</html>

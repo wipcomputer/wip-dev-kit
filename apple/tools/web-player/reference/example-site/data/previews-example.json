@@ -1,0 +1,79 @@
+{
+ "about": "Placeholder example of previews.json, for its shape only. The albums, titles, artists, ids, lengths and preview links are invented placeholders (ids like 0000000001 are not real Apple ids; example.com is a reserved domain). In a real file from fetch-previews.mjs the keys are Apple album ids, art is the album's cover saved once at 3000 px into images/covers (not included here), ms is each track's length, released and copyright are the album's release date and copyright line as Apple lists them (the recording's ℗), and songs holds the playlist tracks: songs: { appleSongId: previewUrl }. An entry with appleTracks (a release not on Apple Music, built from songs on other Apple albums) is keyed by its own key, numbered 1 to n, with its own released date and no art or copyright: see example-ep.",
+ "albums": {
+  "0000000001": {
+   "title": "Example Album",
+   "art": "images/covers/0000000001.jpg",
+   "released": "2024-05-03",
+   "copyright": "℗ 2024 Example Label",
+   "tracks": [
+    {
+     "n": 1,
+     "id": "0000000011",
+     "name": "Example Track One",
+     "ms": 210000,
+     "preview": "https://example.com/previews/0000000011.m4a"
+    },
+    {
+     "n": 2,
+     "id": "0000000012",
+     "name": "Example Track Two",
+     "ms": 185000,
+     "preview": "https://example.com/previews/0000000012.m4a"
+    },
+    {
+     "n": 3,
+     "id": "0000000013",
+     "name": "Example Track Three",
+     "ms": 242000,
+     "preview": null
+    }
+   ]
+  },
+  "0000000002": {
+   "title": "Example Mix",
+   "tracks": [
+    {
+     "n": 1,
+     "id": "0000000021",
+     "name": "Example Mix Track One",
+     "artist": "Example Artist A",
+     "ms": 300000,
+     "preview": "https://example.com/previews/0000000021.m4a"
+    },
+    {
+     "n": 2,
+     "id": "0000000022",
+     "name": "Example Mix Track Two",
+     "artist": "Example Artist B",
+     "ms": 276000,
+     "preview": "https://example.com/previews/0000000022.m4a"
+    }
+   ]
+  },
+  "example-ep": {
+   "title": "Example EP",
+   "released": "2023-09-01",
+   "tracks": [
+    {
+     "n": 1,
+     "id": "0000000041",
+     "name": "Example EP Song One",
+     "ms": 201000,
+     "preview": "https://example.com/previews/0000000041.m4a"
+    },
+    {
+     "n": 2,
+     "id": "0000000042",
+     "name": "Example EP Song Two",
+     "ms": 233000,
+     "preview": "https://example.com/previews/0000000042.m4a"
+    }
+   ]
+  }
+ },
+ "songs": {
+  "0000000031": "https://example.com/previews/0000000031.m4a",
+  "0000000032": null
+ }
+}

@@ -1,0 +1,739 @@
+/* Aptik Music Player styles (aptik-player.css). MIT License. Copyright (c) 2026 WIP Computer, Inc. Part of WIP Computer Apple Kit.
+   One file, the same on every site that uses it, beside aptik-player.js. It uses the site's CSS variables: --font-sans,
+   --font-mono, --fg, --fg-heading, --fg-muted, --fg-faint, --surface, --ease, --bg, --ink, --ink-2, --ink-3, --border.
+   Type size: every font size is calc(Npx * var(--ts, 1)); set --ts on :root to scale them.
+   Phone player (the pill and the full-screen pop-out): "(hover: none) and (pointer: coarse), (max-width: 833px)", so phones,
+   tablets and any window narrower than 834px. Desktop bar: "(min-width: 834px) and (hover: hover)". */
+    /* Play buttons for previews (albums on Apple Music, playlist tracklists): a small triangle, a pause bar while playing. */
+    .tp-list .tp { flex: none; width: 20px; height: 20px; margin: 0 2px 0 -4px; border: 0; padding: 0; background: none; color: var(--fg-heading);
+      display: inline-flex; align-items: center; justify-content: center; vertical-align: -4px; cursor: pointer; opacity: .5; transition: opacity 140ms var(--ease); }
+    .tp-list .tp:hover, .tp-list li.is-playing .tp { opacity: 1; }
+    .tp-list li:has(.tp) { cursor: pointer; -webkit-tap-highlight-color: transparent; } .tp-list li:has(.tp):hover .tp { opacity: 1; }   /* the whole row is the play button */
+    .tp-list li:has(.tp) .n, .tp-list li:has(.tp) .tp-name, .tp-list li:has(.tp) .t { cursor: pointer; }   /* the number and the name play too */
+    .tp-list li:has(.tp) .n { user-select: none; -webkit-user-select: none; }
+    .tp-list li:has(.tp) .tp-name:hover, .tp-list li:has(.tp) .t:hover { opacity: .65; }
+    .tp-list li:has(.tp:hover) .n, .tp-list li:has(.n:hover) .tp { opacity: 1; } .tp-list li:has(.tp) .n:hover { color: var(--fg-heading); }
+    .pl-tracklist li.has-tp .n { padding-right: 6px; }
+    .tp-list .tp svg { width: 12px; height: 12px; fill: currentColor; }
+    /* Desktop: the same filled shape as the bar, a little bigger and easier to hit (a 24px target); same row layout. */
+    @media (hover: hover) and (pointer: fine) and (min-width: 834px) {
+      .tp-list .tp { width: 24px; height: 24px; margin: 0 0 0 -6px; vertical-align: -6px; } .tp-list .tp svg { width: 15px; height: 15px; }
+      .pl-tracklist li.has-tp .tp { margin: -3px 0 0 -6px; }
+      .home-hero .home-play { width: 24px; height: 24px; margin: -3px 5px 0 -5px; vertical-align: -7px; } .home-hero .home-play svg { width: 15px; height: 15px; }
+      .home-hero .home-listen .home-play { margin-top: -3px; }
+      /* Play on the cover: resting on a playlist's cover square or an album cover with Aptik Music, a white play button
+         in the middle, no shade over the cover. It plays the list; the rest of the cover still opens the picture. */
+      .art-host .art-play { display: flex; position: absolute; inset: 0; z-index: 3; align-items: center; justify-content: center; background: none; opacity: 0; transition: opacity 160ms var(--ease); pointer-events: none; line-height: 0; }
+      .art-host:hover .art-play, .art-host:focus-visible .art-play { opacity: 1; }
+      .art-play-btn { pointer-events: auto; width: clamp(30px, 34%, 72px); aspect-ratio: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #fff;
+        filter: drop-shadow(0 1px 4px rgba(0,0,0,.35)); transition: transform 120ms; }
+      .art-play-btn:hover { transform: scale(1.08); } .art-play-btn:active { transform: scale(.92); }
+      .art-play-btn svg { width: 74%; height: 74%; fill: currentColor; }
+      .art-play-btn .i-pause, .art-play-btn.is-playing .i-play { display: none; } .art-play-btn.is-playing .i-pause { display: block; }
+    }
+    .art-play { display: none; }
+    .mp-art video.art-motion, .ps-art video.art-motion, .hm-art video.art-motion, .ce-cover video.art-motion { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; z-index: 2; }
+    .hm-art { position: relative; overflow: hidden; }
+    .ce-cover:has(> video.art-motion) { overflow: hidden; }
+    .tp-list .tp .pz { display: none; } .tp-list li.is-playing .tp .pz { display: block; } .tp-list li.is-playing .tp .pl { display: none; }
+    .credit-entry .ce-previews li { align-items: center; gap: 6px; }
+    .credit-entry .ce-previews .n { font: calc(12px * var(--ts, 1)) var(--font-mono); color: var(--fg-faint); min-width: 20px; }
+    .credit-entry .ce-previews .tp-gap { width: 20px; }
+    .credit-entry .ce-previews .tp-name { color: var(--fg); overflow-wrap: anywhere; }   /* a very long word in a title breaks instead of widening the page on a phone */
+    .credit-entry .ce-previews li.is-playing .tp-name { color: var(--fg-heading); }
+    .credit-entry .ce-previews .tp-artist { color: var(--fg-faint); }
+    /* Each track's length, on the right of its row (albums, DJ mixes, songs hosted here, playlists). */
+    .tp-list .tp-len { margin-left: auto; padding-left: 14px; font: calc(12px * var(--ts, 1)) var(--font-mono); letter-spacing: .02em; color: var(--fg-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .pl-tracklist .tp-len { grid-column: -2; grid-row: 1 / span 2; margin: 0; }
+    /* Narrow screens: a very long word in a track name (Donaudampfschifffahrtsgesellschaftskapitän…, The K&D Sessions)
+       breaks instead of pushing the whole page wider than the phone (which also pushed the player off the screen). */
+    @media (max-width: 833px) { .credit-entry .ce-previews .tp-name { min-width: 0; overflow-wrap: anywhere; } }
+    .credit-entry .ce-tracks .n { font: calc(12px * var(--ts, 1)) var(--font-mono); color: var(--fg-faint); min-width: 20px; }
+    .credit-entry .ce-tl { margin-top: 14px; } .credit-entry .ce-tl .ce-tracks { margin-top: 10px; }
+    .pl-tracklist li.is-playing .t { font-weight: 500; }
+    /* Landed on a shared track: the row lights up for a few seconds, its play button ready. */
+    .tp-list li.is-target { background: color-mix(in srgb, var(--fg-heading) 7%, transparent); border-radius: 6px; transition: background 600ms var(--ease); }
+    .tp-list li.is-target .tp { opacity: 1; }
+    /* The mini player: a small white bar at the bottom from the first play: play/pause, the track (the list under it),
+       previous, next, big player, close, and a hairline of progress. Click the words for the big player. */
+    .mini-player { position: fixed; z-index: 70; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+      display: flex; align-items: center; gap: 0; width: min(380px, calc(100vw - 20px)); height: 48px; box-sizing: border-box; padding: 0 4px 0 4px; background: #fff; overflow: hidden;
+      border: 1px solid rgba(0,0,0,.08); border-radius: 14px; box-shadow: 0 6px 22px rgba(0,0,0,.12); transition: opacity 180ms var(--ease), transform 180ms var(--ease); }
+    .mini-player.is-on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+    .mini-player.is-on.is-big { opacity: 0; pointer-events: none; }   /* the big player is open */
+    .mini-player.is-placed { transform: none; } .mini-player.is-placed:not(.is-on) { transform: translateY(8px); }   /* moved: where you left it */
+    @media (hover: hover) and (pointer: fine) and (min-width: 834px) { .mini-player { cursor: grab; } .mini-player .mp-text { cursor: grab; } .mini-player.is-dragging { cursor: grabbing; transition: none; box-shadow: 0 12px 34px rgba(0,0,0,.18); } }
+    html.is-pic-open .mini-player, html.is-menu-open .mini-player { opacity: 0; pointer-events: none; }
+    .mini-player .mp-text { flex: 1; min-width: 0; text-align: left; border: 0; background: none; padding: 0 6px; cursor: pointer; display: grid; gap: 1px; }
+    .mini-player .mp-track { font: 500 calc(12.5px * var(--ts, 1))/1.25 var(--font-sans); color: var(--fg-heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mini-player .mp-list { font: calc(10px * var(--ts, 1))/1.2 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--fg-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mini-player .mp-btn { flex: none; width: 32px; height: 32px; border: 0; background: none; border-radius: 50%; cursor: pointer; color: var(--fg-heading); display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+    .mini-player .mp-btn:hover { background: var(--surface); }
+    .mini-player .mp-btn svg { width: 15px; height: 15px; fill: currentColor; }
+    .mini-player .mp-pp { width: 36px; height: 36px; } .mini-player .mp-pp svg { width: 18px; height: 18px; }
+    .mini-player .i-play { display: none; } .mini-player.is-paused .i-play { display: block; } .mini-player.is-paused .i-pause { display: none; }
+    .mini-player .mp-line svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; width: 14px; height: 14px; }
+    .mini-player .mp-big, .mini-player .mp-close, .mini-player .mp-apple { color: var(--fg-muted); }
+    .mini-player .mp-apple[aria-disabled="true"] { opacity: .35; cursor: default; } .mini-player .mp-apple[aria-disabled="true"]:hover { background: none; }
+    .mini-player .mp-apple.is-signed { color: #0a7cff; } .mini-player .mp-apple.is-signed svg { fill: currentColor; }   /* signed in: a filled blue person */
+    /* The pop-out player is up: Safari colours its status bar and toolbar from the page, so the page, the sticky top bar
+       under the player and the theme colour all go dark with it, and the white mini player is out of sight. */
+    html.is-sheet-open, html.is-sheet-open body { background: #1c1c1e !important; }   /* solid hex at rest so iOS Safari's status bar & toolbar always sample dark */
+    html.is-sheet-open .topbar { background: #1c1c1e !important; border-color: transparent; }
+    html.is-sheet-open.is-sheet-pulling, html.is-sheet-open.is-sheet-pulling body { background: color-mix(in srgb, #1c1c1e calc((1 - var(--sheet-pull, 0)) * 100%), #ffffff) !important; }
+    html.is-sheet-open.is-sheet-pulling .topbar { background: color-mix(in srgb, #1c1c1e calc((1 - var(--sheet-pull, 0)) * 100%), #ffffff) !important; border-color: color-mix(in srgb, transparent calc((1 - var(--sheet-pull, 0)) * 100%), var(--border)); }
+.mini-player.is-sheet { visibility: hidden; transition: opacity 200ms, transform 200ms, visibility 0s linear 200ms; }
+    /* …until the page is scrolled past the controls: then it rises at the bottom, dark like the player around it. */
+    .mini-player.is-sheet.is-over { opacity: 1; visibility: visible; pointer-events: auto; transform: none; z-index: 95; transition: opacity 180ms ease-out, transform 220ms cubic-bezier(.32, .72, 0, 1), visibility 0s;   /* fades up when the ⋯ moves to the top right */
+      --ink: #fff; --ink-2: rgba(255,255,255,.55); --ink-3: rgba(255,255,255,.2); --fg-heading: #fff; --fg-muted: rgba(255,255,255,.6); background: #2c2c2e; border-color: rgba(255,255,255,.1); color: #fff; box-shadow: 0 8px 28px rgba(0,0,0,.55); }
+    #am-note { position: fixed; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 8px); z-index: 95; max-width: min(92vw, 520px);
+      padding: 10px 16px; border-radius: 12px; background: #1c1c1e; color: #fff; font: 500 14px/1.35 var(--font-sans); opacity: 0; pointer-events: none; transition: opacity 180ms, transform 180ms; text-align: center; }
+    #am-note.is-on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+    #am-note .am-out { margin-left: 10px; padding: 3px 10px; border: 0; border-radius: 999px; background: #fff; color: #1c1c1e; font: 600 13px/1.3 var(--font-sans); cursor: pointer; }
+    #am-note .am-out:hover { background: #e6e6e6; }
+    /* Phones and tablets (the menu-button widths): the note drops in at the top, clear of the pill and the full player's
+       controls; over the dark full player it's a lighter grey so it reads as its own layer. */
+    @media (hover: none) and (pointer: coarse), (max-width: 833px) {
+      #am-note { bottom: auto; top: calc(14px + env(safe-area-inset-top, 0px)); transform: translate(-50%, -8px); z-index: 1000; box-shadow: 0 8px 28px rgba(0,0,0,.28); }
+      #am-note.is-on { transform: translate(-50%, 0); }
+    }
+    html.is-sheet-open #am-note { background: #48484a; top: calc(26px + env(safe-area-inset-top, 0px)); }   /* clear of the pull tab */
+    .mini-player .mp-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: transparent; } .mini-player .mp-bar i { display: block; height: 100%; width: 0; background: var(--fg-heading); opacity: .5; }
+    .mini-player .mp-art, .mini-player .mp-artist, .p-sheet, .mp-x { display: none; }   /* phone only (below) */
+    .mini-player.is-hosted .mp-apple { display: none !important; }   /* a track streamed from this site: no Apple Music sign-in */
+    @media (min-width: 834px) and (hover: hover) { .mini-player svg.ph { display: none !important; } }
+    /* Desktop, after Apple Music: a flat near-white pill floating at the bottom. It starts small, like Apple Music's
+       mini player (380px: the cover, the title and artist, play/pause, next and the big player's expand arrows), and
+       an edge dragged sideways makes it wider or narrower (340px to 1100px). As it grows, the rest come in, in order:
+       previous, repeat, the line of progress with the times (then the controls move to the left and the words to the
+       middle, as in Apple Music's full bar), volume, sign-in and close. The script sets the width classes (w-prev ...
+       w-close) from the bar's measured width. Rest on the middle and the words fade, the times show and the line
+       thickens to a bar you click or drag to seek. Drag it by the middle. */
+    @media (min-width: 834px) and (hover: hover) {
+      .mini-player { --ink: #000; --ink-2: rgba(0,0,0,.36); --ink-3: rgba(0,0,0,.12);
+        display: grid; grid-template-columns: minmax(0, 1fr) repeat(6, auto); align-items: center;
+        width: min(var(--bw, 380px), calc(100vw - 48px)); height: 70px; padding: 0 12px 0 11px; bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+        background: #fafafa; border: .5px solid rgba(0,0,0,.12); border-radius: 35px; overflow: visible;
+        box-shadow: 0 6px 24px rgba(0,0,0,.06); }   /* flat: a solid fill, a hairline, a very soft shadow */
+      .mini-player { -webkit-user-select: none; user-select: none; } .mini-player img { -webkit-user-drag: none; }   /* a drag of the bar never selects its words, so the next drag moves the bar, not a selection */
+      .mini-player.w-seek { grid-template-columns: repeat(4, auto) minmax(14px, 1fr) minmax(0, 600px) minmax(14px, 1fr) repeat(4, auto); padding: 0 16px 0 18px; }
+      .mini-player.is-dragging { box-shadow: 0 10px 30px rgba(0,0,0,.1); }
+      .mini-player .mp-bar, .mini-player .mp-track, .mini-player .mp-artist, .mini-player .mp-list { display: none; }
+      .mini-player .mp-btn { width: 40px; height: 40px; color: var(--ink); transition: color 140ms, transform 460ms cubic-bezier(.28, 1.75, .5, 1); }
+      .mini-player .mp-btn:hover { background: none; color: rgba(0,0,0,.6); } .mini-player .mp-btn:active { transform: scale(.8); transition: color 140ms, transform 90ms ease-out; }   /* press, then spring back past full size */
+      .mini-player .mp-btn:is(:disabled, .is-end), .mini-player .mp-btn:is(:disabled, .is-end):hover { color: var(--ink-3); cursor: default; transform: none; }   /* a list of one track: no previous or next */
+      .mini-player .mp-btn svg { width: 22px; height: 22px; }
+      .mini-player > * { grid-row: 1; }
+      /* Small: the cover and words first, the buttons on the right. */
+      .mini-player .mp-mid { grid-column: 1; } .mini-player .mp-prev { grid-column: 2; } .mini-player .mp-pp { grid-column: 3; } .mini-player .mp-next { grid-column: 4; } .mini-player .mp-rep { grid-column: 5; } .mini-player .mp-big { grid-column: 6; } .mini-player .mp-close { grid-column: 7; }
+      /* Wide enough for the line of progress: the full bar's order. */
+      .mini-player.w-seek .mp-prev { grid-column: 1; } .mini-player.w-seek .mp-pp { grid-column: 2; } .mini-player.w-seek .mp-next { grid-column: 3; } .mini-player.w-seek .mp-rep { grid-column: 4; }
+      .mini-player.w-seek .mp-mid { grid-column: 6; } .mini-player.w-seek .mp-apple { grid-column: 8; } .mini-player.w-seek .mp-big { grid-column: 9; } .mini-player.w-seek .mp-volw { grid-column: 10; } .mini-player.w-seek .mp-close { grid-column: 11; }
+      .mini-player:not(.w-prev) .mp-prev, .mini-player:not(.w-rep) .mp-rep, .mini-player:not(.w-seek) .mp-seek, .mini-player:not(.w-vol) .mp-volw,
+      .mini-player:not(.w-sign) .mp-apple { display: none; }   /* × stays at every width */
+      .mini-player:not(.w-seek) .mp-big { display: none; }   /* small: no expand arrows; a click on the bar opens the full player, as a tap does on the phone */
+      .mini-player:not(.w-seek) .mp-mid { cursor: pointer; }
+      /* The edges: rest near one and the cursor turns to ↔; drag it to make the bar wider or narrower. */
+      .mini-player .mp-rz { position: absolute; top: 0; bottom: 0; width: 14px; z-index: 2; cursor: ew-resize; touch-action: none; grid-row: auto; }
+      .mini-player .mp-rz-l { left: -7px; } .mini-player .mp-rz-r { right: -7px; }
+      html.is-bar-resizing, html.is-bar-resizing * { cursor: ew-resize !important; -webkit-user-select: none; user-select: none; }
+      .mini-player.is-resizing { transition: none; }
+      .mini-player .mp-pp { width: 46px; height: 46px; margin: 0 2px; } .mini-player .mp-pp svg { width: 30px; height: 30px; }
+      .mini-player .mp-prev svg, .mini-player .mp-next svg { width: 26px; height: 26px; }
+      .mini-player .mp-rep { position: relative; color: var(--ink-2); } .mini-player .mp-rep svg { width: 19px; height: 19px; }
+      .mini-player .mp-rep.is-on { color: var(--ink); }
+      .mini-player .mp-rep:hover { color: rgba(0,0,0,.6); }
+      .mini-player .mp-rep .one { display: none; } .mini-player .mp-rep.is-one .one { display: block; }
+      .mini-player .mp-rep.is-on::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+      .mini-player .mp-big, .mini-player .mp-close { color: var(--ink); }
+      .mini-player .mp-apple { color: var(--ink-2); } .mini-player .mp-apple:not(.is-signed):hover { color: rgba(0,0,0,.6); }   /* the person: grey when not connected (like repeat off), blue when connected */
+      .mini-player .mp-line svg { width: 19px; height: 19px; stroke-width: 2; }
+      .mini-player .mp-big svg { width: 18px; height: 18px; }
+      .mini-player .mp-apple[aria-disabled="true"], .mini-player .mp-apple[aria-disabled="true"]:hover { color: var(--ink); opacity: .3; cursor: default; transform: none; }   /* no MusicKit token yet: greyed, the tooltip says why */
+      .mini-player .mp-close svg { width: 16px; height: 16px; stroke-width: 2.2; }
+      /* The middle */
+      .mini-player .mp-mid { position: relative; height: 52px; min-width: 0; padding-left: 62px; padding-right: 8px; display: flex; flex-direction: column; justify-content: center; }
+      .mini-player.w-seek .mp-mid { padding-right: 0; }
+      .mini-player .mp-art { display: block; position: absolute; left: 0; top: 2px; width: 48px; height: 48px; border-radius: 7px; overflow: hidden; background: #e8e8ea; box-shadow: 0 0 0 .5px rgba(0,0,0,.08);
+        transition: filter 200ms, opacity 200ms; }
+      .mini-player .mp-art { cursor: zoom-in; }
+      .mini-player .mp-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+      .mini-player .mp-art svg { position: absolute; inset: 0; margin: auto; width: 46%; height: 46%; fill: rgba(0,0,0,.28); }
+      .mini-player .mp-art.has-art svg { display: none; }
+      .mini-player .mp-text { display: block; padding: 0; text-align: left; min-width: 0; transition: filter 200ms, opacity 200ms; }
+      .mini-player.w-seek .mp-text { padding: 0 0 8px; text-align: center; }
+      .mini-player .mp-t1, .mini-player .mp-t2 { display: block; white-space: nowrap; overflow: hidden; }
+      .mini-player .mp-t1 { font: 600 calc(15px * var(--ts, 1))/20px var(--font-sans); letter-spacing: -.01em; color: var(--ink); }
+      .mini-player .mp-t2 { font: 400 calc(14px * var(--ts, 1))/19px var(--font-sans); letter-spacing: -.005em; color: rgba(0,0,0,.52); }
+      .mini-player .mp-t1 > span, .mini-player .mp-t2 > span { display: inline-block; }
+      .mini-player .mp-t1 > span + span, .mini-player .mp-t2 > span + span { display: none; padding-left: 48px; }
+      /* Too long for the middle: it scrolls slowly sideways, faded at both edges, and starts over. */
+      .mini-player .is-marquee { text-align: left; -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
+      .mini-player .is-marquee > span { padding-left: 14px; animation: mp-marquee var(--dur, 12s) linear infinite; }
+      .mini-player .is-marquee > span + span { display: inline-block; padding-left: 48px; }
+      @keyframes mp-marquee { 0%, 18% { transform: translateX(0); } 100% { transform: translateX(var(--dist, 0px)); } }
+      @media (prefers-reduced-motion: reduce) { .mini-player .is-marquee > span { animation: none; } .mini-player .is-marquee { text-overflow: ellipsis; } }
+      .mini-player .mp-seek { position: absolute; left: 62px; right: 0; bottom: -4px; height: 16px; cursor: pointer; touch-action: none; }
+      .mini-player .mp-seek b { position: absolute; left: 0; right: 0; bottom: 6px; height: 2px; border-radius: 3px; background: var(--ink-3); overflow: hidden; transition: height 160ms, bottom 160ms; }
+      .mini-player .mp-seek i { position: absolute; inset: 0 auto 0 0; z-index: 1; width: 0; background: rgba(0,0,0,.72); border-radius: inherit; }
+      .mini-player .mp-times { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; justify-content: space-between; font: 500 calc(11.5px * var(--ts, 1))/1 var(--font-sans); font-variant-numeric: tabular-nums; color: rgba(0,0,0,.55);
+        opacity: 0; transition: opacity 200ms; pointer-events: none; }
+      .mini-player.w-seek .mp-mid:hover .mp-art, .mini-player.w-seek .mp-mid:hover .mp-text, .mini-player.is-seeking .mp-art, .mini-player.is-seeking .mp-text { filter: blur(6px); opacity: .18; }
+      .mini-player.w-seek .mp-mid:hover .mp-times, .mini-player.is-seeking .mp-times { opacity: 1; }
+      .mini-player.w-seek .mp-mid:hover .mp-seek b, .mini-player.is-seeking .mp-seek b { height: 6px; bottom: 5px; }
+      .mini-player.is-seeking .mp-seek i { background: var(--ink); }
+      .mini-player .mp-mark { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; font: calc(10px * var(--ts, 1))/1 var(--font-mono); letter-spacing: .16em; color: rgba(0,0,0,.28); pointer-events: none; }
+      /* Nothing loaded: pale controls, an empty middle with the site's mark. */
+      .mini-player.is-idle .mp-mid > :not(.mp-mark) { visibility: hidden; } .mini-player.is-idle .mp-mark { display: flex; }
+      .mini-player.is-idle .mp-prev, .mini-player.is-idle .mp-pp, .mini-player.is-idle .mp-next, .mini-player.is-idle .mp-rep { color: var(--ink-3); pointer-events: none; }
+      /* Volume, upright: resting on the speaker (or tabbing to it) opens a grey capsule rising above the bar, centred over
+         the speaker, with a thick line to drag (no knob): up is louder, down quieter; the wheel and the Up and Down keys
+         work too. Near the top of the screen it opens below the bar. A click on the speaker mutes; another brings the
+         level back. The line is the bar's range input turned upright, so the big player still drives it. */
+      .mini-player .mp-volw { position: relative; display: flex; }
+      .mini-player .mp-volw .mp-vol { position: relative; z-index: 1; }
+      .mini-player .mp-vol .w1, .mini-player .mp-vol .w2, .mini-player .mp-vol .mute { display: none; }
+      .mini-player .mp-vol.lv1 .w1, .mini-player .mp-vol.lv2 .w1, .mini-player .mp-vol.lv2 .w2, .mini-player .mp-vol.lv0 .mute { display: block; }
+      .mini-player .mp-volpop { position: absolute; left: 50%; bottom: 100%; padding-bottom: 23px; transform: translateX(-50%); z-index: 2; opacity: 0; pointer-events: none; transition: opacity 140ms; }   /* the padding bridges the gap to the speaker */
+      .mini-player .mp-volw.is-below .mp-volpop { bottom: auto; top: 100%; padding: 23px 0 0; }
+      .mini-player .mp-volw:hover .mp-volpop, .mini-player .mp-volw:focus-within .mp-volpop { opacity: 1; pointer-events: auto; }
+      .mini-player .mp-volcard { display: block; position: relative; width: 44px; height: 150px; background: #efefef; border-radius: 22px; box-shadow: 0 0 0 .5px rgba(0,0,0,.08), 0 6px 20px rgba(0,0,0,.06); }
+      .mini-player .mp-volcard input { -webkit-appearance: none; appearance: none; position: absolute; left: 50%; top: 50%; width: 118px; height: 20px; margin: -10px 0 0 -59px; transform: rotate(-90deg); background: none; cursor: pointer; }
+      .mini-player .mp-volcard input::-webkit-slider-runnable-track { height: 7px; border-radius: 4px; background: linear-gradient(90deg, var(--ink) var(--v, 100%), rgba(0,0,0,.14) var(--v, 100%)); }
+      .mini-player .mp-volcard input::-moz-range-track { height: 7px; border-radius: 4px; background: linear-gradient(90deg, var(--ink) var(--v, 100%), rgba(0,0,0,.14) var(--v, 100%)); }
+      .mini-player .mp-volcard input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -2.5px; border: 0; background: transparent; }
+      .mini-player .mp-volcard input::-moz-range-thumb { width: 12px; height: 12px; border: 0; background: transparent; }
+      .mini-player .mp-btn:focus { outline: none; } .mini-player .mp-btn:focus-visible { outline: 2px solid rgba(0,0,0,.4); outline-offset: -3px; border-radius: 50%; }
+    }
+    @media (hover: none) and (pointer: coarse), (max-width: 833px) { .mini-player .mp-dk { display: none !important; } .mini-player .mp-mid { display: contents; } }   /* phones: the desktop bar's extras step aside; the middle's pieces sit in the pill as before */
+    /* Phones and tablets (touch, no hover), after Apple Music on iOS: the small player is a floating frosted pill
+       (artwork, track, artist, play/pause, next) and a tap on it slides up the full player, a dark sheet over the
+       page with the artwork, a scrubber and the big controls. Swipe it down (or the chevron) and the pill is back.
+       Same audio, same track: the music never stops. Desktop keeps the white bar; its cover opens the same sheet, its arrows the pop-up big player. */
+    @media (hover: none) and (pointer: coarse), (max-width: 833px) {
+      .mini-player { left: 8px; right: 8px; width: auto; height: 60px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); transform: translateY(14px); padding: 0 6px 0 8px; gap: 2px;
+        border-radius: 16px; border: .5px solid rgba(0,0,0,.08); background: #f2f2f2;   /* flat, as on Apple Music's web player: a solid fill, no frosted glass; a light grey so it stands out from the white page */
+        box-shadow: 0 4px 18px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.06); cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; touch-action: pan-y; }
+      /* Swipe the pill left, as on a message in iOS Mail: it slides over and a red round × shows on its right.
+         Let go past about 40% of its width, or tap the ×, and the player stops and goes; a short swipe springs back or stays open. */
+      .mini-player.is-swiping { transition: none; }
+      .mini-player.is-swiped { transition: transform 300ms cubic-bezier(.32, .72, 0, 1), opacity 180ms var(--ease); }
+      /* Sideways on the cover and the words (left of play): they follow the finger, clipped short of play, and the next or
+         previous track's slide in, springing as on the full player's cover. Play, next and the right edge keep the swipe to close. */
+      .mini-player.is-tslide .mp-art, .mini-player.is-tslide .mp-text { transition: translate 340ms cubic-bezier(.34, 1.36, .64, 1), clip-path 340ms cubic-bezier(.34, 1.36, .64, 1), opacity 160ms; }
+      .mini-player.is-tout .mp-art, .mini-player.is-tout .mp-text { transition: translate 150ms cubic-bezier(.4, 0, 1, 1), clip-path 150ms cubic-bezier(.4, 0, 1, 1), opacity 150ms; }
+      .mp-x { display: flex; position: fixed; z-index: 69; right: 8px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); width: 64px; height: 60px; padding: 0; border: 0; background: none;
+        flex-direction: column; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transform: scale(.6); transform-origin: 50% 50%;
+        transition: opacity 160ms, transform 300ms cubic-bezier(.34, 1.36, .64, 1); -webkit-tap-highlight-color: transparent; cursor: pointer; }
+      .mp-x.is-on { pointer-events: auto; } .mp-x.is-dragging { transition: none; }
+      .mp-x .mp-xc { width: 44px; height: 44px; border-radius: 50%; background: #e5484d; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,.16); transition: transform 160ms; }
+      .mp-x.is-past .mp-xc { transform: scale(1.12); }
+      .mp-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+      html.is-sheet-open:not(:has(.mini-player.is-over)) .mp-x, html.is-menu-open .mp-x, html.is-pic-open .mp-x { opacity: 0 !important; pointer-events: none; }
+      html:has(.mini-player.is-sheet.is-over) .mp-x { z-index: 96; }   /* the mini player inside the pop-out: its swipe shows the red × too (closing the pop-out) */
+      .mini-player.is-on { transform: none; }
+      .mini-player.is-sheet { opacity: 0; pointer-events: none; transform: translateY(14px); }   /* the full player is open */
+      .mini-player svg.dk { display: none !important; }
+      .mini-player .mp-prev, .mini-player .mp-apple, .mini-player .mp-big, .mini-player .mp-close, .mini-player .mp-bar, .mini-player .mp-by, .mini-player .mp-list { display: none; }
+      .mini-player .mp-art { display: block; order: 0; flex: none; width: 44px; height: 44px; border-radius: 7px; overflow: hidden; position: relative; background: #2a2a2c; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+      .mini-player .mp-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+      .mini-player .mp-art svg { position: absolute; inset: 0; margin: auto; width: 46%; height: 46%; fill: rgba(255,255,255,.55); }
+      .mini-player .mp-art.has-art svg { display: none; }
+      .mini-player .mp-text { order: 1; padding: 0 8px 0 10px; gap: 2px; pointer-events: none; }   /* a tap there is a tap on the pill */
+      .mini-player .mp-track { font: 600 calc(15px * var(--ts, 1))/1.25 var(--font-sans); letter-spacing: -.01em; }
+      /* A title too long to fit scrolls sideways, slowly, after a rest, as on the desktop bar and in Apple Music (faded edges,
+         a copy following it round); a short one stays still. Reduced motion: no scroll, the … as before. */
+      .mini-player .mp-track.is-marquee { text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
+      .mini-player .mp-track.is-marquee { margin-left: -14px; }
+      .mini-player .is-marquee > .mq { display: inline-block; padding-left: 14px; animation: ph-marquee var(--dur, 12s) linear infinite; }
+      .mini-player .is-marquee > .mq::after { content: attr(data-t); padding-left: 48px; }
+      @media (prefers-reduced-motion: reduce) { .mini-player .is-marquee > .mq { animation: none; } }
+      .mini-player .mp-artist { display: block; font: 400 calc(13.5px * var(--ts, 1))/1.25 var(--font-sans); color: var(--fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .mini-player .mp-pp { order: 2; width: 44px; height: 44px; } .mini-player .mp-pp svg { width: 24px; height: 24px; }
+      .mini-player .mp-next { order: 3; width: 44px; height: 44px; } .mini-player .mp-next svg { width: 28px; height: 28px; }
+      .mini-player .mp-btn:hover { background: none; } .mini-player .mp-btn:active { background: color-mix(in srgb, var(--fg-heading) 8%, transparent); }
+      .mini-player .mp-btn:is(:disabled, .is-end) { color: rgba(0,0,0,.22); cursor: default; } .mini-player .mp-btn:is(:disabled, .is-end):active { background: none; }   /* the last track: no next */
+    }
+    /* The full player (the dark sheet), on phones and on desktop too: on desktop a click on the bar's cover (or the
+       small bar's words, or a player card's cover) slides it up over the page. Phones keep it exactly as before;
+       desktop's few differences follow in the block after this one. */
+    @media (hover: none) and (pointer: coarse), (hover: hover) and (pointer: fine) {
+      .p-sheet .ps-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+      .p-sheet .ps-art .ps-glyph { position: absolute; inset: 0; margin: auto; width: 46%; height: 46%; fill: rgba(255,255,255,.55); }
+      .p-sheet .ps-art.has-art .ps-glyph { display: none; }
+      .p-sheet .ps-title.is-marquee, .p-sheet .ps-artist.is-marquee { text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
+      .p-sheet .ps-title.is-marquee, .p-sheet .ps-artist.is-marquee { margin-left: -14px; margin-right: -14px; }
+      .p-sheet .is-marquee > .mq { display: inline-block; padding-left: 14px; animation: ph-marquee var(--dur, 12s) linear infinite; }
+      .p-sheet .is-marquee > .mq::after { content: attr(data-t); padding-left: 48px; }
+      @keyframes ph-marquee { 0%, 18% { transform: translateX(0); } 100% { transform: translateX(var(--dist, 0px)); } }
+      @media (prefers-reduced-motion: reduce) { .p-sheet .is-marquee > .mq { animation: none; } }
+      html.is-sheet-open, html.is-sheet-open body { overflow: hidden; background: #1c1c1e; color-scheme: dark; }
+      html.is-sheet-open .topbar { visibility: hidden; }
+      .p-sheet { display: block; position: fixed; inset: 0; z-index: 90; overflow: hidden; color: #fff; background: #1c1c1e; touch-action: none; overscroll-behavior: contain;
+        -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; transform: translate3d(0, 100%, 0); visibility: hidden;
+        transition: transform 320ms cubic-bezier(.32, .72, 0, 1), border-radius 320ms, visibility 0s linear 320ms; }
+      .p-sheet.is-open { transform: none; visibility: visible; transition: transform 320ms cubic-bezier(.32, .72, 0, 1), border-radius 320ms, visibility 0s; }
+      .p-sheet.is-dragging { transition: none; border-radius: 18px 18px 0 0; }
+      .p-sheet .ps-bg, .p-sheet .ps-shade { display: none; }   /* flat: a solid dark sheet, no blurred cover behind it */
+      .p-sheet .ps-in { position: relative; height: 100%; box-sizing: border-box; overflow-x: hidden; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+      /* At the top, leave the downward finger drag to the sheet. Allow native scrolling into the list. */
+      html:not(.is-popout) .p-sheet:not(.is-queue) .ps-in:not([data-can-scroll-back]) { touch-action: pan-down; }
+      .p-sheet .ps-now { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center;
+        padding: calc(6px + env(safe-area-inset-top, 0px)) 28px calc(18px + env(safe-area-inset-bottom, 0px)); }
+      /* One page: the tracks under the player (lists of more than one track); the hamburger and the old top row step aside. */
+      .p-sheet.p-sheet .ps-foot { display: none; }
+      .p-sheet.p-sheet .ps-top { visibility: hidden; }
+      .p-sheet.has-q .ps-queue { display: block; padding: 4px 0 0; }
+      .p-sheet .ps-about:empty { display: block; height: 40px; padding: 0; }   /* no release lines (no date, no copyright): the same room before the album rows */
+      /* A film poster that isn't square fills the top of the pop-out behind the words, fading into the dark (players only). */
+      .p-sheet .ps-now { position: relative; }
+      .p-sheet .ps-backdrop { display: none; position: absolute; left: 0; right: 0; top: 0; height: 78%; background-repeat: no-repeat; background-position: center top; background-size: 100% 100%, 100% auto; pointer-events: none; transform-origin: 50% 0; will-change: transform, opacity; }
+      .p-sheet.has-backdrop .ps-backdrop { display: block; }
+      .p-sheet.has-backdrop .ps-art { visibility: hidden; }
+      .p-sheet .ps-now > :not(.ps-backdrop):not(.ps-art) { position: relative; }
+      .p-sheet .ps-about { padding: 18px 28px 22px; font: 400 calc(14px * var(--ts, 1))/1.5 var(--font-sans); color: rgba(255,255,255,.5); }
+      .p-sheet .ps-agal { display: inline-flex; align-items: center; gap: 8px; margin: 12px 0 0; padding: 0; border: 0; background: none; color: rgba(255,255,255,.5); font: inherit; cursor: pointer; }
+      .p-sheet .ps-about > div + .ps-agal { margin-top: 12px; }   /* a small offset between the release lines and the links (gallery, liner notes) */
+      .p-sheet .ps-agal + .ps-agal { margin-top: 0; }   /* the links then spaced like the release lines */
+      .p-sheet .ps-alink { display: flex; width: fit-content; text-decoration: none; } .p-sheet .ps-alink:hover { color: rgba(255,255,255,.75); }
+      .p-sheet .ps-agal svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+      .p-sheet .ps-albums { padding: 22px 0 calc(110px + env(safe-area-inset-bottom, 0px)); background: transparent; }   /* room at the end for the mini player */
+      .p-sheet .ps-albums[hidden] { display: none; }
+      .p-sheet .ps-aset[hidden], .p-sheet .ps-aalso-label[hidden] { display: none; } .p-sheet .ps-aset.is-after { margin-top: 30px; }   /* set in code: only between two rows that both show */
+      .p-sheet .ps-aalso-label { margin: 34px 0 6px; padding: 0 28px; font: 600 calc(11px * var(--ts, 1))/1.3 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.5); }   /* Also, small, over the section rows */
+      .p-sheet .ps-amore[hidden] + .ps-aalso-label { margin-top: 0; }
+      .p-sheet .ps-amix .ps-aalso-label { margin-top: 0; }
+      .p-sheet .ps-ah { padding: 0 28px; font: 700 calc(20px * var(--ts, 1))/1.2 var(--font-sans); letter-spacing: -.01em; color: #fff; }
+      .p-sheet .ps-arow { display: flex; gap: 14px; overflow-x: auto; padding: 14px 28px 4px; scroll-snap-type: x mandatory; scroll-padding: 0 28px; touch-action: pan-x pan-y; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+      .p-sheet .ps-arow::-webkit-scrollbar { display: none; }
+      .p-sheet .ps-acard { flex: none; width: 150px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0; border: 0; background: none; color: #fff; text-align: left; cursor: pointer; scroll-snap-align: start; -webkit-tap-highlight-color: transparent; }
+      .p-sheet .ps-acover { width: 150px; height: 150px; border-radius: 8px; overflow: hidden; background: #2c2c2e; margin-bottom: 6px; }
+      .p-sheet .ps-acover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .p-sheet .ps-atitle { width: 100%; font: 500 calc(14px * var(--ts, 1))/1.3 var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .p-sheet .ps-ayear { font: 400 calc(13px * var(--ts, 1))/1.3 var(--font-sans); color: rgba(255,255,255,.5); }
+      .p-sheet .ps-aartist { width: 100%; font: 400 calc(13px * var(--ts, 1))/1.3 var(--font-sans); color: rgba(255,255,255,.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .p-sheet .ps-aartist:empty { display: none; }
+      .p-sheet .ps-acard:active .ps-acover { opacity: .8; }
+      /* The tracks start right under Connect Apple Music: the player no longer stretches to fill the first screen. */
+      .p-sheet.has-q .ps-now { min-height: 0; padding-bottom: 6px; }
+      .p-sheet.has-q .ps-gap { flex: none; height: 28px; }
+      .p-sheet.has-q .ps-end { flex: none; height: 10px; }
+      /* Floating at the top, as in Apple Music: back on the left, share and ⋯ in a pill on the right. */
+      .p-sheet .ps-float { position: absolute; z-index: 4; left: 0; right: 0; top: 0; display: flex; justify-content: flex-end; align-items: center;
+        padding: calc(19px + env(safe-area-inset-top, 0px)) 16px 12px; pointer-events: none; transition: background 200ms; }
+      .p-sheet .ps-float > * { pointer-events: auto; }
+      /* Scrolled, as in Apple Music: no solid band. The page runs up under the status bar and the buttons; a soft shade at
+         the very top keeps the status bar readable, and the buttons turn to dark glass so they read over any picture. */
+      .p-sheet.is-scrolled .ps-float { background: linear-gradient(180deg, rgba(28,28,30,.55) 0, rgba(28,28,30,.25) calc(env(safe-area-inset-top, 0px) + 10px), rgba(28,28,30,0) calc(env(safe-area-inset-top, 0px) + 36px)); }
+      .p-sheet.is-scrolled .ps-float .ps-pill, .p-sheet.is-scrolled .ps-float > .ps-fbtn { background: rgba(28,28,30,.5); box-shadow: 0 1px 6px rgba(0,0,0,.18); }
+      .p-sheet .ps-fbtn { width: 44px; height: 44px; border: 0; padding: 0; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+        -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); -webkit-tap-highlight-color: transparent; }
+      .p-sheet .ps-fbtn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+      .p-sheet .ps-fbtn:active { background: rgba(255,255,255,.26); }
+      .p-sheet .ps-pill { position: relative; display: flex; align-items: center; height: 44px; padding: 0 4px; border-radius: 22px; background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+      .p-sheet .ps-pill .ps-fbtn { width: 44px; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+      .p-sheet .ps-pill .ps-pmore svg { fill: currentColor; stroke: none; width: 20px; height: 20px; }
+      /* At rest: only share, a circle at the top right. Scrolling: back fades in on the left and share grows into share + ⋯. */
+      .p-sheet .ps-back { display: none; }   /* no back button: it didn't behave like iOS; pull down or swipe right to put the player away */
+      .p-sheet .ps-pill { padding: 0; transition: padding 200ms; } .p-sheet .ps-pmore { display: none; }
+      .p-sheet.is-more-up .ps-pill { padding: 0 4px; } .p-sheet.is-more-up .ps-pmore:not([hidden]) { display: inline-flex; }
+      .p-sheet.is-more-up .ps-meta .ps-more { pointer-events: none; }
+      .p-sheet.p-sheet .ps-float .ps-menu { top: calc(100% + 8px); bottom: auto; right: 0; transform-origin: 100% 0; }
+      .p-sheet .ps-grab { width: 38px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.4); flex: none; margin: 2px 0 6px; }
+      /* Over a film poster (light or dark): a soft shade across the poster's top, the share pill on dark frosted glass, and
+         a brighter pull bar with a faint shadow, so the controls read on any picture. */
+      .p-sheet .ps-backdrop::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 130px; background: linear-gradient(180deg, rgba(0,0,0,.42), rgba(0,0,0,0)); }
+      .p-sheet.has-backdrop .ps-pill { background: rgba(28,28,30,.5); box-shadow: 0 1px 6px rgba(0,0,0,.18); }
+      .p-sheet.has-backdrop .ps-grab { background: rgba(255,255,255,.8); box-shadow: 0 0 0 .5px rgba(0,0,0,.12), 0 1px 4px rgba(0,0,0,.35); }
+      .p-sheet .ps-top { align-self: stretch; display: grid; grid-template-columns: 88px 1fr 88px; align-items: center; margin: 0 -10px; min-height: 44px; }
+      .p-sheet .ps-list { visibility: hidden; }   /* no list title at the top on phones: the down arrow and × keep their places */
+      .p-sheet .ps-list { text-align: center; font: 600 calc(11px * var(--ts, 1))/1.3 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+      .p-sheet .ps-side { display: flex; justify-content: flex-end; }
+      .p-sheet .ps-btn { width: 44px; height: 44px; border: 0; padding: 0; background: none; border-radius: 50%; color: rgba(255,255,255,.75); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+      .p-sheet .ps-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .p-sheet .ps-btn.ps-down svg { width: 26px; height: 26px; stroke-width: 2.4; }
+      .p-sheet .ps-btn[hidden] { display: none; } .p-sheet .ps-btn.is-signed { color: #4aa3ff; }
+      .p-sheet .ps-art { --s: min(calc(100vw - 56px), calc(100dvh - 460px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 560px);   /* short screens: a smaller cover, so the first track still shows under the player */
+        flex: none; width: var(--s); height: var(--s); margin: max(10px, 4dvh) 0 0; position: relative; border-radius: 10px; overflow: hidden; background: #2c2c2e;
+        box-shadow: 0 22px 54px rgba(0,0,0,.42), 0 4px 12px rgba(0,0,0,.2); transition: transform 680ms cubic-bezier(.28, 1.55, .5, 1), box-shadow 520ms, translate 420ms cubic-bezier(.34, 1.36, .64, 1), opacity 200ms; }
+      /* Swipe the cover sideways for the next or previous track, as in Apple Music: it follows the finger a little and springs. */
+      .p-sheet.is-hswipe .ps-art, .p-sheet.is-hswipe .ps-qart { transition: transform 520ms cubic-bezier(.34, 1.36, .64, 1), box-shadow 520ms; }
+      .p-sheet .ps-art.is-jump, .p-sheet .ps-qart.is-jump { transition: transform 520ms cubic-bezier(.34, 1.36, .64, 1), box-shadow 520ms; opacity: 0; }
+      .p-sheet .ps-art.is-out, .p-sheet .ps-qart.is-out { transition: translate 150ms ease-in, opacity 150ms ease-in, transform 520ms, box-shadow 520ms; opacity: 0; }
+      .p-sheet.is-paused .ps-art { transform: scale(.82); box-shadow: 0 10px 26px rgba(0,0,0,.3); }   /* paused: the cover steps back, as in Apple Music */
+      .p-sheet .ps-gap { flex: 1 1 0; min-height: 12px; }
+      .p-sheet .ps-meta { align-self: stretch; text-align: left; min-width: 0; }
+      .p-sheet .ps-more, .p-sheet .ps-menu { display: none; }   /* the ⋯ and its Open in card: phones only (below) */
+      .mq-slide { display: inline-flex; gap: 32px; white-space: nowrap; will-change: transform; }   /* the two titles side by side while they slide */
+      .p-sheet .ps-title { font: 700 calc(21px * var(--ts, 1))/1.25 var(--font-sans); letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .p-sheet .ps-artist { font: 400 calc(20px * var(--ts, 1))/1.3 var(--font-sans); letter-spacing: -.01em; color: rgba(255,255,255,.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+      .p-sheet .ps-scrub { align-self: stretch; margin-top: 22px; padding: 10px 0 0; position: relative; touch-action: none; cursor: pointer; }
+      .p-sheet .ps-track { height: 7px; display: flex; align-items: center; }
+      .p-sheet .ps-track b { display: block; position: relative; width: 100%; height: 4px; border-radius: 4px; background: rgba(255,255,255,.22); overflow: hidden; transition: height 160ms; }
+      .p-sheet .ps-track i { position: absolute; inset: 0 auto 0 0; z-index: 1; width: 0; background: rgba(255,255,255,.72); border-radius: inherit; }
+      .p-sheet .ps-track b::after,
+      .mini-player .mp-seek b::after { content: ''; position: absolute; inset: 0; border-radius: inherit; transform-origin: left center; transform: scaleX(0); opacity: 0; pointer-events: none; transition: opacity 220ms; }
+      .p-sheet .ps-track b::after { background: rgba(255,255,255,.42); }
+      .mini-player .mp-seek b::after,
+      html.is-popout .p-sheet .ps-track b::after { background: rgba(0,0,0,.28); }
+      .p-sheet.is-buffering .ps-track b::after,
+      .mini-player.is-buffering .mp-seek b::after { opacity: 1; animation: ap-buf 3.2s cubic-bezier(.16, 1, .3, 1) forwards; }
+      /* Mobile pill & compact desktop bar (on the page and inside the pop-over/pop-up): a left-to-right loading line along the bottom edge. */
+      @media (hover: none) and (pointer: coarse), (max-width: 833px) {
+        .mini-player::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px; background: rgba(0,0,0,.22); transform-origin: left center; transform: scaleX(0); opacity: 0; pointer-events: none; transition: opacity 220ms; }
+        .mini-player.is-sheet.is-over::after { background: rgba(255,255,255,.2); }
+        html.is-popout .mini-player.is-sheet.is-over::after { background: rgba(0,0,0,.22); }
+        .mini-player.is-buffering::after { opacity: 1; animation: ap-buf 3.2s cubic-bezier(.16, 1, .3, 1) forwards; }
+      }
+      @media (min-width: 834px) and (hover: hover) {
+        .mini-player:not(.w-seek)::after { content: ''; position: absolute; left: 26px; right: 26px; bottom: 0; height: 2.5px; border-radius: 2px; background: rgba(0,0,0,.22); transform-origin: left center; transform: scaleX(0); opacity: 0; pointer-events: none; transition: opacity 220ms; }
+        .mini-player:not(.w-seek).is-sheet.is-over::after { background: rgba(255,255,255,.2); }
+        html.is-popout .mini-player:not(.w-seek).is-sheet.is-over::after { background: rgba(0,0,0,.22); }
+        .mini-player:not(.w-seek).is-buffering::after { opacity: 1; animation: ap-buf 3.2s cubic-bezier(.16, 1, .3, 1) forwards; }
+      }
+      @keyframes ap-buf { 0% { transform: scaleX(0); } 100% { transform: scaleX(.92); } }
+      @media (prefers-reduced-motion: reduce) {
+        .p-sheet.is-buffering .ps-track b::after, .mini-player.is-buffering .mp-seek b::after,
+        .mini-player.is-buffering::after { animation: none; transform: scaleX(.6); }
+      }
+      .p-sheet.is-scrubbing .ps-track b { height: 7px; } .p-sheet.is-scrubbing .ps-track i { background: #fff; }
+      .p-sheet .ps-q { cursor: pointer; -webkit-tap-highlight-color: transparent; } .p-sheet .ps-q:hover { filter: brightness(1.25); } .p-sheet .ps-q:active { transform: scale(.94); }
+      .p-sheet .ps-q { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; margin-top: 7px; border-radius: 6px; background: rgba(255,255,255,.12); }   /* the format in a soft pill, a little below the times, as Apple Music shows Lossless */
+      .p-sheet .ps-q svg { width: 14px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+      .p-sheet .ps-q:empty { display: none; }
+      .p-sheet .ps-times { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; margin-top: 7px; font: 500 calc(11.5px * var(--ts, 1))/1 var(--font-sans); font-variant-numeric: tabular-nums; color: rgba(255,255,255,.5); }
+      .p-sheet.is-scrubbing .ps-times { color: rgba(255,255,255,.8); }
+      .p-sheet .ps-times .ps-el { grid-column: 1; justify-self: start; } .p-sheet .ps-times .ps-q { grid-column: 2; } .p-sheet .ps-times .ps-rem { grid-column: 3; justify-self: end; }   /* the format pill in the middle column: centred under the scrubber whatever the two times' widths */
+      .p-sheet .ps-ctl { align-self: stretch; display: flex; justify-content: space-evenly; align-items: center; margin-top: 18px; }
+      .p-sheet .ps-ctl button { width: 84px; height: 76px; border: 0; padding: 0; background: none; color: #fff; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; transition: transform 140ms, background 140ms; }
+      /* Pressing, as in Apple Music: a soft circle fades in behind, the icon shrinks and dims; let go and it springs back past full size. */
+      .p-sheet .ps-ctl button { position: relative; transition: transform 480ms cubic-bezier(.28, 1.75, .5, 1), background 0s; }
+      .p-sheet .ps-ctl button::before { content: ""; position: absolute; left: 50%; top: 50%; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%; background: rgba(255,255,255,.14);
+        opacity: 0; transform: scale(.6); transition: opacity 320ms ease, transform 460ms cubic-bezier(.28, 1.5, .5, 1); pointer-events: none; }
+      .p-sheet .ps-ctl button svg { transition: opacity 220ms; }
+      .p-sheet .ps-ctl button:active { transform: scale(.82); background: none; transition: transform 90ms ease-out; }
+      .p-sheet .ps-ctl button:active::before { opacity: 1; transform: scale(1); transition: opacity 60ms, transform 140ms ease-out; }
+      .p-sheet .ps-ctl button:active svg { opacity: .65; transition: opacity 60ms; }
+      .p-sheet .ps-ctl button:is(:disabled, .is-end):active { transform: none; } .p-sheet .ps-ctl button:is(:disabled, .is-end):active::before { opacity: 0; }
+      /* …and the icon answers: previous and next give a push their way, play and pause pop as they switch. */
+      @keyframes ps-push-r { 0% { transform: translateX(0); animation-timing-function: ease-out; } 30% { transform: translateX(8px); animation-timing-function: cubic-bezier(.28, 1.6, .5, 1); } 100% { transform: translateX(0); } }
+      @keyframes ps-push-l { 0% { transform: translateX(0); animation-timing-function: ease-out; } 30% { transform: translateX(-8px); animation-timing-function: cubic-bezier(.28, 1.6, .5, 1); } 100% { transform: translateX(0); } }
+      @keyframes ps-pop { 0% { transform: scale(.55); } 100% { transform: scale(1); } }
+      .is-tap.ps-next svg, .is-tap.mp-next svg { animation: ps-push-r 460ms; } .is-tap.ps-prev svg, .is-tap.mp-prev svg { animation: ps-push-l 460ms; }
+      .is-tap.ps-pp svg, .is-tap.mp-pp svg { animation: ps-pop 420ms cubic-bezier(.28, 1.7, .5, 1); }
+      @media (prefers-reduced-motion: reduce) { .is-tap svg { animation: none !important; } .p-sheet .ps-ctl button, .p-sheet .ps-ctl button::before { transition-duration: 1ms !important; } }
+      .p-sheet .ps-ctl button:is(:disabled, .is-end) { color: rgba(255,255,255,.28); cursor: default; } .p-sheet .ps-ctl button:is(:disabled, .is-end):active { transform: none; background: none; }   /* first track: no previous; last: no next; one track: only play */
+      .p-sheet .ps-ctl svg { fill: currentColor; } .p-sheet .ps-ctl .ps-prev svg, .p-sheet .ps-ctl .ps-next svg { width: 44px; height: 44px; }
+      .p-sheet .ps-ctl .ps-pp svg { width: 50px; height: 50px; }
+      .p-sheet .i-play { display: none; } .p-sheet.is-paused .i-play { display: block; } .p-sheet.is-paused .i-pause { display: none; }
+      .p-sheet .ps-end { flex: .7 1 0; min-height: 8px; }
+      /* The queue: the three lines at the bottom (only for a list of more than one track) turn the cover into the list it
+         plays from, as in Apple Music: a small cover with the track and artist on top, every track under it (the playing one
+         marked; a tap plays one), the scrubber and controls where they were. The three lines again: back to the big cover. */
+      .p-sheet .ps-foot { align-self: stretch; display: flex; justify-content: flex-end; margin: 0 -8px; min-height: 44px; }
+      .p-sheet .ps-qbtn[hidden] { display: inline-flex; visibility: hidden; }   /* one track: no queue, the row keeps its place */
+      .p-sheet .ps-qbtn { border-radius: 10px; color: rgba(255,255,255,.62); transition: background 160ms, color 160ms; }
+      .p-sheet .ps-qbtn svg { width: 24px; height: 24px; stroke-width: 2; }
+      .p-sheet.is-queue .ps-qbtn { background: rgba(255,255,255,.9); color: #1c1c1e; }
+      .p-sheet .ps-qhead, .p-sheet .ps-queue { display: none; }
+      .p-sheet.is-queue .ps-art, .p-sheet.p-sheet.is-queue .ps-meta, .p-sheet.is-queue .ps-gap, .p-sheet.is-queue .ps-connect { display: none; }
+      .p-sheet.is-queue .ps-end { flex: 0 0 14px; }   /* the list takes the room; the controls sit low, as in Apple Music */
+      .p-sheet.is-queue .ps-qhead { align-self: stretch; display: grid; grid-template-columns: 76px 1fr; column-gap: 14px; align-items: center; margin: 10px 0 0; flex: none; }
+      .p-sheet .ps-qart { position: relative; width: 76px; height: 76px; border-radius: 8px; overflow: hidden; background: #2c2c2e; box-shadow: 0 6px 18px rgba(0,0,0,.35); transition: translate 420ms cubic-bezier(.34, 1.36, .64, 1), opacity 200ms; }
+      .p-sheet .ps-qart img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+      .p-sheet .ps-qart .ps-glyph { position: absolute; inset: 0; margin: auto; width: 46%; height: 46%; fill: rgba(255,255,255,.55); }
+      .p-sheet .ps-qart.has-art .ps-glyph { display: none; }
+      .p-sheet .ps-qmeta { min-width: 0; }
+      .p-sheet .ps-qtitle { font: 700 calc(17px * var(--ts, 1))/1.25 var(--font-sans); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .p-sheet .ps-qartist { font: 400 calc(16px * var(--ts, 1))/1.3 var(--font-sans); color: rgba(255,255,255,.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .p-sheet.is-queue .ps-queue { display: block; align-self: stretch; flex: 1 1 0; min-height: 0; margin: 16px -28px 0; padding: 0 0 8px; position: relative; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+        -webkit-mask-image: linear-gradient(180deg, transparent, #000 10px, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(180deg, transparent, #000 10px, #000 calc(100% - 18px), transparent); }
+      .p-sheet .ps-qlist.is-marquee, .p-sheet .ps-artist.is-marquee { text-overflow: clip; }
+      .p-sheet .ps-qlist { padding: 4px 28px 14px; font: 600 calc(11px * var(--ts, 1))/1.3 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .p-sheet .ps-queue ol { list-style: none; margin: 0; padding: 0; }
+      .p-sheet .ps-queue li { display: grid; grid-template-columns: 26px 1fr auto; column-gap: 12px; align-items: center; padding: 9px 28px; cursor: pointer; }
+      .p-sheet .ps-queue li:active { background: rgba(255,255,255,.06); }
+      .p-sheet .ps-queue .ps-qn { font: 500 calc(13px * var(--ts, 1))/1 var(--font-sans); font-variant-numeric: tabular-nums; color: rgba(255,255,255,.42); text-align: left; }   /* in line with the album name above */
+      .p-sheet .ps-queue .ps-qw { min-width: 0; }
+      .p-sheet .ps-queue .ps-qt { display: block; font: 500 calc(16px * var(--ts, 1))/1.3 var(--font-sans); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .p-sheet .ps-queue .ps-qa { display: block; font: 400 calc(13.5px * var(--ts, 1))/1.3 var(--font-sans); color: rgba(255,255,255,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .p-sheet .ps-queue .ps-ql { font: 400 calc(13px * var(--ts, 1))/1 var(--font-sans); font-variant-numeric: tabular-nums; color: rgba(255,255,255,.42); }
+      .p-sheet .ps-queue li.is-off { opacity: .38; cursor: default; } .p-sheet .ps-queue li.is-off:active { background: none; }   /* no preview to play */
+      .p-sheet .ps-queue li { position: relative; }
+      .p-sheet .ps-queue li::before { content: ""; position: absolute; top: 0; left: 66px; right: 28px; height: .5px; background: rgba(255,255,255,.14); }   /* from the title to short of the edge, as in Apple Music */
+      .p-sheet .ps-queue li:first-child::before { left: 28px; }   /* the first rule spans the column */
+      .p-sheet .ps-queue li:last-child::after { content: ""; position: absolute; bottom: 0; left: 66px; right: 28px; height: .5px; background: rgba(255,255,255,.14); }
+      .p-sheet .ps-queue li.is-now .ps-qt { font-weight: 700; }
+      .p-sheet .ps-queue .ps-eq { display: none; justify-content: flex-start; align-items: flex-end; gap: 1.5px; height: 13px; }
+      .p-sheet .ps-queue .ps-eq i { display: block; width: 2.5px; height: 100%; border-radius: 1px; background: #fff; transform-origin: 50% 100%; animation: ps-eq 900ms ease-in-out infinite alternate; }
+      .p-sheet .ps-queue .ps-eq i:nth-child(2) { animation-delay: -300ms; } .p-sheet .ps-queue .ps-eq i:nth-child(3) { animation-delay: -600ms; }
+      .p-sheet .ps-queue .ps-eq i:nth-child(4) { animation-delay: -150ms; } .p-sheet .ps-queue .ps-eq i:nth-child(5) { animation-delay: -450ms; }   /* five, as in Apple Music */
+      .p-sheet.is-paused .ps-queue .ps-eq i { animation-play-state: paused; }
+      .p-sheet.is-buffering .ps-queue .ps-eq i { animation: none; transform: scaleY(.25) !important; }   /* waiting on the stream: five still bars at one resting height */
+      .p-sheet .ps-queue li.is-now .ps-qn { display: none; } .p-sheet .ps-queue li.is-now .ps-eq { display: flex; }
+      @keyframes ps-eq { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
+      .p-sheet .ps-queue .ps-eq.is-live i { animation: none; }   /* the bars follow the music (levelBars in the script) */
+      @media (prefers-reduced-motion: reduce) { .p-sheet .ps-queue .ps-eq i { animation: none; } }
+      /* Apple Music, one tap from the full player: Connect (Apple asks once per website; after that it connects by itself). */
+      .p-sheet .ps-connect { align-self: center; display: grid; grid-template-columns: auto auto; column-gap: 9px; align-items: center; justify-items: center; text-align: center; margin-top: 26px; padding: 10px 18px;
+        border: 0; border-radius: 22px; background: rgba(255,255,255,.12); color: #fff; font: 600 calc(15px * var(--ts, 1))/1.2 var(--font-sans); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      .p-sheet .ps-connect svg { grid-row: 1 / span 2; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+      .p-sheet .ps-connect .ps-cn { font: 400 calc(12.5px * var(--ts, 1))/1.3 var(--font-sans); color: rgba(255,255,255,.6); }
+      .p-sheet .ps-connect .ps-cn:empty { display: none; } .p-sheet .ps-connect:active { transform: scale(.97); }
+      .p-sheet .ps-connect[data-state="ready"] .ps-cl { white-space: nowrap; }   /* one line */
+      .p-sheet .ps-connect:has(.ps-cn:empty) svg { grid-row: auto; }   /* no second line: the icon sits level with the words */
+      .p-sheet .ps-connect[data-state="off"] { background: rgba(255,255,255,.06); color: rgba(255,255,255,.55); cursor: default; }
+      .p-sheet .ps-connect[data-state="on"] { background: none; color: rgba(255,255,255,.75); cursor: default; }
+      .p-sheet .ps-connect[data-state="on"] svg { fill: currentColor; stroke: none; }
+      .p-sheet .ps-top .ps-apple { display: none; }   /* the Connect button below does this now */
+      .p-sheet.is-hosted .ps-connect { display: none; }   /* streamed from this site: no Apple Music to connect */
+      .p-sheet button:focus { outline: none; } .p-sheet button:focus-visible { outline: 2px solid rgba(255,255,255,.6); outline-offset: -4px; }
+      @media (prefers-reduced-motion: reduce) { .p-sheet, .p-sheet.is-open, .p-sheet .ps-art { transition-duration: 1ms; } }
+    }
+    /* Phones: a round ⋯ beside the title and artist, as in Apple Music's Now Playing. A tap opens a small flat card, dark
+       like the sheet (no glass): Open Gallery (when there are pictures), a hairline, Open in, a hairline, then the services
+       the track's entry links to, one per row. */
+    /* The class .is-ph is set by the script wherever this media query matches, (hover: none) and (pointer: coarse), (max-width: 833px), and always in the pop-out window, so the pop-out has the phone's ⋯ menu at every width. */
+    @media all {
+      .p-sheet.is-ph .ps-meta { position: relative; z-index: 4; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: center; }
+      .p-sheet.is-ph .ps-meta > .ps-title, .p-sheet.is-ph .ps-meta > .ps-artist { grid-column: 1; }
+      .p-sheet.is-ph .ps-more { grid-column: 2; grid-row: 1 / span 2; width: 32px; height: 32px; border: 0; padding: 0; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff;
+        display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 140ms, transform 140ms; }
+      .p-sheet.is-ph .ps-more[hidden] { display: none; }
+      /* Share and ⋯ together in one pill beside the title and artist (the single ⋯ steps aside); scrolled past it, the same
+         pill rises to the top right (the script moves it into .ps-float and back; .ps-pslot keeps its room meanwhile). */
+      .p-sheet.is-ph .ps-meta > .ps-more { display: none; }
+      .p-sheet.is-ph .ps-pslot { grid-column: 2; grid-row: 1 / span 2; display: flex; justify-content: flex-end; }
+      .p-sheet.is-ph .ps-pill { padding: 0 3px; } .p-sheet.is-ph .ps-pill .ps-pmore:not([hidden]) { display: inline-flex; }
+      .p-sheet.is-ph .ps-pslot .ps-pill { height: 40px; border-radius: 20px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+      .p-sheet.is-ph .ps-pslot .ps-pill .ps-fbtn { width: 42px; height: 40px; border-radius: 20px; }
+      .p-sheet.is-ph .ps-pslot .ps-pill .ps-share svg { width: 20px; height: 20px; }
+      @keyframes ps-pill-in { from { opacity: 0; } to { opacity: 1; } }
+      html:not(.is-popout) .p-sheet.is-ph .ps-float .ps-pill { animation: ps-pill-in 220ms ease-out; }   /* up in the top right: it fades in as the one by the title fades out */
+      /* The top: no row of hidden buttons above the cover (the pull bar, then the cover), so the player sits higher and the
+         first track shows under it on a phone. */
+      .p-sheet.is-ph .ps-top { display: none; }
+      .p-sheet.is-ph .ps-art { margin-top: max(14px, 2.5dvh); }
+      .p-sheet.is-ph .ps-more svg { width: 20px; height: 20px; fill: currentColor; }
+      .p-sheet.is-ph .ps-more:active { transform: scale(.9); } .p-sheet.is-ph .ps-more[aria-expanded="true"] { background: rgba(255,255,255,.28); }
+      .p-sheet.is-ph .ps-menu { display: block; position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 2; min-width: 214px; max-width: calc(100vw - 56px); padding: 0; overflow: hidden; border-radius: 14px;
+        background: #2c2c2e; box-shadow: 0 0 0 .5px rgba(255,255,255,.08), 0 16px 40px rgba(0,0,0,.5); transform-origin: 100% 100%; isolation: isolate; will-change: transform, opacity;
+        opacity: 0; visibility: hidden; transform: translateZ(0) scale(.16, .09); filter: blur(8px); border-radius: 26px;
+        transition: opacity 150ms 60ms, transform 240ms cubic-bezier(.4, 0, .6, 1), filter 200ms, border-radius 240ms, visibility 0s linear 260ms; }   /* closing: back into the button */
+      .p-sheet.is-ph .ps-menu.is-open { opacity: 1; visibility: visible; transform: translateZ(0); filter: none; border-radius: 14px;
+        transition: opacity 160ms, transform 520ms cubic-bezier(.4, 1.25, .55, 1), filter 380ms cubic-bezier(.3, .7, .3, 1), border-radius 520ms, visibility 0s; }   /* opening: out of the button, a visible spring with a small overshoot */
+      .p-sheet.is-ph .ps-menu > * { opacity: 0; transition: opacity 120ms; }
+      .p-sheet.is-ph .ps-menu.is-open > * { opacity: 1; transition: opacity 240ms 180ms; }   /* the rows come in as the card settles */
+      .p-sheet.is-ph .ps-pill:has(.ps-smenu.is-open) .ps-share, .p-sheet.is-ph .ps-pill:has(.ps-menu.is-open:not(.ps-smenu)) .ps-pmore, .p-sheet.is-ph .ps-meta:has(.ps-menu.is-open) .ps-more { background: rgba(255,255,255,.3); transition: background 160ms; }   /* the button lit while its menu is open */
+      /* Apple's menu: groups split by a hairline that stops short of both edges; icons on the left, names after. */
+      .p-sheet.is-ph .ps-mgroup { position: relative; padding: 6px 0; } .p-sheet.is-ph .ps-mgroup[hidden] { display: none; }
+      .p-sheet.is-ph .ps-mgroup:not([hidden]) ~ .ps-mgroup:not([hidden])::before { content: ""; position: absolute; top: 0; left: 18px; right: 18px; height: .5px; background: rgba(255,255,255,.16); }
+      .p-sheet.is-ph .ps-mhead { padding: 8px 18px 2px; font: 400 calc(13px * var(--ts, 1))/1.3 var(--font-sans); color: rgba(255,255,255,.5); }
+      .p-sheet.is-ph .ps-mlist { padding: 0; }
+      .p-sheet.is-ph .ps-mrow .ps-mico, .p-sheet.is-ph .ps-mrow .am-ico { width: 22px; height: 22px; margin: 0; flex: none; }
+      .p-sheet.is-ph .ps-mrow .ps-mico { fill: none; stroke: #fff; stroke-width: 1.6; }
+      .p-sheet.is-ph .ps-mrow .ps-mname small { display: block; margin-top: 2px; font-size: .78em; color: rgba(255,255,255,.5); }
+      .p-sheet.is-ph .ps-mrow .ps-marr { width: 13px; height: 13px; stroke: rgba(255,255,255,.4); }
+      .p-sheet.is-ph .ps-mlogout[data-on="1"] .i-in, .p-sheet.is-ph .ps-mlogout:not([data-on="1"]) .i-out { display: none; }   /* Connect: the arrow goes in at the door; Disconnect: out of it */
+      .p-sheet.is-ph .ps-connect[data-state="on"] { display: none; }   /* connected: Disconnect lives in the ⋯ menu instead */
+      .p-sheet.is-ph .ps-mrow { display: flex; width: 100%; box-sizing: border-box; align-items: center; justify-content: flex-start; gap: 16px; padding: 11px 18px; border: 0; background: none; color: #fff; text-align: left; text-decoration: none;
+        font: 400 calc(17px * var(--ts, 1))/1.25 var(--font-sans); letter-spacing: -.01em; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      .p-sheet.is-ph .ps-mrow:active { background: rgba(255,255,255,.08); }
+      .p-sheet.is-ph .ps-mrow svg { width: 17px; height: 17px; flex: none; fill: none; stroke: rgba(255,255,255,.55); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      @media (prefers-reduced-motion: reduce) { .p-sheet.is-ph .ps-menu, .p-sheet.is-ph .ps-menu.is-open { transition-duration: 1ms; } }
+    }
+    /* Desktop: the same sheet, its content in a column as wide as a phone (the dark fill stays full width). The chevron,
+       the ×, Esc, and Space to play and pause; the scrubber clicks and drags; no drag to close and no cover swipes with
+       the mouse (a touch screen still has them). The bar steps aside while it's open and comes back as it was. */
+    @media (hover: hover) and (pointer: fine) and (min-width: 834px) {
+      .p-sheet .ps-in { max-width: 440px; margin: 0 auto; padding-top: 18px; padding-bottom: 26px; }
+      .p-sheet .ps-grab { visibility: hidden; }
+      .p-sheet .ps-art { --s: min(384px, calc(100dvh - 440px)); }
+      .p-sheet .ps-btn:hover { color: #fff; }
+      .p-sheet .ps-ctl button:not(:disabled):not(.is-end):hover { background: rgba(255,255,255,.06); }
+      .p-sheet .ps-scrub:hover .ps-track b { height: 7px; }
+      .p-sheet .ps-queue li:not(.is-off):not(.is-now):hover { background: rgba(255,255,255,.06); }
+      .p-sheet .ps-connect[data-state="ready"]:hover { background: rgba(255,255,255,.18); }
+      .mini-player.is-on.is-sheet { opacity: 0; pointer-events: none; }
+    }
+    /* The pop-out player: the desktop window the bar's expand arrows open (index.html?popout, set on <html> as .is-popout
+       before anything draws). It is the full player above, the same markup and script, in white: every dark fill and
+       dark glass turned light, a film poster fading into white, and the mini player that fades up when the page is
+       scrolled past the controls light too. A mouse and keyboard window: hover states, Space and the arrow keys, no pull
+       bar and no drag to close. Its content sits in a column up to 560 px wide (the album rows run to the window's edge),
+       so it reads from about 380 px to 900 px wide. At the top, as in player.html before it: Small player on the left
+       (hands the track back to the site's mini player at the same moment) and the Apple Music button on the right. */
+    html.is-popout, html.is-popout body { background: #fff !important; }
+    html.is-popout .shell { visibility: hidden; }   /* the site is there (the player plays its track lists) but out of sight */
+    html.is-popout .p-sheet { color: #000; background: #fff; transition: none; }
+    html.is-popout .p-sheet .ps-q { background: rgba(0,0,0,.06); }   /* the format pill on white */
+    html.is-popout .p-sheet .ps-in { max-width: none; margin: 0; padding: 0; }
+    html.is-popout .p-sheet .ps-now, html.is-popout .p-sheet .ps-queue, html.is-popout .p-sheet .ps-about { max-width: 560px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+    html.is-popout .p-sheet .ps-grab { display: none; }
+    html.is-popout .p-sheet .ps-now { padding-top: 56px; }   /* the cover starts just under the top row (Small player, Connect), no empty band above it */
+    html.is-popout .p-sheet .ps-art { margin-top: 4px; }
+    html.is-popout .p-sheet .ps-art { --s: min(calc(100vw - 56px), calc(100dvh - 420px), 400px); background: #e8e8ea; box-shadow: 0 22px 54px rgba(0,0,0,.18), 0 4px 12px rgba(0,0,0,.08); }
+    html.is-popout .p-sheet.is-paused .ps-art { box-shadow: 0 10px 26px rgba(0,0,0,.14); }
+    html.is-popout .p-sheet .ps-art .ps-glyph, html.is-popout .p-sheet .ps-qart .ps-glyph { fill: rgba(0,0,0,.28); }
+    html.is-popout .p-sheet .ps-qart { background: #e8e8ea; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+    html.is-popout .p-sheet .ps-backdrop::before { background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0)); }
+    html.is-popout .p-sheet .ps-artist, html.is-popout .p-sheet .ps-qartist { color: rgba(0,0,0,.55); }
+    html.is-popout .p-sheet .ps-track b { background: rgba(0,0,0,.12); }
+    html.is-popout .p-sheet .ps-track i { background: rgba(0,0,0,.6); }
+    html.is-popout .p-sheet.is-scrubbing .ps-track i { background: #000; }
+    html.is-popout .p-sheet .ps-scrub:hover .ps-track b { height: 7px; }
+    html.is-popout .p-sheet .ps-times { color: rgba(0,0,0,.5); }
+    html.is-popout .p-sheet.is-scrubbing .ps-times { color: rgba(0,0,0,.8); }
+    html.is-popout .p-sheet .ps-ctl button { color: #000; }
+    html.is-popout .p-sheet .ps-ctl button::before { background: rgba(0,0,0,.07); }
+    html.is-popout .p-sheet .ps-ctl button:is(:disabled, .is-end) { color: rgba(0,0,0,.2); }
+    html.is-popout .p-sheet .ps-ctl button:not(:disabled):not(.is-end):hover { background: rgba(0,0,0,.04); }
+    html.is-popout .p-sheet .ps-connect { background: rgba(0,0,0,.06); color: #000; }
+    html.is-popout .p-sheet .ps-connect .ps-cn { color: rgba(0,0,0,.55); }
+    html.is-popout .p-sheet .ps-connect[data-state="off"] { background: rgba(0,0,0,.03); color: rgba(0,0,0,.45); }
+    html.is-popout .p-sheet .ps-connect[data-state="on"] { background: none; color: rgba(0,0,0,.6); }
+    html.is-popout .p-sheet .ps-connect[data-state="ready"]:hover { background: rgba(0,0,0,.1); }
+    html.is-popout .p-sheet .ps-qlist { color: rgba(0,0,0,.5); }
+    html.is-popout .p-sheet .ps-queue li:active { background: rgba(0,0,0,.05); }
+    html.is-popout .p-sheet .ps-queue li:not(.is-off):hover { background: rgba(0,0,0,.04); }
+    html.is-popout .p-sheet .ps-queue li.is-off:active { background: none; }
+    html.is-popout .p-sheet .ps-queue .ps-qn, html.is-popout .p-sheet .ps-queue .ps-ql { color: rgba(0,0,0,.42); }
+    html.is-popout .p-sheet .ps-queue .ps-qa { color: rgba(0,0,0,.5); }
+    html.is-popout .p-sheet .ps-queue li::before, html.is-popout .p-sheet .ps-queue li:last-child::after { background: rgba(0,0,0,.1); }
+    html.is-popout .p-sheet .ps-queue .ps-eq i { background: #000; }
+    html.is-popout .p-sheet .ps-about, html.is-popout .p-sheet .ps-agal { color: rgba(0,0,0,.5); }
+    html.is-popout .p-sheet .ps-agal:hover, html.is-popout .p-sheet .ps-alink:hover { color: rgba(0,0,0,.8); }
+    html.is-popout .p-sheet .ps-albums { background: transparent; padding-bottom: 110px; }
+    html.is-popout .p-sheet .ps-ah, html.is-popout .p-sheet .ps-aalso-label { padding-left: max(28px, calc(50% - 252px)); }   /* in line with the column above */
+    html.is-popout .p-sheet .ps-arow { padding-left: max(28px, calc(50% - 252px)); scroll-padding-left: max(28px, calc(50% - 252px)); }
+    html.is-popout .p-sheet .ps-ah, html.is-popout .p-sheet .ps-acard { color: #000; }
+    html.is-popout .p-sheet .ps-aalso-label, html.is-popout .p-sheet .ps-ayear { color: rgba(0,0,0,.5); }
+    html.is-popout .p-sheet .ps-aartist { color: rgba(0,0,0,.55); }
+    html.is-popout .p-sheet .ps-acover { background: #e8e8ea; box-shadow: 0 0 0 .5px rgba(0,0,0,.06); }
+    html.is-popout .p-sheet .ps-acard:hover .ps-acover { opacity: .85; }
+    /* Light glass at the top: Small player and Connect to Apple Music once the page runs under them or over a poster. */
+    html.is-popout .p-sheet .ps-float { gap: 8px; height: 56px; box-sizing: border-box; padding: 0 14px; }   /* one height, so nothing shifts when the share and ⋯ pill comes up into the row */
+    html.is-popout .p-sheet.is-scrolled .ps-float { background: linear-gradient(180deg, rgba(255,255,255,.7) 0, rgba(255,255,255,.3) 12px, rgba(255,255,255,0) 40px); }
+    html.is-popout .p-sheet .ps-fbtn { background: rgba(0,0,0,.06); color: #000; }
+    html.is-popout .p-sheet .ps-fbtn:hover { background: rgba(0,0,0,.1); }
+    html.is-popout .p-sheet .ps-fbtn:active { background: rgba(0,0,0,.14); }
+    html.is-popout .p-sheet .ps-pill { background: rgba(0,0,0,.06); }
+    html.is-popout .p-sheet .ps-pill .ps-fbtn { background: none; }
+    html.is-popout .p-sheet .ps-pill .ps-fbtn:hover { background: rgba(0,0,0,.06); }
+    /* Share and ⋯ together, the pop-up's double pill, beside the title and artist; scrolled past, it sticks to the top
+       right of the window (left of Connect to Apple Music when that shows), on light glass like Small player. */
+    html.is-popout .p-sheet .ps-pslot .ps-pill { height: 44px; border-radius: 22px; padding: 0 4px; }
+    html.is-popout .p-sheet .ps-pslot .ps-pill .ps-fbtn { width: 44px; height: 44px; border-radius: 50%; }
+    html.is-popout .p-sheet .ps-pslot .ps-pill .ps-share svg { width: 22px; height: 22px; }
+    html.is-popout .p-sheet .ps-float .ps-pill { height: 32px; border-radius: 16px; padding: 0 2px; background: rgba(255,255,255,.72); box-shadow: 0 0 0 .5px rgba(0,0,0,.12); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+    html.is-popout .p-sheet .ps-float .ps-pill .ps-fbtn { width: 38px; height: 32px; border-radius: 16px; }   /* as tall as Small player and Connect beside it */
+    html.is-popout .p-sheet .ps-float .ps-pill .ps-share svg { width: 18px; height: 18px; } html.is-popout .p-sheet .ps-float .ps-pill .ps-pmore svg { width: 18px; height: 18px; }
+    html.is-popout .p-sheet.is-signed .pp-acct { display: none; }   /* connected: Disconnect is at the foot of the ⋯ menu instead */
+    html.is-popout .p-sheet.is-ph .ps-more { display: none; }
+    html.is-popout .p-sheet.is-ph .ps-pill:has(.ps-smenu.is-open) .ps-share, html.is-popout .p-sheet.is-ph .ps-pill:has(.ps-menu.is-open:not(.ps-smenu)) .ps-pmore, html.is-popout .p-sheet.is-ph .ps-meta:has(.ps-menu.is-open) .ps-more { background: rgba(0,0,0,.12); }
+    html.is-popout .p-sheet.is-ph .ps-more { background: rgba(0,0,0,.06); color: #000; }
+    html.is-popout .p-sheet.is-ph .ps-more:hover, html.is-popout .p-sheet.is-ph .ps-more[aria-expanded="true"] { background: rgba(0,0,0,.12); }
+    /* The ⋯ and Share cards, white. */
+    html.is-popout .p-sheet.is-ph .ps-menu { background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.1), 0 16px 40px rgba(0,0,0,.16); }
+    html.is-popout .p-sheet.is-ph .ps-mgroup:not([hidden]) ~ .ps-mgroup:not([hidden])::before { background: rgba(0,0,0,.1); }
+    html.is-popout .p-sheet.is-ph .ps-mhead, html.is-popout .p-sheet.is-ph .ps-mrow .ps-mname small { color: rgba(0,0,0,.5); }
+    html.is-popout .p-sheet.is-ph .ps-mrow { color: #000; }
+    html.is-popout .p-sheet.is-ph .ps-mrow:hover { background: rgba(0,0,0,.04); }
+    html.is-popout .p-sheet.is-ph .ps-mrow:active { background: rgba(0,0,0,.07); }
+    html.is-popout .p-sheet.is-ph .ps-mrow svg { stroke: rgba(0,0,0,.5); }
+    html.is-popout .p-sheet.is-ph .ps-mrow .ps-mico { stroke: #000; }
+    html.is-popout .p-sheet.is-ph .ps-mrow .ps-marr { stroke: rgba(0,0,0,.35); }
+    html.is-popout .p-sheet button:focus-visible { outline-color: rgba(0,0,0,.45); }
+    /* The top row: Small player on the left, the Apple Music button on the right (player.html's, kept as it was). */
+    .p-sheet .pp-small { margin-right: auto; border: 0; background: none; padding: 4px 0; cursor: pointer; font: 11px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-muted);
+      display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; transition: color 140ms, background 200ms, padding 200ms; }
+    .p-sheet .pp-small:hover { color: var(--fg-heading); }
+    .p-sheet .pp-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .p-sheet .pp-small svg { width: 15px; height: 15px; }
+    .p-sheet .pp-acct { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/1 var(--font-sans); white-space: nowrap; background: #fafafa; border: .5px solid rgba(0,0,0,.12); border-radius: 999px;
+      padding: 7px 12px 7px 9px; cursor: pointer; color: rgba(0,0,0,.52); transition: color 140ms; }
+    .p-sheet .pp-acct svg { width: 16px; height: 16px; color: rgba(0,0,0,.36); transition: color 140ms; }   /* not connected: a grey person, the grey of the bar's repeat when off */
+    .p-sheet .pp-acct:hover { color: rgba(0,0,0,.8); } .p-sheet .pp-acct:hover svg { color: rgba(0,0,0,.6); }
+    .p-sheet .pp-acct.is-signed { color: #000; } .p-sheet .pp-acct.is-signed svg, .p-sheet .pp-acct.is-signed:hover svg { color: #0a7cff; fill: currentColor; }   /* connected: a filled blue person */
+    .p-sheet .pp-acct[aria-disabled="true"] { opacity: .4; cursor: default; } .p-sheet .pp-acct[aria-disabled="true"]:hover, .p-sheet .pp-acct[aria-disabled="true"]:hover svg { color: rgba(0,0,0,.52); }
+    .p-sheet.is-hosted .pp-acct { display: none; }   /* a song hosted on the site: no Apple Music */
+    .p-sheet.is-scrolled .pp-small, .p-sheet.has-backdrop .pp-small { padding: 7px 12px 7px 10px; background: rgba(255,255,255,.72); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 0 0 .5px rgba(0,0,0,.1); }
+    .p-sheet.is-scrolled .pp-acct, .p-sheet.has-backdrop .pp-acct { background: rgba(255,255,255,.72); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+    .p-sheet .pp-small, .p-sheet .pp-acct { white-space: nowrap; flex: none; }
+    @media (max-width: 400px) { .p-sheet .pp-small .lbl { display: none; } }   /* a very narrow window: the arrows alone (the name stays as its label) */
+    /* The mini player inside: light, the site's own bar, without its close, expand, sign-in or resize handles. */
+    html.is-popout .mini-player.is-on.is-sheet.is-over { opacity: 1; pointer-events: auto; }   /* over the desktop rule that keeps the bar hidden under the site's own full player */
+    html.is-popout .mini-player.is-sheet.is-over { --ink: #000; --ink-2: rgba(0,0,0,.36); --ink-3: rgba(0,0,0,.12); --fg-heading: #000; --fg-muted: rgba(0,0,0,.55); background: #fafafa; border-color: rgba(0,0,0,.12); color: #000; box-shadow: 0 6px 24px rgba(0,0,0,.1); }
+    html.is-popout .mini-player .mp-close, html.is-popout .mini-player .mp-big, html.is-popout .mini-player .mp-apple, html.is-popout .mini-player .mp-rz, html.is-popout .mp-x { display: none !important; }
+    html.is-popout .mini-player, html.is-popout .mini-player .mp-text { cursor: pointer; }
+    .pl-tracklist li.has-tp { grid-template-columns: 28px 22px 1fr auto; }
+    .pl-tracklist li.has-tp .n { grid-column: 1; grid-row: 1 / span 2; }
+    .pl-tracklist li.has-tp .tp, .pl-tracklist li.has-tp .tp-gap { grid-column: 2; grid-row: 1 / span 2; align-self: start; margin: -1px 0 0 -4px; }
+    .pl-tracklist li.has-tp .t, .pl-tracklist li.has-tp .a { grid-column: 3; }
+
+/* Embedded video cards (data-video), optional connected audio trays (.ce-tray-drawer > .ce-audio-tray), and seamless pop-up / pop-out video playback. */
+.ce-video-drawer[hidden], .ce-tray-drawer[hidden] { display: none; }
+.ce-video-drawer, .ce-tray-drawer { margin-top: 0; width: 100%; max-width: 58ch; min-width: 0; box-sizing: border-box; font-family: var(--font-sans); }
+.play-card.is-video-card:has(+ .ce-video-drawer:not([hidden]) > .ce-video-tray),
+.play-card:has(+ .ce-tray-drawer:not([hidden]) > .ce-audio-tray) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom-color: transparent; }
+.ce-video-tray, .ce-audio-tray { position: relative; margin-top: -.5px; background: #f2f2f2; border: .5px solid rgba(0,0,0,.08); border-top: 0; border-radius: 0 0 14px 14px; box-sizing: border-box; }
+.ce-video-tray::before, .ce-audio-tray::before { content: ""; position: absolute; top: 0; left: 9px; right: 9px; height: .5px; background: rgba(0,0,0,.08); }
+.ce-video-tray { padding: 14px 9px 9px; }
+.ce-audio-tray { padding: 8px 5px 8px; }
+.ce-audio-tray:has(> ol[hidden]) .ce-connect { display: none !important; }
+.ce-audio-tray .ce-connect { margin: 2px 4px 6px; padding: 9px 12px; width: calc(100% - 8px); box-sizing: border-box; border-radius: 9px; background: rgba(0,0,0,.04); font-size: calc(14px * var(--ts, 1)); }
+.ce-audio-tray .ce-connect:hover { opacity: 1; background: rgba(0,0,0,.07); }
+.ce-tray-drawer .ce-audio-tray .ce-tracks,
+.credit-entry .play-card + .ce-tray-drawer .ce-audio-tray .ce-tracks { margin-top: 0; padding: 0; gap: 0; border-top: 0; border-bottom: 0; }
+.ce-tray-drawer .ce-audio-tray .ce-tracks li,
+.credit-entry .play-card + .ce-tray-drawer .ce-audio-tray .ce-tracks li { min-height: 42px; padding: 8px 9px; border-radius: 9px; box-sizing: border-box; align-items: center; transition: background 140ms var(--ease); }
+@media (hover: none) and (pointer: coarse), (max-width: 833px) {
+  .ce-tray-drawer .ce-audio-tray .ce-tracks li,
+  .credit-entry .play-card + .ce-tray-drawer .ce-audio-tray .ce-tracks li { min-height: 46px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .ce-audio-tray .ce-tracks li:not(.is-playing):hover { background: rgba(0,0,0,.045); }
+}
+.ce-audio-tray .ce-tracks li:active { background: rgba(0,0,0,.07); }
+.ce-audio-tray .ce-tracks li.is-playing { background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 0 0 .5px rgba(0,0,0,.06); }
+.ce-audio-tray .ce-tracks li.is-playing .tp-name { font-weight: 500; color: var(--fg-heading); }
+.ce-release-tray:empty { display: none; }
+.ce-audio-tray .ce-release-tray { position: relative; margin-top: 8px; padding: 12px 9px 4px; font-size: calc(13.5px * var(--ts, 1)); line-height: 1.45; }
+.ce-audio-tray .ce-release-tray::before { content: ""; position: absolute; top: 0; left: 4px; right: 4px; height: .5px; background: rgba(0,0,0,.08); }
+.ce-video-tray .ce-release-tray { padding: 10px 4px 3px; font-size: calc(13.5px * var(--ts, 1)); line-height: 1.45; }
+.ce-video-drawer > .ce-video-slot { margin-top: 14px; }
+.ce-video-slot { position: relative; width: 100%; aspect-ratio: var(--va, 16 / 9); border-radius: 8px; overflow: hidden; background: #e2e2e2; }
+.ce-video-slot::after { content: ""; position: absolute; inset: 0; z-index: 4; border-radius: inherit; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.08); pointer-events: none; }
+.ce-video-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.ce-video-slot video.ap-video { position: relative; z-index: 2; width: 100%; height: 100%; object-fit: contain; display: block; background: transparent; cursor: pointer; }
+.ce-video-hit { position: absolute; inset: 0; z-index: 1; border: 0; padding: 0; background: rgba(0,0,0,.18); display: flex; align-items: center; justify-content: center; cursor: pointer; color: #fff; -webkit-tap-highlight-color: transparent; }
+.ce-video-slot.has-video .ce-video-hit, .ce-video-slot.has-video .ce-video-poster { display: none; }
+.ce-video-play { width: 52px; height: 52px; border-radius: 50%; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.ce-video-play svg { width: 22px; height: 22px; fill: #fff; margin-left: 2px; }
+.ap-vplay { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; width: 52px; height: 52px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; align-items: center; justify-content: center; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); opacity: 0; pointer-events: none; transition: opacity 160ms var(--ease); }
+.ap-vplay svg { width: 22px; height: 22px; fill: currentColor; display: block; }
+.ap-vplay .i-play { margin-left: 2px; }
+.ap-vplay .i-pause { display: none; }
+.ce-video-slot.is-vplaying .ap-vplay .i-play, .p-sheet.is-video:not(.is-paused) .ps-art .ap-vplay .i-play { display: none; }
+.ce-video-slot.is-vplaying .ap-vplay .i-pause, .p-sheet.is-video:not(.is-paused) .ps-art .ap-vplay .i-pause { display: block; }
+.ce-video-open, .ps-vopen { position: absolute; right: 10px; top: 10px; z-index: 3; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(0,0,0,.28); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); opacity: .72; transition: opacity 160ms var(--ease), background 160ms var(--ease); }
+.ce-video-open svg, .ps-vopen svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ps-vopen[hidden] { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .ce-video-slot.has-video .ap-vplay, .p-sheet.is-video .ps-art .ap-vplay { display: flex; }
+  .ce-video-slot.has-video:hover:not(:has(.ce-video-open:hover)) .ap-vplay,
+  .p-sheet.is-video .ps-art:hover:not(:has(.ps-vopen:hover)) .ap-vplay { opacity: 1; }
+  .ce-video-open, .ps-vopen { opacity: 0; }
+  .ce-video-slot:hover .ce-video-open, .ce-video-open:focus-visible,
+  .p-sheet.is-video .ps-art:hover .ps-vopen, .ps-vopen:focus-visible { opacity: .72; }
+  .ce-video-slot:hover .ce-video-open:hover,
+  .p-sheet.is-video .ps-art:hover .ps-vopen:hover { opacity: .9; background: rgba(0,0,0,.42); }
+}
+.ce-video-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 2px; background: rgba(255,255,255,.22); pointer-events: none; }
+.ce-video-bar i { display: block; height: 100%; width: 0; background: #fff; }
+.p-sheet.is-video .ps-now { min-height: 0; padding-bottom: 6px; }
+.p-sheet.is-video .ps-gap { flex: none; height: 28px; }
+.p-sheet.is-video .ps-end { flex: none; height: 10px; }
+.p-sheet.is-video .ps-art, html.is-popout .p-sheet.is-video .ps-art { width: 100%; max-width: 560px; height: auto; aspect-ratio: var(--va, 16 / 9); max-height: min(56dvh, 420px); background: #000; border-radius: 12px; }
+.p-sheet.is-video.is-paused .ps-art, html.is-popout .p-sheet.is-video.is-paused .ps-art { transform: none; }
+.p-sheet .ps-art video.ap-video { position: relative; z-index: 2; width: 100%; height: 100%; object-fit: contain; display: block; background: #000; cursor: pointer; }

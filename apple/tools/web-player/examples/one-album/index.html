@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>One album · Aptik Music Player example</title>
+<!-- The smallest page the Aptik Music Player runs on: one album from plain data, nothing else. MIT License.
+     Copyright (c) 2026 WIP Computer, Inc. Part of WIP Computer Apple Kit. The album, its cover and its tracks are invented
+     (the tracks are generated tones). Serve this folder's parent with any static server and open one-album/. -->
+<script>/* The pop-out (this page in its own window, ?popout, opened by the bar's expand arrows): marked before anything draws. */ if (/[?&]popout(&|=|$)/.test(location.search)) document.documentElement.classList.add('is-popout');</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../player/aptik-player.css">
+<style>
+  /* The variables aptik-player.css reads; a site sets its own. */
+  :root { --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif; --font-mono: ui-monospace, Menlo, monospace; --font-serif: Georgia, serif;
+    --bg: #fbfaf7; --surface: #fff; --fg: #2b2b2b; --fg-heading: #111; --fg-muted: #555; --fg-faint: #8a8a8a; --border: #e3e1dc;
+    --ink: #111; --ink-2: rgba(0,0,0,.55); --ink-3: rgba(0,0,0,.18); --ease: cubic-bezier(.2,.7,.2,1); --ts: 1; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 var(--font-sans); }
+  .shell { max-width: 720px; margin: 0 auto; padding: 32px 16px 140px; }
+  h1 { font-size: 28px; margin: 0 0 24px; color: var(--fg-heading); }
+  .credit-entry { display: grid; grid-template-columns: 180px 1fr; gap: 24px; align-items: start; }
+  .ce-cover img { width: 100%; aspect-ratio: 1; border-radius: 6px; display: block; }
+  .ce-title { margin: 0; font-size: 22px; color: var(--fg-heading); }
+  .ce-meta { margin: 2px 0 14px; color: var(--fg-muted); }
+  .ce-tracks { list-style: none; margin: 0; padding: 0; }
+  .ce-tracks li { display: flex; align-items: center; gap: 6px; padding: 7px 0; border-top: 1px solid var(--border); }
+  .ce-tracks .n { font: 12px var(--font-mono); color: var(--fg-faint); min-width: 20px; }
+  .ce-tracks .tp-name { flex: 1; } .ce-tracks .tp-artist { color: var(--fg-faint); } .ce-tracks .tp-len { font: 12px var(--font-mono); color: var(--fg-faint); }
+  .ce-tracks li.is-playing .tp-name { color: var(--fg-heading); font-weight: 600; }
+  @media (max-width: 600px) { .credit-entry { grid-template-columns: 1fr; } .ce-cover img { max-width: 260px; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <h1>Example Artist</h1>
+  <section id="albums"></section>
+</div>
+<script src="../../player/aptik-player.js"></script>
+<script src="../../player/aptik-lists.js"></script>
+<script>
+  // The whole catalogue, as plain data: one album, its tracks and links.
+  const data = {
+    owner: 'Example Artist',
+    albums: [{
+      id: 'first-light', title: 'First Light', artist: 'Example Artist', year: 2026,
+      cover: '../media/covers/cover-1.jpg', released: '2026-03-06', copyright: '℗ 2026 Example Records',
+      tracks: [
+        { title: 'Morning', src: '../media/audio/tone-1.m4a', duration: 14 },
+        { title: 'Low Sun', src: '../media/audio/tone-2.m4a', duration: 14 },
+        { title: 'Window Light', artist: 'A Guest', src: '../media/audio/tone-3.m4a', duration: 14 },
+        { title: 'Blue Hour', src: '../media/audio/tone-4.m4a', duration: 14 },
+      ],
+    }],
+  };
+  AptikLists.render(document.getElementById('albums'), data.albums);
+  AptikPlayer.mount({ data, owner: data.owner, previews: AptikLists.previews(data), wordmark: 'Example Artist' });
+</script>
+</body>
+</html>

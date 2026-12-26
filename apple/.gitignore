@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.tgz
+.DS_Store
+.claude/worktrees/
+.worktrees/
+# Apple MusicKit private keys: never in the repo
+*.p8
+# a one-day MusicKit test token for your own computer (make-musickit-token.mjs --dev)
+musickit-config.dev.js
+js/musickit-config.dev.js
+
+# test screenshots
+tools/web-player/tests/out/

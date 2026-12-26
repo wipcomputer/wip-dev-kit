@@ -1,0 +1,45 @@
+---
+name: wip-dev-kit
+description: Find a WIP Computer Dev Kit feature, reuse its MIT source in a project, and verify the result. Includes web UI, Network Graph, Web MCP, Apple playback, Lēsa and Anthropic experiments.
+license: MIT
+---
+
+# WIP Computer Dev Kit
+
+1. Match the requested interaction to the [feature catalog](#feature-catalog). Open the linked source and guide. Distinguish a self-contained component from an example that needs site-specific code.
+2. Use the published implementation directly under the [MIT License](LICENSE). Copy the license with the selected files. Record the upstream revision and paths so the owner can compare updates.
+3. Adapt selectors, routing, content and configuration to the destination project. Use the owner's data and assets. Check [branding](TRADEMARK.md) and third-party dependencies separately.
+4. Run the smallest relevant example first. Test the interaction on the destination, including touch and keyboard behavior where applicable. Report what was exercised and any missing credentials or unverified behavior.
+5. Scope installation to the chosen feature. Editing a site requires no global installer. Starting owner-mode services, enabling hooks, scheduling background jobs and deploying are separate actions.
+
+For changes to the kit itself, keep each module independently usable. Run its checks from that module’s folder and verify relative links from a clean checkout.
+
+## Feature catalog
+
+| Feature | Source and setup |
+| --- | --- |
+| Select text and share a link to the passage | [Highlight to Share](web/highlight-to-share/) · [Single-page example](web/highlight-to-share/example.html) |
+| Browse photos, swipe between pages, adjust type or dictate edits | [Web components](web/SKILL.md) |
+| Explore connections between people and projects | [Network Graph sample](network-graph/) · [Playlist Insights](network-graph/docs/use/playlist-insights.md) |
+| Search a site from an AI client | [Web MCP](web-mcp/) · [Local example](web-mcp/examples/tiny-site/). Read-only by default. |
+| Play music across pages and player views | [Apple web player](apple/tools/web-player/SKILL.md) · [Examples](apple/tools/web-player/examples/). MusicKit sign-in remains unverified. |
+| Add an interactive orb and selection menu | [Lēsa web component](lesa/) · [Demo](lesa/demo.html) |
+| Explore Claude session recovery and design updates | [Anthropic experiments](anthropic/). Real restart and comment detection remain unverified. |
+
+## Use one feature
+
+For a standalone example, run these commands from a clone of this repository in a directory where `share-demo` does not exist.
+
+```sh
+mkdir share-demo &&
+cp LICENSE web/highlight-to-share/example.html web/highlight-to-share/highlight-to-share.js share-demo/ &&
+python3 -m http.server 8000 --bind 127.0.0.1 --directory share-demo
+```
+
+Open [the example](http://127.0.0.1:8000/example.html), select text and copy the link. Open it in another tab to check that it returns to the selected passage. Stop the server with Control-C. For your own site, adapt the two functions in the example to your headings and URLs. [See all options](web/highlight-to-share/SKILL.md).
+
+## Work from source
+
+Use GitHub’s **Fork** to maintain your own version, or **Code → Download ZIP** to get a snapshot. For a local Git checkout, use **Code → HTTPS** and run `git clone` with the copied address. Each module has its own setup. Run its commands from the module folder unless the instructions specify another directory. No repository-wide installation is required.
+
+The license covers the kit code and documentation. Use your own content, credentials and [branding](TRADEMARK.md). A site that uses this code can contain separate writing, photos, recordings and data. Check those permissions separately.

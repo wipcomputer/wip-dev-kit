@@ -1,0 +1,15 @@
+# Worktrees
+.worktrees/
+
+# The owner's private Questions data never goes in git
+answers.json
+**/answers*.json
+pending-questions.json
+**/questions/answers/
+
+# Caches from the playlist fetch and enrich steps
+.cache/
+**/cache/
+
+node_modules/
+.DS_Store
