@@ -14,17 +14,21 @@ license: MIT
 
 For changes to the kit itself, keep each module independently usable. Run its checks from that module’s folder and verify relative links from a clean checkout.
 
+## Verification
+
+Run `node tests/run.mjs` from the repository root with Node 22+, Python 3 and Chrome. Use `CHROME_PATH` for a nonstandard installation. The tests copy the advertised files to empty folders before exercising the examples. For individual checks run `node tests/run.mjs` inside web, network-graph, lesa, apple or web-mcp.
+
 ## Feature catalog
 
 | Feature | Source and setup |
 | --- | --- |
 | Select text and share a link to the passage | [Highlight to Share](web/highlight-to-share/) · [Single-page example](web/highlight-to-share/example.html) |
 | Browse photos, swipe between pages, adjust type or dictate edits | [Web components](web/SKILL.md) |
-| Explore connections between people and projects | [Network Graph sample](network-graph/) · [Playlist Insights](network-graph/docs/use/playlist-insights.md) |
+| Explore connections between people and projects | [Network Graph](network-graph/SKILL.md) · [Playlist Insights](network-graph/docs/use/playlist-insights.md) |
 | Search a site from an AI client | [Web MCP](web-mcp/) · [Local example](web-mcp/examples/tiny-site/). Read-only by default. |
 | Play music across pages and player views | [Apple web player](apple/tools/web-player/SKILL.md) · [Examples](apple/tools/web-player/examples/). MusicKit sign-in remains unverified. |
-| Add an interactive orb and selection menu | [Lēsa web component](lesa/) · [Demo](lesa/demo.html) |
-| Explore Claude session recovery and design updates | [Anthropic experiments](anthropic/). Real restart and comment detection remain unverified. |
+| Add an interactive orb and selection menu | [Lēsa web component](lesa/SKILL.md) · [Demo](lesa/demo.html) |
+| Explore Claude session recovery and design updates | [Anthropic experiments](experiments/anthropic/). Real restart and comment detection remain unverified. |
 
 ## Use one feature
 

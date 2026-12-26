@@ -21,7 +21,7 @@
 //                { albums: { <album id>: { tracks: [{ n, name, artist, preview, ms, id }], art, released, copyright } },
 //                  songs: { <song id>: <preview url> } }
 //   owner        the site owner's artist name: an entry whose alias includes it counts as theirs in More by.
-//   global       the name of the object on window the player's functions hang on (default 'SITE_API'). The pop-out
+//   global       the name of the object on window the player's functions hang on (default 'AptikPlayback'). The pop-out
 //                window finds its opener's player there too.
 //   musicKit     () => { developerToken, appName?, build? } for Sign in with Apple Music. Default: window.MUSICKIT_CONFIG.
 //   appName      the app name MusicKit shows (default 'Aptik Music').
@@ -49,7 +49,7 @@
   function mount(opts) {
     opts = opts || {};
     // What the player needs from the page (see the header): every one has a default, so a page can pass only data.
-    const NS = opts.global || 'SITE_API';
+    const NS = opts.global || 'AptikPlayback';
     const API = root[NS] = root[NS] || {};
     if (API._aptikMounted) return API; API._aptikMounted = true;   // once per page
     const SITE = () => { const d = (typeof opts.data === 'function' ? opts.data() : opts.data) || {};

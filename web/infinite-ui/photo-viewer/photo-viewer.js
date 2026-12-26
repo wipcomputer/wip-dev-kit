@@ -1,21 +1,11 @@
-// Photo viewer (Infinite UI). MIT License. Copyright (c) 2026 WIP Computer, Inc. Part of WIP Computer Dev Kit.
-// Synced from the source site's index.html at commit 90ae0b8: the pictures() block, unchanged except that the site's own names became generic and the site-specific orb button was omitted (see AGENTS.md). It runs inside the site's page script.
-// It needs from the host page:
-// - links to pictures: a.pic-link with data-pic (the full picture), data-caption ("Title · detail · detail"),
-//   data-alt, optional data-note, optional data-lbl (museum label JSON), data-gallery="<set name>" and data-index;
-//   a cover that opens a set carries data-gallery-start="<set name>"; a video item carries data-motion (and
-//   data-controls="1" for sound and the control bar); an inline video expand link carries .ce-video-open;
-// - pages as [data-page="<route>"] and window.SITE.nav, the menu order ([{ id, label }]), for the ∞ mode;
-// - lucide(name): the site's helper that returns an icon's SVG (infinity, gallery-horizontal, sun, moon);
-// - PIC_HOST (defined inside): the entry selectors a picture belongs to; change it to your own entries;
-// - optional hooks it calls when present: window.SITE_API.holdSnap(ms), window.SITE_API.openShared(el),
-//   window.SITE_API.cueTrack(li), and window.SITE_API.player (for borrowing/returning a live video.ap-video).
-// It sets: html.is-pic-open and --sb (the scrollbar width) while open; localStorage viewer-mode-2 (standard or
-// continuous). It hands back on window.SITE_API: viewerShareTarget(), openShared(el), openTrack(id, n), openPicture(id, n),
-// openCoverOf(el, src). openShared and openTrack belong to the site (Read more, folds, the player); keep or replace them.
-// Styles: photo-viewer.css. Read SKILL.md in this folder before adapting it.
-
-    (function pictures() {
+/* WIP Computer Dev Kit v1.0.0 | MIT License | Copyright (c) 2026 WIP Computer, Inc. */
+window.PhotoViewer = {
+  install({ api = {}, nav, storageKey = 'photo-viewer-mode', orbLabel = 'guide', onOrbChange,
+            icons = name => ({ sun: '☀', moon: '☾', infinity: '∞', 'gallery-horizontal': '▣' })[name] } = {}) {
+      for (const link of document.querySelectorAll('a.pic-link[href]:not([data-pic]):not([data-gallery-start])')) {
+        link.dataset.pic = link.getAttribute('href');
+        link.dataset.alt ??= link.querySelector('img')?.alt || '';
+      }
       const box = document.createElement('div');
       box.className = 'pic-view'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
       box.innerHTML = '<figure><div class="pv-stage"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt=""><video muted loop playsinline></video><button type="button" class="pv-vplay" aria-label="Play" hidden><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 4.7v14.6c0 1 1.1 1.6 1.9 1.1l11.4-7.3c.8-.5.8-1.7 0-2.2L9.1 3.6c-.8-.5-1.9.1-1.9 1.1z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4.4" height="15" rx="1.4"/><rect x="13.6" y="4.5" width="4.4" height="15" rx="1.4"/></svg></button><img class="pv-adj pv-adj-prev" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" aria-hidden="true"><img class="pv-adj pv-adj-next" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" aria-hidden="true">'
@@ -30,10 +20,14 @@
         + '</div>'
         + '<figcaption><span class="pv-title"></span><span class="pv-meta"><span class="pv-cap"></span><span class="pv-count"></span></span>'
         + '<div class="pv-pager" role="group"><button type="button" class="pv-pp" aria-label="Previous photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><div class="pv-dots"><div class="pv-strip"></div></div><button type="button" class="pv-pn" aria-label="Next photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button></div></figcaption></figure>'
-        + '<div class="pv-modes" role="group" aria-label="How the viewer steps"><button type="button" class="pv-mode" data-mode="continuous" aria-label="Browse images across the whole site" aria-describedby="pv-tip-all">' + lucide('infinity') + '</button><button type="button" class="pv-mode" data-mode="standard" aria-label="Browse images in this gallery only" aria-describedby="pv-tip-one">' + lucide('gallery-horizontal') + '</button>'
+        + '<div class="pv-modes" role="group" aria-label="How the viewer steps"><button type="button" class="pv-mode" data-mode="continuous" aria-label="Browse images across the whole site" aria-describedby="pv-tip-all">' + icons('infinity') + '</button><button type="button" class="pv-mode" data-mode="standard" aria-label="Browse images in this gallery only" aria-describedby="pv-tip-one">' + icons('gallery-horizontal') + '</button>'
           + '<span class="pv-tip" id="pv-tip-all" role="tooltip" data-for="continuous">Browse images across the whole site</span><span class="pv-tip" id="pv-tip-one" role="tooltip" data-for="standard">Browse images in this gallery only</span></div>'
         + '<span class="pv-end" aria-hidden="true"><span class="pv-xc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></span></span>'
-        + '<button class="pv-theme" type="button"><span class="pv-sun">' + lucide('sun') + '</span><span class="pv-moon">' + lucide('moon') + '</span></button>';
+        + '<button class="pv-theme" type="button"><span class="pv-sun">' + icons('sun') + '</span><span class="pv-moon">' + icons('moon') + '</span></button>'
+        + '<button class="pv-orb" type="button" aria-pressed="false" aria-label="Show guide"><svg class="lucide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12,2 20.66,7 20.66,17 12,22 3.34,17 3.34,7"/><polygon points="12,6.4 16.85,14.8 7.15,14.8"/><path d="M12 2v4.4M20.66 7 12 6.4M20.66 7l-3.81 7.8M20.66 17l-3.81-2.2M12 22l4.85-7.2M12 22l-4.85-7.2M3.34 17l3.81-2.2M3.34 7l3.81 7.8M3.34 7 12 6.4"/></svg></button>';
+      const orbButton = box.querySelector('.pv-orb');
+      if (!onOrbChange) orbButton.remove();
+      else orbButton.setAttribute('aria-label', 'Show ' + orbLabel);
       document.body.append(box);
       const img = box.querySelector('img'), vid = box.querySelector('video'), cap = box.querySelector('.pv-cap'), count = box.querySelector('.pv-count'), ttl = box.querySelector('.pv-title');
       // A new picture stays hidden until it's decoded, then fades in, so the previous one never flashes first (Safari
@@ -81,16 +75,11 @@
       const setCaptionPlain = (text, note) => { box.classList.remove('is-label'); alignLabel(); const parts = (text || '').split(' · '); ttl.textContent = parts[0] || ''; cap.innerHTML = parts.slice(1).map(p => `<span class="pv-line${/^(?:[^“”·]{1,16}: )?“.*”$/.test(p) ? ' pv-quote' : ''}">${p.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>`).join('') + (note ? `<span class="pv-line pv-note">${note.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>')}</span>` : ''); requestAnimationFrame(fitTall); setTimeout(fitTall, 420);   /* the note last, apart; a line in quotes (a work's epigraph, or a line of dialogue: Me: “…”) in serif italic */ };
       const setCaption = (text, note, lbl) => { const f = box.querySelector('figure'); if (f) f.scrollTop = 0; let L = null; try { L = lbl ? JSON.parse(lbl) : null; } catch (e) {} if (L) setLabel(L, note); else setCaptionPlain(text, note); };
       let last = null, set = [], at = 0, byKey = false, curA = null;   // curA: the picture showing now   // byKey: opened from the keyboard (focus goes back on close)
-      // Two ways to step (icons beside the sun/moon, remembered): Standard (the default) and Continuous, which runs through every gallery on
-      // the page in page order, and closing takes you to where the last photo you saw lives; Standard keeps to the one
-      // gallery and, past its last photo, moves on to the next section (desktop).
-      let mode = (() => { try { return localStorage.getItem('viewer-mode-2') || 'standard'; } catch (e) { return 'standard'; } })();   // -2: earlier choices start over at the new default
+      let mode = (() => { try { return localStorage.getItem(storageKey) || 'standard'; } catch (e) { return 'standard'; } })();   // -2: earlier choices start over at the new default
       const uniq = list => list.filter((x, i, all) => all.findIndex(y => y.dataset.pic === x.dataset.pic) === i);
-      // Continuous: every picture on the page, in page order: gallery photos, single covers (Discography, Design,
-      // Playlists), inline pictures. Each picture once; a cover that opens a gallery stands aside for that gallery's photos.
-      // ∞: every picture on the whole site, page by page in the menu's order (Home, Words, Works, Tech, Playlists,
-      // Profile), each once, starting from the one you opened.
-      const sitePages = () => { const order = window.SITE.nav.map(n => n.id);
+      const sitePages = () => {
+        if (!nav) return [document];
+        const order = nav.map(n => n.id);
         return [...document.querySelectorAll('[data-page]')].filter(p => !/^(A|BUTTON)$/.test(p.tagName) && !p.parentElement.closest('[data-page]') && order.includes(p.dataset.page))
           .filter((p, i, all) => all.findIndex(q => q.dataset.page === p.dataset.page) === i).sort((x, y) => order.indexOf(x.dataset.page) - order.indexOf(y.dataset.page)); };
       const pageSet = a => {
@@ -106,56 +95,9 @@
         if (m === 'continuous') { const list = pageSet(a); if (list.length > 1) return list; }
         if (!a.dataset.gallery) return [];
         const page = a.closest('[data-page]') || document;
-        const g = uniq([...page.querySelectorAll(`a.pic-link[data-gallery="${a.dataset.gallery}"]`)].filter(x => !x.closest('.pic-view')));
+        const g = uniq([...page.querySelectorAll(`a.pic-link[data-gallery="${CSS.escape(a.dataset.gallery)}"]`)].filter(x => !x.closest('.pic-view')));
         return g.every(x => x.dataset.index != null) ? g.sort((x, y) => x.dataset.index - y.dataset.index) : g;   // its own order, e.g. photos before press
       };
-      // Where a photo lives on the page: the photo itself, or (when its gallery is tucked away) the entry that holds it.
-      // A link to one picture in its gallery: #page/<entry id>/<n> opens the gallery at its nth picture (Highlight to
-      // share uses it for text selected in the viewer; the router opens it).
-      const PIC_HOST = '.credit-entry[id], .tech-card, .playlist-card[id], #profile-photos, .index-list li[id], .chapter[id], #home-col-3, .credit-section[id]';
-      const picsIn = host => uniq([...host.querySelectorAll('a.pic-link')].filter(x => x.dataset.pic && !x.dataset.galleryStart && !x.closest('.pic-view')));
-      const hostFor = idEl => idEl.closest(PIC_HOST) || idEl;
-      window.SITE_API.viewerShareTarget = () => {
-        if (!box.classList.contains('is-on') || !curA) return null;
-        const page = curA.closest('[data-page]'), h = curA.closest(PIC_HOST); if (!page || !h) return null;
-        const idEl = h.id ? h : h.querySelector('[id]'); if (!idEl) return null;
-        const list = picsIn(hostFor(idEl)), n = list.findIndex(x => x.dataset.pic === curA.dataset.pic) + 1; if (!n) return null;
-        const title = curA.dataset.caption?.split(' · ')[0] || ttl.textContent || 'Picture';
-        return { page: page.dataset.page, id: idEl.id + '/' + n, photoSrc: curA.dataset.pic, label: title + (list.length > 1 ? ` · ${n} of ${list.length}` : '') };
-      };
-      // A shared link opens everything in the entry it lands on: Read more, Project notes, the tracklist.
-      window.SITE_API.openShared = el => {
-        const box = el.closest('.credit-entry, .tech-card, .playlist-card, .index-list li, .chapter, #home-col-3'); if (!box) return;   // a whole section stays as it is
-        box.querySelectorAll('.ce-more-toggle[aria-expanded="false"]').forEach(b => { if (!b.closest('.ce-tl')) b.click(); });   // DJ mixes' Tracklists stay closed
-        box.querySelectorAll('.fold').forEach(f => { const t = f.querySelector('.fold-toggle'), body = f.querySelector('.fold-body'); if (t && body && body.hidden) { t.setAttribute('aria-expanded', 'true'); t.dataset.pinned = '1'; body.hidden = false; } });
-        box.querySelectorAll('.pl-tracks-toggle[aria-expanded="false"]').forEach(b => b.click());
-      };
-      window.SITE_API.openTrack = async (id, n) => {
-        const box = document.getElementById(id); if (!box) return false; window.SITE_API.openShared(box);
-        let li = null; for (let k = 0; k < 50 && !li; k++) { const ol = box.querySelector('.tp-list'); li = ol && ol.children[n - 1] && ol.children[n - 1].querySelector('.tp') ? ol.children[n - 1] : null; if (!li) await new Promise(r => setTimeout(r, 100)); }
-        if (!li) return false; if (li.offsetParent) li.scrollIntoView({ block: 'center' }); else box.scrollIntoView({ block: 'start' }); li.classList.add('is-target'); setTimeout(() => li.classList.remove('is-target'), 9000);   // a DJ mix keeps its tracks out of sight: land on the mix
-        if (window.SITE_API.cueTrack) window.SITE_API.cueTrack(li); return true; };
-      // The small player's cover, clicked: that entry's cover, large, in this viewer (the picture the bar shows, else the entry's first).
-      window.SITE_API.openCoverOf = (el, src) => { const h = el && el.closest(PIC_HOST); if (!h) return false; const list = picsIn(h); if (!list.length && !src) return false;
-        const file = u => String(u || '').split('?')[0].split('/').pop();
-        const a = list.find(x => src && (file(x.dataset.pic) === file(src) || file(x.getAttribute('href')) === file(src)));
-        if (a) { a.click(); return true; }
-        if (!src) { list[0].click(); return true; }
-        // The cover the bar shows isn't one of the entry's pictures (a DJ mix's Apple artwork): show it on its own.
-        const t = h.querySelector('.ce-title, .pl-title, h3'), name = t ? t.textContent.trim() : '';
-        const tmp = document.createElement('a'); tmp.className = 'pic-link'; tmp.hidden = true; tmp.href = src; tmp.dataset.pic = src;
-        tmp.dataset.caption = name ? name + ' · Cover art' : 'Cover art'; tmp.dataset.alt = tmp.dataset.caption; h.appendChild(tmp); tmp.click(); tmp.remove(); return true; };
-      window.SITE_API.openPicture = (id, n) => { const idEl = document.getElementById(id); if (!idEl) return false; const a = picsIn(hostFor(idEl))[n - 1]; if (!a) return false; a.click(); return true; };
-      const placeOf = el => { let n = el; while (n && n !== document.body && !n.offsetParent) n = n.parentElement; return n && n !== document.body ? n : null; };
-      const goToPlace = el => {
-        // A picture from another page (∞ runs across the site): go to that page, then to the picture.
-        const pg = el.closest('[data-page]');
-        if (pg && !pg.classList.contains('is-active')) { if (window.SITE_API && window.SITE_API.holdSnap) window.SITE_API.holdSnap(2500);
-          window.addEventListener('hashchange', () => setTimeout(() => { const n = placeOf(el); if (n) n.scrollIntoView({ block: 'center' }); }, 120), { once: true });
-          location.hash = '#' + pg.dataset.page; return; }
-        const n = placeOf(el); if (!n) return; const r = n.getBoundingClientRect(), barH = (document.querySelector('.topbar') || {}).offsetHeight || 0;
-        if (r.top >= barH && r.bottom <= window.innerHeight) return;   // already in view
-        requestAnimationFrame(() => n.scrollIntoView({ behavior: 'smooth', block: 'center' })); };
       // The pager under a set: a dot per photo, five showing at a time. Going from the fifth to the sixth, the row slides
       // over so the sixth is the first dot. No left arrow on the first photo, no right arrow on the last.
       const pager = box.querySelector('.pv-pager'), strip = box.querySelector('.pv-strip'), dotsBox = box.querySelector('.pv-dots');
@@ -211,7 +153,7 @@
         liveVid = null; liveSlot = null;
         V_EVS.forEach(ev => v.removeEventListener(ev, syncVBar));
         v.removeEventListener('ended', onLiveEnded);
-        const active = !!(window.SITE_API && window.SITE_API.player && window.SITE_API.player.state && window.SITE_API.player.state());
+        const active = !!(api.player && api.player.state && api.player.state());
         if (slot && slot.isConnected) {
           if (active) { if (slot.classList.contains('ce-video-slot')) slot.classList.add('has-video'); moveLive(v, slot); }
           else { v.pause(); v.remove(); slot.classList.remove('has-video'); }
@@ -222,10 +164,10 @@
         const v = curVid();
         if (!v || v.hidden) return;
         if (typeof wake === 'function') wake();
-        if (liveVid && v === liveVid && window.SITE_API && window.SITE_API.player && window.SITE_API.player.toggle && window.SITE_API.player.state) {
-          const st = window.SITE_API.player.state();
+        if (liveVid && v === liveVid && api.player && api.player.toggle && api.player.state) {
+          const st = api.player.state();
           if (st && !!st.playing === (!liveVid.paused && !liveVid.ended)) {
-            window.SITE_API.player.toggle();
+            api.player.toggle();
             syncVBar();
             return;
           }
@@ -396,14 +338,14 @@
         returnLive();
         vid.pause(); vplay.hidden = true; stage.classList.remove('is-vplaying');
         if (!held) { glide(0, 0); hideEnd(); } box.classList.remove('is-on', 'is-swiping');   // held: a pull past the end stays put while the viewer fades
-        /* closing leaves the page where the viewer was opened (it never moves while you browse), in ∞ too; goToPlace stays for other uses */
-        picToken++; setTimeout(() => { if (!box.classList.contains('is-on')) { img.classList.add('is-loading'); img.removeAttribute('src'); vid.hidden = true; vplay.hidden = true; stage.classList.remove('is-vplaying'); glide(0, 0); hideEnd(); } }, 260); document.documentElement.classList.remove('is-pic-open'); if (last && byKey) last.focus({ preventScroll: true }); };
+        /* closing leaves the page where the viewer was opened (it never moves while you browse), in ∞ too; including continuous mode */
+        picToken++; setTimeout(() => { if (!box.classList.contains('is-on')) { img.classList.add('is-loading'); img.removeAttribute('src'); vid.hidden = true; vplay.hidden = true; stage.classList.remove('is-vplaying'); glide(0, 0); hideEnd(); } }, 260); document.documentElement.classList.remove('is-pic-open'); setPicOrb(false); if (last && byKey) last.focus({ preventScroll: true }); };
       document.addEventListener('click', e => {
         let a = e.target.closest('a.pic-link');
         if (!a) return;
         e.preventDefault(); last = a; byKey = e.detail === 0;   // a mouse or touch click has detail >= 1
         if (!byKey) a.blur();
-        if (a.dataset.galleryStart) a = document.querySelector(`a.pic-link[data-gallery="${a.dataset.galleryStart}"][data-index="0"]`) || document.querySelector(`a.pic-link[data-gallery="${a.dataset.galleryStart}"]`) || a;
+        if (a.dataset.galleryStart) a = document.querySelector(`a.pic-link[data-gallery="${CSS.escape(a.dataset.galleryStart)}"][data-index="0"]`) || document.querySelector(`a.pic-link[data-gallery="${CSS.escape(a.dataset.galleryStart)}"]`) || a;
         if (a.classList.contains('ce-video-open')) e.stopPropagation();
         const slot = a.classList.contains('ce-video-open') ? a.closest('.ce-video-slot') : null;
         const sheetArt = a.classList.contains('ce-video-open') ? document.querySelector('.p-sheet.is-video.is-open .ps-art') : null;
@@ -412,9 +354,9 @@
         if (inlineVid) {
           a._liveVid = inlineVid; a._liveSlot = liveHost;
         } else if (a.dataset.motion && a.dataset.controls === '1') {
-          if (window.SITE_API && window.SITE_API.player && window.SITE_API.player.state) {
-            const st = window.SITE_API.player.state();
-            if (st && st.playing) window.SITE_API.player.toggle();
+          if (api.player && api.player.state) {
+            const st = api.player.state();
+            if (st && st.playing) api.player.toggle();
           }
         }
         setCaption(a.dataset.caption, a.dataset.note, a.dataset.lbl); curA = a;
@@ -427,6 +369,7 @@
         box.setAttribute('aria-label', a.dataset.caption || 'Picture');
         if (!document.documentElement.classList.contains('is-pic-open')) document.documentElement.style.setProperty('--sb', Math.max(0, window.innerWidth - document.documentElement.clientWidth) + 'px');
         document.documentElement.classList.add('is-pic-open');
+        setPicOrb(false);
         requestAnimationFrame(() => { box.classList.add('is-on'); wake(); });
       });
       // The controls (arrows, dots, sun/moon) show while you're doing something and fade after a moment of stillness,
@@ -437,6 +380,13 @@
       document.addEventListener('keydown', () => { if (box.classList.contains('is-on')) wake(); });
       // Desktop: the cursor says which way a click goes (a left or right arrow over each half of the picture).
       img.addEventListener('mousemove', e => { if (set.length < 2) return; const r = img.getBoundingClientRect(); img.classList.toggle('go-back', e.clientX < r.left + r.width / 2 && at > 0); });
+      const pvOrb = box.querySelector('.pv-orb');
+      const setPicOrb = on => {
+        document.documentElement.classList.toggle('is-pic-orb', !!on);
+        if (pvOrb) { pvOrb.setAttribute('aria-pressed', String(!!on)); pvOrb.setAttribute('aria-label', (on ? 'Hide ' : 'Show ') + orbLabel); }
+        onOrbChange?.(!!on);
+      };
+      if (pvOrb) pvOrb.addEventListener('click', e => { e.stopPropagation(); setPicOrb(!document.documentElement.classList.contains('is-pic-orb')); });
       const theme = box.querySelector('.pv-theme');
       const setDark = on => { box.classList.toggle('is-dark', on); theme.setAttribute('aria-label', on ? 'White background' : 'Black background'); };
       setDark(true);   // black by default; the sun turns it white, the moon turns it black again
@@ -465,7 +415,7 @@
       modeBtns.forEach(b => b.addEventListener('click', e => {
         e.stopPropagation(); if (held) { held = false; return; }   // that was a press and hold: the note, not a switch
         if (b.dataset.mode === mode) return;
-        const cur = curA; mode = b.dataset.mode; try { localStorage.setItem('viewer-mode-2', mode); } catch (err) {}
+        const cur = curA; mode = b.dataset.mode; try { localStorage.setItem(storageKey, mode); } catch (err) {}
         showMode();
         if (!cur) return;
         set = gallerySet(cur); strip.innerHTML = ''; box.classList.toggle('is-set', set.length > 1);   // same photo, new run
@@ -474,7 +424,7 @@
       box.addEventListener('click', e => {
         if (box.dataset.swiped) { delete box.dataset.swiped; return; }
         if (e.target.closest('.pv-pager')) return;
-        if (e.target.closest('.pv-nav, .pv-theme, .pv-modes')) return;
+        if (e.target.closest('.pv-nav, .pv-theme, .pv-modes, .pv-orb')) return;
         if (e.target.closest('figcaption') || String(window.getSelection())) return;   // the caption is text to read, select and copy: it never closes the viewer
         if (e.target.closest('.pv-vbar, .pv-vplay') || (e.target.tagName === 'VIDEO' && e.target.closest('.pv-stage'))) return;   // a video and its controls toggle play/pause instead of advancing or closing
         if ((e.target === img || e.target === vid) && set.length > 1) {   // left half: back; right half: forward
@@ -486,7 +436,7 @@
       });
       document.addEventListener('keydown', e => {
         if (!box.classList.contains('is-on')) return;
-        if (e.target && e.target.closest && e.target.closest('input, textarea, [contenteditable="true"]')) return;
+        if (e.target && e.target.closest && e.target.closest('input, textarea, [contenteditable="true"], .orb-sheet')) return;
         if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'PageUp', 'PageDown'].includes(e.key)) e.preventDefault();   // the viewer uses them; they don't pan or scroll the page behind (e.g. a pinch-zoomed Safari tab)
         if (e.key === 'Escape') close(true);
         else if (e.key === ' ' && (liveVid || !vid.hidden)) toggleVid();
@@ -494,4 +444,7 @@
         else if (set.length > 1 && e.key === 'ArrowLeft') prev();
       });
       window.addEventListener('hashchange', close);
-    })();
+      return { current: () => box.classList.contains('is-on') ? curA : null,
+               title: () => ttl.textContent, close };
+  }
+};

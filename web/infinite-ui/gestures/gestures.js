@@ -1,28 +1,101 @@
-// Page to page (Infinite UI gestures). MIT License. Copyright (c) 2026 WIP Computer, Inc. Part of WIP Computer Dev Kit.
-// Copied from the source site's index.html at commit 816eebe: the snapScroll() block with its comment, unchanged except that dashes in comments became colons and the site's own names became generic (see AGENTS.md).
-// What it does: the Next runway under the footer and the Previous runway above each page; scroll nine tenths of a
-// screen into one and the next or previous page slides in (an even slide, no snap or spring); the floating round
-// arrows (down at the bottom centre, up under the top bar) go there at once; the top bar's nav underline shows the
-// pull. Wheel, scroll and touch are all handled; desktop uses the runways too.
-// It needs from the host page:
-// - pages as [data-page="<route>"] (one .is-active at a time), the nav links [data-nav="<route>"] in .topbar nav,
-//   footer.site, .next-runway after the footer and .prev-runway before the pages (markup: runways.html);
-// - ORDER, a constant near the top: the routes in page order (edit it to yours); window.SITE.nav ([{ id, label }]) for
-//   the names on the runways; a hash router that shows the page for location.hash;
-// - optional: window.SITE_API.nearPlayer(x, y) and window.SITE_API.playerBusy() from the player (WIP Computer Apple Kit), so a touch
-//   on the small player never pulls the page; html.is-menu-open, is-pic-open and is-sheet-open pause it.
-// It sets on window.SITE_API: holdSnap(ms) (hold the page move while the site scrolls you) and pageTop() (where a page
-// starts, just past its Previous runway). Styles: runways.css.
+/* WIP Computer Dev Kit v1.0.0 | MIT License | Copyright (c) 2026 WIP Computer, Inc. */
+window.PageGestures = {
+  install({ api = {}, order, labels = {}, onArrowChange } = {}) {
+    const pages = [...document.querySelectorAll('[data-page]:not(a,button)')];
+    const ORDER = order ?? pages.map(p => p.dataset.page);
+    const FULL = Object.fromEntries(pages.map(p => [p.dataset.page,
+      labels[p.dataset.page] || p.querySelector('h1,h2')?.textContent || p.dataset.page]));
+    // An explicit order leaves the host router in control of page visibility.
+    if (!order && pages.length) {
+      const route = () => {
+        const id = location.hash.slice(1);
+        const active = ORDER.includes(id) ? id : ORDER[0];
+        for (const page of pages) {
+          page.dataset.gesturePage = '';
+          page.classList.toggle('is-active', page.dataset.page === active);
+        }
+      };
+      route();
+      window.addEventListener('hashchange', route);
+    }
+    if (ORDER.length > 1) {
+      if (!document.querySelector('.prev-runway')) pages[0].insertAdjacentHTML('beforebegin',
+        '<div class="prev-runway"><span class="nr-kicker">Previous</span><span class="nr-title"></span><span class="nr-arrow" role="button" aria-label="Go to the previous section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg></span></div>');
+      if (!document.querySelector('footer.site')) pages.at(-1).insertAdjacentHTML('afterend', '<footer class="site"></footer>');
+      if (!document.querySelector('.next-runway')) document.querySelector('footer.site').insertAdjacentHTML('afterend',
+        '<div class="next-runway"><span class="nr-arrow" role="button" aria-label="Go to the next section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></svg></span><span class="nr-kicker">Next</span><span class="nr-title"></span></div>');
+    }
+    (function mobileMenu() {
+      const root = document.documentElement;
+      const btn = document.querySelector('.nav-toggle');
+      const menu = document.getElementById('mobile-menu');
+      if (!btn || !menu) return;
+      function set(open) {
+        root.classList.toggle('is-menu-open', open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.setAttribute('aria-label', open ? 'Close menu' : 'Menu');
+        document.body.style.overflow = open ? 'hidden' : '';
+      }
+      btn.addEventListener('click', () => set(!root.classList.contains('is-menu-open')));
+      // Any tap in the open panel closes it: a link (which also navigates), or the empty space
+      // around the links, below Profile and in the column under the X.
+      menu.addEventListener('click', () => set(false));
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && root.classList.contains('is-menu-open')) { set(false); btn.focus(); }
+      });
+      window.addEventListener('hashchange', () => set(false));
+      window.matchMedia('(min-width: 834px)').addEventListener('change', (m) => { if (m.matches) set(false); });
 
-    // -------- Snap-scroll between sections --------
-    // When the user reaches the bottom of a section AND deliberately keeps
-    // scrolling past it, the next section slides up from below. A "next
-    // section" indicator appears at the bottom of the viewport to show this
-    // is possible, with a progress fill that builds as the user keeps
-    // scrolling. The snap only triggers when the fill completes.
+      // Swipe right to left to open: the bars follow the finger (meet in the middle over the first
+      // half, then turn into an X, like the tap animation), and a quarter of the screen width
+      // opens the menu as if tapped. Let go sooner and they spring back. Phones only; vertical
+      // scrolling, the left edge (Safari's back gesture) and the lightbox are left alone.
+      const phone = window.matchMedia('(max-width: 833px)');
+      const top = btn.querySelector('.nt-top'), bottom = btn.querySelector('.nt-bottom');
+      let x0 = 0, y0 = 0, mode = null;  // null: undecided, 'drag': following, 'off': ignore
+      const draw = (p) => {
+        const meet = Math.min(p * 2, 1), turn = Math.max(p * 2 - 1, 0);
+        for (const [line, from, sign] of [[top, 18, 1], [bottom, 25, -1]]) {
+          if (!line) continue;
+          line.style.transition = 'none';
+          line.style.top = (from + (21.5 - from) * meet) + 'px';
+          line.style.transform = 'rotate(' + (sign * 45 * turn) + 'deg)';
+        }
+      };
+      const release = () => { for (const line of [top, bottom]) if (line) line.style.transition = line.style.top = line.style.transform = ''; };
+      document.addEventListener('touchstart', (e) => {
+        mode = 'off';
+        if (!phone.matches || e.touches.length !== 1 || root.classList.contains('is-menu-open')) return;
+        if (e.target.closest('.pic-view, input, textarea, select')) return;   // the photo viewer's swipes step through its pictures, never open the menu
+        // Things you drag sideways yourself: the Network Graph map (pan and pinch), and any row that scrolls
+        // sideways (the graph's chips, carousels). A drag there is theirs, never the menu's.
+        if (e.target.closest('.cxo-map, [data-no-menu-swipe], .p-sheet, .mini-player, .mp-x') || root.classList.contains('is-sheet-open')) return;   // the map, the players
+        for (let el = e.target; el && el !== document.body; el = el.parentElement) {
+          if (el.scrollWidth > el.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return;
+        }
+        x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+        if (x0 < 24) return;
+        if (api.nearPlayer && api.nearPlayer(x0, y0)) return;   // on or just around the small player: its swipe, never the menu's
+        mode = null;
+      }, { passive: true });
+      document.addEventListener('touchmove', (e) => {
+        if (mode === 'off') return;
+        if (api.playerBusy && api.playerBusy()) { if (mode === 'drag') release(); mode = 'off'; return; }
+        const dx = x0 - e.touches[0].clientX, dy = e.touches[0].clientY - y0;
+        if (mode === null) {
+          if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { mode = 'off'; return; }
+          if (dx > 10 && dx > Math.abs(dy) * 1.2) mode = 'drag'; else return;
+        }
+        const p = Math.max(0, dx) / (window.innerWidth / 4);
+        if (p >= 1) { mode = 'off'; release(); set(true); return; }
+        draw(p);
+      }, { passive: true });  // passive so Safari never waits on this before scrolling
+      const end = () => { if (mode === 'drag') release(); mode = 'off'; };
+      document.addEventListener('touchend', end, { passive: true });
+      document.addEventListener('touchcancel', end, { passive: true });
+    })();
+    if (ORDER.length < 2) return api;
     (function snapScroll() {
-      const ORDER = ['home', 'blog', 'works', 'tech', 'playlists', 'profile', 'extra'];   // example routes: edit to yours
-      const LABEL = Object.fromEntries(window.SITE.nav.map(n => [n.id, n.short]));
       // Scroll 20% of the screen's height past the end of a page (past the footer) and the next page slides up.
       // How far past the end of a page before the next one comes: a fifth of the screen on desktop; on phones and
       // tablets, about a third, so it never arrives too soon. The same going back, past the top.
@@ -36,10 +109,10 @@
       const transitionEase = () => (isPhoneRun() ? 'cubic-bezier(.45, 0, .3, 1)' : 'cubic-bezier(.77, 0, .175, 1)');
 
       // ---- Pressure indicator: builds/drains the underline of the relevant
-      // nav item in the topbar. No floating hint anymore: the topbar IS the
+      // nav item in the topbar. No floating hint anymore — the topbar IS the
       // indicator. ----
       function navItemFor(route) {
-        return document.querySelector(`[data-nav="${route}"]`);
+        return document.querySelector(`[data-nav="${CSS.escape(route)}"]`);
       }
 
       // Forward pressure: build underline UNDER the next nav item, left → right.
@@ -77,8 +150,8 @@
         }
 
         // Home has no nav item; backward-to-home and forward-wrap-to-home
-        // only erase the current item: no second line.
-        if (target !== 'home') {
+        // only erase the current item — no second line.
+        if (target !== ORDER[0]) {
           const targetEl = navItemFor(target);
           if (targetEl) {
             targetEl.style.setProperty('--progress', pct);
@@ -99,11 +172,12 @@
       let direction = null; // 'forward' | 'backward' | null
       let transitioning = false;
       let cooldownUntil = 0;
+      let settle = null;   /* the swipe that turned the page: its momentum is absorbed until it ends, so the new page stops where it lands */
       // Hold the scroll-past-the-end page move while the site itself is moving you: a page change (Safari can report
       // the old page's scroll position against the new, shorter page for a moment, which looked like a pull past the
       // end and sent a link to Tech on to Playlists) and an in-site link's smooth scroll.
       const holdSnap = ms => { cooldownUntil = Math.max(cooldownUntil, Date.now() + ms); };
-      window.SITE_API.holdSnap = holdSnap;
+      api.holdSnap = holdSnap;
       window.addEventListener('hashchange', () => holdSnap(1500));
       let decayTimer = null;
       // Timestamp when the user FIRST arrived at the current boundary.
@@ -119,7 +193,7 @@
         const active = document.querySelector('[data-page].is-active');
         if (active) return active.getAttribute('data-page');
         const hash = (location.hash || '').replace(/^#\//, '').replace(/^#/, '');
-        return hash || 'home';
+        return hash || ORDER[0];
       }
       // When an embed sizes this page to its full height, the page itself
       // never scrolls (the embed around it does), so scrollY can't tell where
@@ -159,15 +233,15 @@
         if (idx < 0) return null;  // pages outside the order (e.g. #profile2) don't swipe
         if (dir === 'forward') {
           // Wrap from the last page back to home.
-          if (idx === ORDER.length - 1) return 'home';
+          if (idx === ORDER.length - 1) return ORDER[0];
           return ORDER[idx + 1];
         }
-        // backward: home is the floor, no further back.
+        // backward — home is the floor, no further back.
         if (idx <= 0) return null;
         return ORDER[idx - 1];
       }
 
-      function updateHints() { /* no-op: the topbar IS the indicator now */ }
+      function updateHints() { /* no-op — the topbar IS the indicator now */ }
 
       function setProgress(dir, pct) { applyPressure(dir, pct); }
 
@@ -189,7 +263,7 @@
         if (transitioning) return;
         const nextR = nextRouteIn(dir);
         if (!nextR) return;
-        transitioning = true;
+        transitioning = true; settle = { last: performance.now(), abs: Infinity };
         // Move the active nav underline to the destination IMMEDIATELY so we
         // don't flash the source page's underline during the 720ms slide.
         // (Without this, clearPressure below restores .is-current on the
@@ -199,9 +273,11 @@
           n.classList.toggle('is-current', n.getAttribute('data-nav') === nextR);
         });
         clearPressure();
+        showArrow(0);
+        paintPrevArrow();
 
         const fromPage = document.querySelector('[data-page].is-active');
-        const toPage   = document.querySelector(`[data-page="${nextR}"]`);
+        const toPage   = document.querySelector(`[data-page="${CSS.escape(nextR)}"]`);
         const footer   = document.querySelector('footer.site');
         if (!fromPage || !toPage) { transitioning = false; return; }
 
@@ -236,7 +312,8 @@
         // never paints at the wrong position. (Set position styles first,
         // then add the is-active class, then force layout, then animate.)
         toPage.style.position    = 'fixed';
-        toPage.style.top         = dir === 'forward' ? '100vh' : '-100vh';
+        const box = toPage.parentElement, restAt = box ? Math.max(0, Math.round(box.getBoundingClientRect().top + window.scrollY)) : 0;   /* where a page's top rests once landed (the space above the pages, the top bar's height), so the slide ends there instead of above it */
+        toPage.style.top         = dir === 'forward' ? `calc(100vh + ${restAt}px)` : `calc(-100vh + ${restAt}px)`;
         toPage.style.left        = '0';
         toPage.style.right       = '0';
         toPage.style.zIndex      = '11';
@@ -270,17 +347,24 @@
         toPage.style.transform   = `translateY(${shift}px)`;
 
         setTimeout(() => {
+          /* where the new page's title ends the slide, so the landing can glide the last few pixels instead of jumping */
+          const mark = toPage.querySelector('.ht-line, h1, .page-title') || toPage, endTop = mark.getBoundingClientRect().top;
           fromPage.classList.remove('is-active');
           fromPage.style.cssText = '';
           toPage.style.cssText = '';
           if (footer) footer.style.cssText = '';
           if (runwayRect) { runwayEl.style.cssText = ''; labelRunway(); }
           if (prevRect) prevEl.style.cssText = '';
-          // Always land at the top of the new section: whether you arrived
+          // Always land at the top of the new section — whether you arrived
           // via forward or backward navigation, the new page should read from
           // the start (on phones, just past its "Previous" runway).
           labelPrev();
           window.scrollTo({ top: pageTop(), behavior: 'instant' });
+          { const off = mark.getBoundingClientRect().top - endTop;   /* the page's real place vs where the slide ended */
+            if (Math.abs(off) > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+              toPage.style.transition = 'none'; toPage.style.transform = `translateY(${-off}px)`; toPage.getBoundingClientRect();
+              toPage.style.transition = 'transform 280ms cubic-bezier(.22, .61, .36, 1)'; toPage.style.transform = 'translateY(0)';
+              setTimeout(() => { toPage.style.transition = ''; toPage.style.transform = ''; }, 320); } }
           // Reset title parallax transforms NOW so the new page doesn't
           // flash the old transform offset before the next rAF tick.
           document.querySelectorAll('.ht-line').forEach(el => {
@@ -301,12 +385,19 @@
           cooldownUntil = Date.now() + 600;
           boundaryArrivalTime = 0;
           updateHints();
+          showArrow(0);
+          paintPrevArrow();
         }, TRANSITION_MS + 30);
       }
 
       window.addEventListener('scroll', updateHints, { passive: true });
 
       window.addEventListener('wheel', (e) => {
+        if (settle) {   /* the rest of the swipe that turned the page (a trackpad's momentum) never scrolls the new page; a pause or a fresh, harder swipe ends it */
+          const now = performance.now(), a = Math.abs(e.deltaY);
+          if (!transitioning && (now - settle.last > 160 || a > settle.abs + 8)) settle = null;
+          else { settle.last = now; settle.abs = a; e.preventDefault(); return; }
+        }
         if (runwayOn()) return;   // the runways handle it, as on phones
         if (document.documentElement.classList.contains('is-menu-open') || document.documentElement.classList.contains('is-pic-open') || document.documentElement.classList.contains('is-sheet-open')) return;
         if (transitioning) { e.preventDefault(); return; }
@@ -317,7 +408,7 @@
         const bwd = e.deltaY < 0 && atTop()    && nextRouteIn('backward');
 
         if (!fwd && !bwd) {
-          // Not at a boundary: reset arrival timestamp + progress
+          // Not at a boundary — reset arrival timestamp + progress
           boundaryArrivalTime = 0;
           direction = null;
           if (overscroll > 0) clearProgress();
@@ -326,7 +417,7 @@
 
         const dir = fwd ? 'forward' : 'backward';
 
-        // First wheel event at this boundary: start the settle clock and
+        // First wheel event at this boundary — start the settle clock and
         // show the hint with empty progress. Don't accumulate yet.
         if (boundaryArrivalTime === 0 || direction !== dir) {
           boundaryArrivalTime = now;
@@ -336,7 +427,7 @@
           return;
         }
 
-        // Still in the settle window: these wheel events are likely the
+        // Still in the settle window — these wheel events are likely the
         // inertia tail from the scroll-to-boundary. Ignore them but keep the
         // hint visible.
         if (now - boundaryArrivalTime < SETTLE_MS) {
@@ -344,7 +435,7 @@
           return;
         }
 
-        // Past the settle window: accumulate deliberate over-scroll.
+        // Past the settle window — accumulate deliberate over-scroll.
         overscroll += Math.abs(e.deltaY);
         e.preventDefault();
         const pct = overscroll / pullNeeded();
@@ -360,7 +451,6 @@
       const phoneRun = { matches: true, addEventListener() {} };   // runways on every screen
       const runway = document.querySelector('.next-runway');
       const footerEl = document.querySelector('footer.site');
-      const FULL = Object.assign(Object.fromEntries(window.SITE.nav.map(n => [n.id, n.label])), { 'extra': 'Extra Page' });   // a route outside the menu, with its runway name (example)
       function labelRunway() { if (!runway) return; const n = nextRouteIn('forward'); runway.style.display = n ? '' : 'none'; runway.querySelector('.nr-title').textContent = n ? (FULL[n] || n) : ''; }
       labelRunway();
       window.addEventListener('hashchange', () => setTimeout(labelRunway, 0));
@@ -369,17 +459,24 @@
       function showArrow(past) { if (!nrArrow) return; const k = Math.max(0, Math.min(1, past / (window.innerHeight * 0.2)));
         const pill = document.querySelector('.mini-player.is-on'), pr = pill && pill.getBoundingClientRect();
         nrArrow.style.setProperty('--nr-bottom', pr && pr.height ? (window.innerHeight - pr.top + 12) + 'px' : '');
-        nrArrow.style.setProperty('--nr-show', k.toFixed(3)); nrArrow.classList.toggle('is-shown', k > 0.3); }
+        nrArrow.style.setProperty('--nr-show', k.toFixed(3)); nrArrow.classList.toggle('is-shown', k > 0.3);
+        const nextOn = k > 0.02;
+        if (document.documentElement.classList.contains('is-next-arrow') !== nextOn) {
+          document.documentElement.classList.toggle('is-next-arrow', nextOn);
+          onArrowChange?.(nextOn);
+        }
+      }
       window.addEventListener('hashchange', () => showArrow(0));
       // The arrows: tap to go now, without scrolling the rest of the way.
       document.querySelectorAll('.next-runway .nr-arrow, .prev-runway .nr-arrow').forEach(a => a.addEventListener('click', e => { e.preventDefault(); e.stopPropagation();
         if (transitioning) return; const fwd = !!a.closest('.next-runway'); if (fwd) labelRunway(); if (nextRouteIn(fwd ? 'forward' : 'backward')) snap(fwd ? 'forward' : 'backward'); }));
       window.addEventListener('scroll', () => {
-        if (!phoneRun.matches || !runway || !footerEl || transitioning || Date.now() < cooldownUntil) return;
-        if (document.documentElement.classList.contains('is-menu-open') || !nextRouteIn('forward')) return;
+        if (!phoneRun.matches || !runway || !footerEl) return;
+        if (transitioning || document.documentElement.classList.contains('is-menu-open') || !nextRouteIn('forward')) { showArrow(0); return; }
         const past = window.innerHeight - footerEl.getBoundingClientRect().bottom;   // how far the footer's end has risen above the screen's bottom
-        setProgress('forward', past > 0 ? past / pullNeeded('forward') : 0);
         showArrow(past);
+        if (Date.now() < cooldownUntil) return;
+        setProgress('forward', past > 0 ? past / pullNeeded('forward') : 0);
         if (past >= pullNeeded('forward')) { labelRunway(); snap('forward'); }
       }, { passive: true });
 
@@ -393,7 +490,7 @@
         prevRunway.querySelector('.nr-title').textContent = p ? (FULL[p] || p) : '';
       }
       const pageTop = () => (prevRunway && prevRunway.classList.contains('is-on') ? prevRunway.offsetHeight : 0);
-      window.SITE_API.pageTop = pageTop;   // "the top of the page", for anything that sends you back up
+      api.pageTop = pageTop;   // "the top of the page", for anything that sends you back up
       function settleTop() { labelPrev(); const t = pageTop(); if (t && window.scrollY < t) window.scrollTo({ top: t, behavior: 'instant' }); }
       settleTop();
       // First load: until the reader touches anything, keep the page exactly at its top (fonts and images arriving
@@ -422,7 +519,7 @@
       let touchY = null, touchOverscroll = 0, touchDir = null;
       window.addEventListener('touchstart', (e) => {
         touchY = e.touches[0].clientY; touchOverscroll = 0; touchDir = null;
-        if (window.SITE_API && window.SITE_API.nearPlayer && window.SITE_API.nearPlayer(e.touches[0].clientX, touchY) && window.SITE_API.playerBusy()) touchY = null;   // the pill's × is showing: this touch is the player's
+        if (api.nearPlayer && api.nearPlayer(e.touches[0].clientX, touchY) && api.playerBusy?.()) touchY = null;   // the pill's × is showing: this touch is the player's
       }, { passive: true });
       window.addEventListener('touchend', () => { if (touchDir && !transitioning) setProgress(touchDir, 0); touchOverscroll = 0; touchDir = null; }, { passive: true });
       // A flick that carries past the footer: Safari's bounce reports scrollY beyond the end; 20% of the
@@ -437,7 +534,7 @@
       window.addEventListener('touchmove', (e) => {
         if (transitioning || touchY == null) return;
         if (document.documentElement.classList.contains('is-menu-open') || document.documentElement.classList.contains('is-pic-open') || document.documentElement.classList.contains('is-sheet-open')) return;  // the open menu scrolls on its own
-        if (window.SITE_API && window.SITE_API.playerBusy && window.SITE_API.playerBusy()) { if (touchDir && !transitioning) setProgress(touchDir, 0); touchOverscroll = 0; touchDir = null; return; }   // the small player is being swiped
+        if (api.playerBusy && api.playerBusy()) { if (touchDir && !transitioning) setProgress(touchDir, 0); touchOverscroll = 0; touchDir = null; return; }   // the small player is being swiped
         if (Date.now() < cooldownUntil) return;
         const dy = touchY - e.touches[0].clientY;
         if (dy > 0 && atBottom() && nextRouteIn('forward')) {
@@ -456,3 +553,6 @@
 
       updateHints();
     })();
+    return api;
+  }
+};

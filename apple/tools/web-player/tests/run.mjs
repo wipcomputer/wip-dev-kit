@@ -27,7 +27,7 @@ const results = [];
 const ok = (name, cond, extra = '') => { results.push({ name, pass: !!cond }); console.log(`  ${cond ? 'PASS' : 'FAIL'} ${name}${extra ? '  ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)) : ''}`); };
 
 // The player's state, read from the page
-const STATE = `(() => { const m = document.querySelector('.mini-player'), s = document.querySelector('.p-sheet'), a = window.SITE_API && window.SITE_API.player && window.SITE_API.player.audio;
+const STATE = `(() => { const m = document.querySelector('.mini-player'), s = document.querySelector('.p-sheet'), a = window.AptikPlayback && window.AptikPlayback.player && window.AptikPlayback.player.audio;
   const txt = q => ((m.querySelector(q) || {}).textContent || '').trim();
   return { on: m.classList.contains('is-on'), track: txt('.mp-track'), artist: txt('.mp-artist'), open: s.classList.contains('is-open'), title: (s.querySelector('.ps-title').textContent || '').trim(),
     paused: a ? a.paused : null, t: a ? +a.currentTime.toFixed(2) : null, src: a ? a.src.split('/').pop() : null, playingRow: (document.querySelector('.tp-list li.is-playing .tp-name') || {}).textContent || '' }; })()`;
@@ -50,8 +50,8 @@ try {
     const rows = await b.ev(`document.querySelectorAll('#albums .tp-list li .tp').length`);
     ok('the track list fills from plain data (4 rows with a play button)', rows === 4, `${rows} rows`);
     ok('no site content global needed (window.SITE is absent)', await b.ev(`typeof window.SITE === 'undefined'`));
-    ok('mount() hangs the API on window.SITE_API', await b.ev(`typeof window.SITE_API.openPlayer === 'function' && typeof window.SITE_API.miniPlay === 'function'`));
-    ok('a second mount() changes nothing', await b.ev(`AptikPlayer.mount({}) === window.SITE_API && document.querySelectorAll('.mini-player').length === 1`));
+    ok('mount() hangs the API on window.AptikPlayback', await b.ev(`!window.SITE_API && typeof window.AptikPlayback.openPlayer === 'function' && typeof window.AptikPlayback.miniPlay === 'function'`));
+    ok('a second mount() changes nothing', await b.ev(`AptikPlayer.mount({}) === window.AptikPlayback && document.querySelectorAll('.mini-player').length === 1`));
     const r1 = await centre(b, '#albums .tp-list li .tp'); await b.click(r1.x, r1.y); await sleep(1500);
     let s = await b.ev(STATE);
     ok('a click plays the first track', s.on && s.paused === false && s.src === 'tone-1.m4a' && s.t > 0, s);
@@ -61,7 +61,7 @@ try {
     await b.click(nx.x, nx.y); await sleep(1200);
     s = await b.ev(STATE);
     ok('next plays the second track', s.src === 'tone-2.m4a' && s.paused === false && /Low Sun/.test(s.playingRow), s);
-    ok('the release lines come from the data (date, songs, ℗)', await b.ev(`(() => { window.SITE_API.openPlayer(); const t = document.querySelector('.p-sheet .ps-about').textContent; return /2026/.test(t) && /4 songs/.test(t) && /Example Records/.test(t); })()`));
+    ok('the release lines come from the data (date, songs, ℗)', await b.ev(`(() => { window.AptikPlayback.openPlayer(); const t = document.querySelector('.p-sheet .ps-about').textContent; return /2026/.test(t) && /4 songs/.test(t) && /Example Records/.test(t); })()`));
     ok('per-track data-art switches artwork in mini player and full player', await b.ev(`(() => { const mp = document.querySelector('.mini-player .mp-art img'), ps = document.querySelector('.p-sheet .ps-art img'); return !!(mp && /cover-2\\.jpg$/.test(mp.getAttribute('src') || '') && ps && /cover-2\\.jpg$/.test(ps.getAttribute('src') || '')); })()`));
     await b.shot(OUT + '/one-album-desktop.png');
     ok('no page errors', !b.errors.length, b.errors.slice(0, 3).join(' | '));

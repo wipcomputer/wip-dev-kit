@@ -7,7 +7,7 @@ First built for `parkertoddbrooks.com`, designed to drop into any static site, s
 ## What's inside
 
 - **3D 20↔80 Dymaxion crystal orb (`lesa-orb.js`):** Pure Canvas 2D renderer with translucent-to-solid breathing (~5.5s cycle), iridescent Fresnel edges, HAL-style selection swell, 3D soap-bubble wander with harmonic ripple rebound, overdamped rubber-band mouse braking, startled 3D UI bump recoil, billiard-cue tap physics, and `prefers-reduced-motion` support.
-- **Scroll reveal & idle fade:** Hidden on first landing, grows/fades in (`620ms`) when scrolling or selecting text, and shrinks/fades out after 3 seconds idle.
+- **Scroll reveal & idle fade:** Optionally hidden on first landing, grows/fades in (`620ms`) when scrolling or selecting text, and shrinks/fades out after 3 seconds idle.
 - **Two interactions:**
   1. **Highlight text -> tap orb (deliberate, never auto-popped):** Native OS/Safari selection & Copy menu stay undisturbed. Tapping the orb opens Lēsa's frosted-glass seam card above a 33% scrim with context-aware actions (share link with `?hl=` highlight, send comment/edit, plus any custom host moves).
   2. **Tap orb (no selection):** Billiard-cue spin + 20↔80 morph; repeated taps pop playful Lēsa & Bucky guide bubbles with iridescent links.
@@ -18,7 +18,10 @@ First built for `parkertoddbrooks.com`, designed to drop into any static site, s
 
 ## Quick install (single-page site)
 
+Try [Ferry Press](demo.html) or the [original interaction demo](original.html). Load both the stylesheet and script. The default label and voice are Guide. Set `toggleLabel` and `voiceName` for your site.
+
 ```html
+<link rel="stylesheet" href="lesa-orb.css">
 <script src="lesa-orb.js"></script>
 <div class="lesa-slot"></div>
 <script>
@@ -32,7 +35,7 @@ First built for `parkertoddbrooks.com`, designed to drop into any static site, s
         page: '',
         id,
         label,
-        url: location.origin + location.pathname + (id ? '#' + id : '')
+        url: new URL('#' + id, location.href).href
       };
     },
     getGuideLines() {
@@ -53,9 +56,9 @@ First built for `parkertoddbrooks.com`, designed to drop into any static site, s
 |---|---|---|
 | `toggleMount` | `[]` | Element or array of elements where the `Lēsa & Bucky on/off` footer toggle mounts. |
 | `overlayMount` | `document.body` | Container for the orb, scrim, bubble, and sheet. |
-| `storageKey` | `'lesa-bucky:on'` | `localStorage` key remembering on/off state. |
+| `storageKey` | `'site-guide:on'` | `localStorage` key remembering on/off state. |
 | `defaultOn` | `true` | Enabled by default unless the reader turns it off. |
-| `autoRevealOnScroll` | `true` | Hidden on landing; reveals on scroll/selection and fades after `idleFadeMs`. |
+| `autoRevealOnScroll` | `false` | Hidden on landing; reveals on scroll/selection and fades after `idleFadeMs`. |
 | `idleFadeMs` | `3000` | Milliseconds of inactivity before the orb fades away. |
 | `resolve(node)` | nearest `section[id]` | Returns `{ page, id, label, url, kind?, commentPrompt? }` for the selected DOM node (`kind` tailors default Share/Comment copy). |
 | `getMoves(picked, helpers)` | `null` | Optional sync/async function returning `[{ title, sub, act(helpers) }]` to customize the seam card's numbered actions (e.g. gating graph links on `> 2` distinct connections). |
@@ -72,7 +75,7 @@ First built for `parkertoddbrooks.com`, designed to drop into any static site, s
 
 ## Local demo
 
-Open `demo.html` in a browser (or serve this directory with `python3 -m http.server`).
+Links copied from disk point to local files. Use a hosted page to share with other people. Open `demo.html` in a browser (or serve this directory with `python3 -m http.server`).
 
 ## License
 

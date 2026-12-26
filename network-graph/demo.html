@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferry Press · People and books</title>
+<style>body { max-width: 70rem; margin: auto; padding: 3vw; font: 17px/1.5 system-ui }</style>
+<h1>Ferry Press</h1>
+<main></main>
+<script src="network-graph.js"></script>
+<script type="application/json" id="catalog">
+[
+  {"id":"mara","label":"Mara Quill","kind":"person","links":[{"to":"salt","label":"edited"}]},
+  {"id":"salt","label":"Salt Almanac","kind":"work","year":2024},
+  {"id":"ferry","label":"Ferry Press","kind":"company","links":[{"to":"salt","label":"published"},{"to":"mist","label":"published"}]},
+  {"id":"mist","label":"Mist Atlas","kind":"work","year":2025,"links":[{"to":"mara","label":"illustrated by"}]}
+]
+</script>
+<script>
+  NetworkGraph.install({
+    container: document.querySelector('main'),
+    records: JSON.parse(document.querySelector('#catalog').textContent)
+  });
+</script>
+</html>

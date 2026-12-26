@@ -27,7 +27,7 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/wipcomputer/wip-dev-kit.git",
-    "directory": "anthropic/tools/session-keeper"
+    "directory": "experiments/anthropic/tools/session-keeper"
   },
   "author": "WIP Computer, Inc."
 }

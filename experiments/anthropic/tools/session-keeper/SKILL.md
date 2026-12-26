@@ -6,7 +6,7 @@ interface: [cli, module, skill]
 metadata:
   display-name: "Session keeper"
   version: "0.1.0"
-  homepage: "https://github.com/wipcomputer/wip-dev-kit/tree/main/anthropic/tools/session-keeper"
+  homepage: "https://github.com/wipcomputer/wip-dev-kit/tree/main/experiments/anthropic/tools/session-keeper"
   author: "WIP Computer, Inc."
   category: agent-tools
 compatibility: macOS, Claude Code CLI with `claude agents --json`, tmux, Node 20 or later.

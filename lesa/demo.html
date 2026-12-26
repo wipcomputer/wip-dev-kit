@@ -1,53 +1,18 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>WIP Computer Lēsa Web Kit demo</title>
-  <style>
-    body { margin: 0; font: 17px/1.6 -apple-system, BlinkMacSystemFont, sans-serif; color: #1a1a1a; background: #fafafa; }
-    main { max-width: 640px; margin: 0 auto; padding: 64px 20px 140px; }
-    h1 { font-size: 36px; line-height: 1.1; margin: 0 0 12px; }
-    section { margin: 48px 0; padding-top: 24px; border-top: 1px solid rgba(0,0,0,.08); }
-    footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid rgba(0,0,0,.1); font-size: 13px; color: #555; display: flex; gap: 18px; }
-  </style>
-</head>
-<body>
-  <main>
-    <h1>Lēsa &amp; Bucky Web Kit</h1>
-    <p>Scroll down to wake the orb. Tap it twice for guide bubbles, or highlight any sentence below and tap the orb to open the seam card.</p>
-
-    <section id="crystal">
-      <h2>Dymaxion Crystal Orb</h2>
-      <p>Twenty equilateral triangles at rest, smoothly subdividing to eighty geodesic faces when flicked. The facets breathe between translucent crystal and solid iridescence on a 5.5-second cycle.</p>
-    </section>
-
-    <section id="seam">
-      <h2>Selection Seam Card</h2>
-      <p>Highlighting text never auto-pops a modal over your native Copy menu. Instead, tapping the orb opens Lēsa’s frosted-glass card with direct section links, feedback notes, and any custom moves your site provides.</p>
-    </section>
-
-    <section id="dismiss">
-      <h2>Desktop &amp; Mobile Dismissal</h2>
-      <p>On desktop (&ge; 834px), there is no grab bar: click anywhere outside the dialog or press Escape to close. On mobile (&lt; 834px), swipe in any direction or tap the top grab pill.</p>
-    </section>
-
-    <footer>
-      <div class="lesa-slot"></div>
-    </footer>
-  </main>
-  <script src="./lesa-orb.js"></script>
-  <script>
-    LesaWebKit.install({
-      toggleMount: [...document.querySelectorAll('.lesa-slot')],
-      getGuideLines() {
-        return [
-          ['Lēsa', 'Highlight any sentence on this page, then tap me to share a link or leave a note.'],
-          ['Bucky', 'Twenty triangles at rest, eighty at full spin. Flick me from different edges to steer the spin.'],
-          ['Lēsa', 'Jump straight to the dismissal section.', '#dismiss', 'Jump to Dismissal →']
-        ];
-      }
-    });
-  </script>
-</body>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferry Press · Field guide</title>
+<link rel="stylesheet" href="lesa-orb.css">
+<style>body { max-width: 38rem; margin: 12vh auto; padding: 1rem; font: 18px/1.6 Georgia; background: #f3f0df }</style>
+<h1>Ferry Press</h1>
+<section id="mist"><h2>Mist Atlas</h2><p>In the fog, even the shortest crossing takes a whole morning.</p></section>
+<p>Select a phrase above and tap the orb to share it. Tap twice without selecting to meet the guide.</p>
+<script src="lesa-orb.js"></script>
+<script>
+  LesaWebKit.install({
+    toggleLabel: 'Ferry guide', voiceName: 'Pip',
+    getGuideLines: () => [['Pip', 'The new atlas is here.', '#mist', 'Read an excerpt']]
+  });
+</script>
 </html>

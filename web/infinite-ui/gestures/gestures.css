@@ -1,0 +1,34 @@
+/* WIP Computer Dev Kit v1.0.0 | MIT License | Copyright (c) 2026 WIP Computer, Inc. */
+/* Phones: room to keep scrolling past the footer (no bounce, no tug). 20% of the screen past the
+   footer, the next page slides up. The runway shows that page's name, faint, as if it's loading. */
+.prev-runway { display: none; overflow-anchor: none; }
+/* Every screen now (phones first, desktop the same since Dec 5): the Next runway under the footer, the Previous one above the page. */
+@media all {
+  .next-runway { display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; height: 100vh;   /* tall enough to scroll nine tenths of a screen into */
+    padding: 40px 20px 0; border-top: 1px solid var(--border, #ddd); box-sizing: border-box; }
+  @media (min-width: 834px) { html .next-runway { padding: 64px max(64px, calc(50% - 576px)) 0; } html .prev-runway.is-on { padding: 0 max(64px, calc(50% - 576px)) 64px; } }
+  /* Above each page on phones: the previous page's name. Each page opens scrolled just past it; scroll up into it
+     a third of a screen and the previous page comes down, the way the next one comes up from below the footer. */
+  .prev-runway.is-on { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; height: 100vh;   /* tall enough to scroll nine tenths of a screen into */
+    padding: 0 20px 40px; border-bottom: 1px solid var(--border, #ddd); box-sizing: border-box; }
+  .prev-runway .nr-kicker { font-family: var(--font-mono, monospace); font-size: calc(11px * var(--ts, 1)); letter-spacing: 0.14em; text-transform: uppercase; color: var(--fg-faint, #777); }
+  .prev-runway .nr-title { font-family: var(--font-serif, serif); font-style: italic; font-size: calc(40px * var(--ts, 1)); line-height: 1.05; letter-spacing: -0.02em; color: var(--fg-faint, #777); }
+  .next-runway .nr-kicker { font-family: var(--font-mono, monospace); font-size: calc(11px * var(--ts, 1)); letter-spacing: 0.14em; text-transform: uppercase; color: var(--fg-faint, #777); }
+  /* The arrow: a round button pointing the way you're going (down to the next section, up to the previous); tapping it goes there now. */
+  .next-runway .nr-arrow, .prev-runway .nr-arrow { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; align-self: flex-start;
+    border: .5px solid rgba(0,0,0,.14); background: var(--bg, #fff); color: var(--fg-heading, #181818); box-shadow: 0 2px 10px rgba(0,0,0,.06); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  /* Going back: the up arrow stays at the top centre, just under the bar, and fades in as the Previous runway shows; the words scroll with the page. */
+  .prev-runway .nr-arrow { position: fixed; left: 50%; top: calc(var(--topbar-h, 64px) + 18px); z-index: 70; opacity: var(--nr-show, 0); transform: translate(-50%, calc((var(--nr-show, 0) - 1) * 14px)); pointer-events: none; transition: opacity 120ms linear; }
+  .prev-runway .nr-arrow.is-shown { pointer-events: auto; }
+  /* Going on: the arrow floats at the bottom centre, just above the small player if it's up, and fades up as you scroll past the end. */
+  .next-runway .nr-arrow { position: fixed; left: 50%; bottom: var(--nr-bottom, calc(28px + env(safe-area-inset-bottom, 0px))); z-index: 70;
+    opacity: var(--nr-show, 0); transform: translate(-50%, calc((1 - var(--nr-show, 0)) * 14px)); pointer-events: none; transition: opacity 120ms linear; }
+  .next-runway .nr-arrow.is-shown { pointer-events: auto; }
+  html.is-menu-open .nr-arrow, html.is-pic-open .nr-arrow, html.is-sheet-open .nr-arrow { opacity: 0 !important; pointer-events: none !important; }   /* the floating arrows step aside while the menu, a photo or the full player is open */
+  .next-runway .nr-arrow svg, .prev-runway .nr-arrow svg { width: 20px; height: 20px; }
+  .next-runway .nr-title { font-family: var(--font-serif, serif); font-style: italic; font-size: calc(40px * var(--ts, 1)); line-height: 1.05; letter-spacing: -0.02em; color: var(--fg-faint, #777); }
+}
+
+[data-gesture-page]:not(.is-active) { display: none; }
+[data-gesture-menu] { display: none; }
+.is-menu-open [data-gesture-menu] { display: block; }
