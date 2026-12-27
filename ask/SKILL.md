@@ -80,14 +80,27 @@ node ask/server/server.mjs --config path/to/ask.config.json
 | `inboxAllowedOrigins` | `ASK_INBOX_ALLOWED_ORIGINS` / `--inbox-allowed-origins` | `inboxBase` origin | Optional comma-separated exact canonical `http(s)` origins for zero-downtime origin transitions (no wildcards) |
 | `mcpCorsOrigin` | `ASK_MCP_CORS_ORIGIN` / `--mcp-cors-origin` | `publicBase` origin | Exact canonical `http(s)` browser CORS origin for `/ask/mcp` (wildcards rejected; non-browser MCP clients without `Origin` always work) |
 | `trustProxy` | `ASK_TRUST_PROXY=1` / `--trust-proxy` | `false` | Boolean opt-in to read the rightmost `X-Forwarded-For` IP behind a trusted reverse proxy; ignored by default so direct clients cannot spoof rate-limit keys |
-| `shellPath` | `ASK_SHELL_PATH` / `--shell` | `null` | Optional static JSON `{ header, footer, assets: { css, js } }` to wrap pages in a host site's header/footer |
+| `shellPath` | `ASK_SHELL_PATH` / `--shell` | `null` | Optional static JSON `{ header, footer, assets: { css, js }, connect?: { css, js } }` to wrap pages in a host site's header/footer (`assets.css` and `connect.css` must be `/css/...`, `assets.js` and `connect.js` must be `/js/...`) |
+| `requireShell` | programmatic option | `false` | Fail closed at startup when `shellPath` is missing |
+| `allowedLinkOrigins` | programmatic option | `publicBase` origin | Optional canonical `http(s)` origin list allowed in submitted passage `url` fields (for staging/preview hosts accepting canonical production links) |
+| `toolNames` | programmatic option | `{ about: 'about', ask: 'ask', checkAnswer: 'check_answer' }` | Optional validated MCP tool names (distinct `[A-Za-z][A-Za-z0-9_-]{0,63}` identifiers; rate limiting automatically tracks `toolNames.ask`) |
 | `placeholder` | `ASK_PLACEHOLDER` | generic prompt | Optional textarea placeholder copy on `/ask` |
 | `timeZone` | `ASK_TIME_ZONE` | `UTC` | IANA timezone for displayed timestamps |
 | `rateLimitPer10Min` | `ASK_RATE_LIMIT` / `--rate-limit` | `20` | Per-IP writes per 10 minutes (`0` disables) |
 | `globalRateLimitPer10Min` | `ASK_GLOBAL_RATE_LIMIT` / `--global-rate-limit` | `200` | Service-wide writes per 10 minutes (`0` disables) |
 | `webhookUrl` | `ASK_ALERT_WEBHOOK_URL` / `--webhook-url` | `null` | Optional `http(s)` push webhook on `ask.created` |
 | `webhookToken` | `ASK_ALERT_WEBHOOK_TOKEN` | `null` | Optional `Authorization: Bearer` token for webhook |
-| `webhookSecret` | `ASK_ALERT_WEBHOOK_SECRET` | `null` | Optional HMAC-SHA256 secret (`X-WIP-Ask-Signature: sha256=<hex>`) |
+| `webhookSecret` | `ASK_ALERT_WEBHOOK_SECRET` | `null` | Optional HMAC-SHA256 secret (`<headerPrefix>-Signature: sha256=<hex>`) |
+| `webhookHeaderPrefix` | programmatic option | `X-WIP-Ask` | Optional validated webhook header prefix (`[A-Za-z][A-Za-z0-9-]{0,31}`) |
+
+### Programmatic adapter hooks (`startAskService(opts)`)
+
+Sites that keep verbatim locked copies of `ask/server/` under a thin host adapter can pass:
+
+- `headExtra`: optional static `<head>` markup (for example host favicons).
+- `bodyEnd`: optional static markup or `({ page, publicBase, inboxBase }) => string` callback appended before `</body>` (keep private/owner scripts restricted to private hosts or `page === 'inbox'`).
+- `pages`: optional partial override map (`renderAskLanding`, `renderConnectPage`, `renderSubmissionPage`, `renderMcpBrowserPage`, `renderInboxPage`, `renderNotFoundPage`); import `renderShell` from `ask/server/pages.mjs` (supports `extraCss` and `extraJs` for per-page assets such as `siteShell.connect`).
+- `onInboxRequest`: optional `(req, res, { pathname, isRead, noindexHeaders, inboxFrameHeaders }) => boolean | Promise<boolean>` hook invoked **only** on the isolated owner inbox listener (never on the public listener).
 
 ## Security boundaries
 

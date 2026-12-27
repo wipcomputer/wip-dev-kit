@@ -247,7 +247,7 @@ function defaultFooter(siteName) {
   </footer>`;
 }
 
-function shell(title, heading, headNote, body, {
+export function renderShell(title, heading, headNote, body, {
   noindex = true,
   isInbox = false,
   description = null,
@@ -255,14 +255,16 @@ function shell(title, heading, headNote, body, {
   siteName = 'Ask',
   publicBase = null,
   siteShell = null,
+  extraCss = [],
+  extraJs = [],
+  headExtra = '',
+  bodyEnd = '',
 } = {}) {
   const hasExternalShell = Boolean(siteShell);
-  const cssLinks = hasExternalShell
-    ? siteShell.assets.css.map((href) => `  <link rel="stylesheet" href="${esc(href)}">`).join('\n')
-    : '';
-  const jsTags = hasExternalShell
-    ? siteShell.assets.js.map((src) => `  <script src="${esc(src)}"></script>`).join('\n')
-    : '';
+  const allCss = [...(hasExternalShell ? siteShell.assets.css : []), ...(extraCss || [])];
+  const allJs = [...(hasExternalShell ? siteShell.assets.js : []), ...(extraJs || [])];
+  const cssLinks = allCss.map((href) => `  <link rel="stylesheet" href="${esc(href)}">`).join('\n');
+  const jsTags = allJs.map((src) => `  <script src="${esc(src)}"></script>`).join('\n');
   const headerHtml = hasExternalShell ? siteShell.header : defaultHeader(siteName, publicBase, { isInbox });
   const footerHtml = hasExternalShell ? siteShell.footer : defaultFooter(siteName);
 
@@ -275,8 +277,7 @@ function shell(title, heading, headNote, body, {
   ${description ? `<meta name="description" content="${esc(description)}">` : ''}
   ${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ''}
   <title>${esc(title)}</title>
-${cssLinks}
-  <style>${hasExternalShell ? '' : STANDALONE_TOKENS}${PAGE_CSS}</style>
+${headExtra ? `${headExtra}\n` : ''}${cssLinks ? `${cssLinks}\n` : ''}  <style>${hasExternalShell ? '' : STANDALONE_TOKENS}${PAGE_CSS}</style>
 </head>
 <body>
   <a href="#main" class="skip-link">Skip to content</a>
@@ -296,8 +297,7 @@ ${headerHtml}
 ${footerHtml}
   </div>
 
-${jsTags}
-  <script>
+${jsTags ? `${jsTags}\n` : ''}  <script>
     (() => {
       document.addEventListener('click', async (e) => {
         const b = e.target.closest('button[data-copy]');
@@ -320,9 +320,11 @@ ${jsTags}
       });
     })();
   </script>
-</body>
+${bodyEnd ? `${bodyEnd}\n` : ''}</body>
 </html>`;
 }
+
+const shell = renderShell;
 
 export function renderAskLanding({
   publicBase,
@@ -330,6 +332,8 @@ export function renderAskLanding({
   siteName = ownerName,
   placeholder = null,
   siteShell = null,
+  headExtra = '',
+  bodyEnd = '',
 }) {
   const base = publicBase.replace(/\/$/, '');
   const ph = placeholder || `Write a note, question, or suggested edit for ${ownerName}...`;
@@ -410,6 +414,8 @@ export function renderAskLanding({
       siteName,
       publicBase,
       siteShell,
+      headExtra,
+      bodyEnd,
     }
   );
 }
@@ -420,6 +426,8 @@ export function renderSubmissionPage(sub, {
   siteName = ownerName,
   timeZone = 'UTC',
   siteShell = null,
+  headExtra = '',
+  bodyEnd = '',
 }) {
   const base = publicBase.replace(/\/$/, '');
   const shareUrl = `${base}/ask/${sub.id}`;
@@ -574,6 +582,8 @@ export function renderSubmissionPage(sub, {
       siteName,
       publicBase,
       siteShell,
+      headExtra,
+      bodyEnd,
     }
   );
 }
@@ -583,15 +593,21 @@ export function renderConnectPage({
   ownerName = 'Site Owner',
   siteName = ownerName,
   serverName = 'wip-ask',
+  toolNames = null,
   siteShell = null,
+  headExtra = '',
+  bodyEnd = '',
 }) {
   const base = publicBase.replace(/\/$/, '');
   const mcpUrl = `${base}/ask/mcp`;
+  const aboutTool = toolNames?.about || 'about';
+  const askTool = toolNames?.ask || 'ask';
+  const checkTool = toolNames?.checkAnswer || 'check_answer';
   const slug = String(serverName || 'wip-ask').replace(/[^a-zA-Z0-9._-]/g, '-') || 'wip-ask';
   const cliPrompt =
     `Connect the Ask ${ownerName} MCP server at ${mcpUrl} (Streamable HTTP, no authentication needed). ` +
     `Whenever I want to send a note or question to ${ownerName}, show me the exact wording first ` +
-    `and use ask, then return the shareable reply link.`;
+    `and use ${askTool}, then return the shareable reply link.`;
   const mcpSnippet = JSON.stringify({
     servers: {
       [slug]: {
@@ -697,7 +713,7 @@ export function renderConnectPage({
     </section>
 
     <h2 class="subhead">Tools exposed</h2>
-    <p class="prose"><code>about</code> · <code>ask</code> (requires your confirmation before sending) · <code>check_answer</code>. Every submission returns an unguessable, shareable-by-link page anyone with the URL can read.</p>
+    <p class="prose"><code>${esc(aboutTool)}</code> · <code>${esc(askTool)}</code> (requires your confirmation before sending) · <code>${esc(checkTool)}</code>. Every submission returns an unguessable, shareable-by-link page anyone with the URL can read.</p>
 
     <div id="mcp-endpoint-footer" style="margin-top:36px" hidden>
       <div class="kicker">MCP Endpoint</div>
@@ -734,6 +750,8 @@ export function renderConnectPage({
       siteName,
       publicBase,
       siteShell,
+      headExtra,
+      bodyEnd,
     }
   );
 }
@@ -744,6 +762,8 @@ export function renderMcpBrowserPage({
   ownerName = 'Site Owner',
   siteName = ownerName,
   siteShell = null,
+  headExtra = '',
+  bodyEnd = '',
 }) {
   const base = publicBase.replace(/\/$/, '');
   const endpoint = `${base}/ask/mcp`;
@@ -769,6 +789,8 @@ export function renderMcpBrowserPage({
       siteName,
       publicBase,
       siteShell,
+      headExtra,
+      bodyEnd,
     }
   );
 }
@@ -778,6 +800,8 @@ export function renderInboxPage({
   ownerName = 'Site Owner',
   siteName = ownerName,
   siteShell = null,
+  headExtra = '',
+  bodyEnd = '',
 }) {
   const base = publicBase.replace(/\/$/, '');
   return shell(
@@ -1136,7 +1160,7 @@ export function renderInboxPage({
       } catch {}
     </script>
   `,
-    { noindex: true, isInbox: true, siteName, publicBase, siteShell }
+    { noindex: true, isInbox: true, siteName, publicBase, siteShell, headExtra, bodyEnd }
   );
 }
 
@@ -1145,6 +1169,8 @@ export function renderNotFoundPage({
   siteName = ownerName,
   publicBase = null,
   siteShell = null,
+  headExtra = '',
+  bodyEnd = '',
 } = {}) {
   return shell(
     `Not Found · Ask ${ownerName}`,
@@ -1152,6 +1178,6 @@ export function renderNotFoundPage({
     'This link does not exist or is no longer&nbsp;available.',
     `<p class="prose">The note may have been hidden or the address may be mistyped.</p>
      <p><a class="site-link" href="/ask">Go to Ask ${esc(ownerName)} ${ARROW_RIGHT}</a></p>`,
-    { noindex: true, siteName, publicBase, siteShell }
+    { noindex: true, siteName, publicBase, siteShell, headExtra, bodyEnd }
   );
 }
