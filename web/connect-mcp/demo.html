@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connect MCP Demo — Harbor Atlas</title>
+  <link rel="stylesheet" href="connect-mcp.css">
+  <style>
+    body {
+      margin: 0;
+      padding: 40px 20px 64px;
+      background: #ffffff;
+      color: #111111;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-family: Georgia, serif;
+      font-style: italic;
+      font-weight: 400;
+      font-size: 42px;
+      line-height: 1.1;
+      margin: 0 0 10px;
+    }
+    .lede {
+      margin: 0 0 28px;
+      color: #555555;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Connect.</h1>
+    <p class="lede">Use your own AI assistant to search Harbor Atlas or send a note to the editor.</p>
+    <div id="connect-root"></div>
+    <section id="direct-form" style="margin-top:32px;padding-top:16px;border-top:1px solid #e6e6e6">
+      <p class="lede" style="margin:0">Direct website form target for the demo link above.</p>
+    </section>
+  </main>
+  <script src="connect-mcp.js"></script>
+  <script>
+    window.__connectDemo = ConnectMcp.install(document.getElementById('connect-root'), {
+      capabilities: [
+        {
+          id: 'explore',
+          title: 'Explore the archive',
+          summary: 'Search field logs, tide tables, and map connections.',
+          note: 'Read-only · No sign-in required',
+          endpoint: 'https://harbor-atlas.example/mcp',
+          mcpName: 'harbor-atlas',
+          tools: ['search_archive', 'get_log', 'list_connections'],
+        },
+        {
+          id: 'ask',
+          title: 'Ask the editor',
+          summary: 'Send a question or correction through your AI and check back for a reply.',
+          note: 'Requires confirmation before sending · No sign-in required',
+          endpoint: 'https://harbor-atlas.example/ask/mcp',
+          mcpName: 'ask-harbor-atlas',
+          tools: ['about_editor', 'ask_editor', 'check_answer'],
+          toolsNote: 'Every submission returns a shareable link.',
+          action: { label: 'Send directly on the website', href: '#direct-form' },
+        },
+      ],
+    });
+  </script>
+</body>
+</html>

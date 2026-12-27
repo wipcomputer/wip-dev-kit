@@ -237,6 +237,190 @@ try {
       assert.equal(await b.ev("document.querySelectorAll('[data-ai-mounted]').length"), 0);
       assert.equal(await b.ev("document.querySelector('[data-ai-fold=\"salt-map\"] .fold-toggle').getAttribute('aria-expanded')"), 'false');
     }, phone);
+    await run('web/connect-mcp/demo.html', ['connect-mcp.js', 'connect-mcp.css'], async b => {
+      const init = await b.ev(`(() => ({
+        caps: document.querySelectorAll('.cmcp-cap').length,
+        tabs: document.querySelectorAll('.cmcp-tab').length,
+        activeCap: window.__connectDemo.getState().capabilityId,
+        activeClient: window.__connectDemo.getState().clientId,
+        endpointBoxHidden: document.querySelector('.cmcp-endpoint-box').hidden,
+        endpoint: document.querySelector('.cmcp-endpoint-footer .cmcp-code-text').textContent,
+        tools: document.querySelector('.cmcp-tools').textContent,
+        hasVendorLock: /claude\\.ai\\/new|chatgpt\\.com\\/\\?q=/.test(document.body.innerHTML),
+      }))()`);
+      assert.deepEqual(init, {
+        caps: 2,
+        tabs: 7,
+        activeCap: 'explore',
+        activeClient: 'claude',
+        endpointBoxHidden: true,
+        endpoint: 'https://harbor-atlas.example/mcp',
+        tools: 'Tools: search_archive · get_log · list_connections',
+        hasVendorLock: false,
+      });
+
+      // Keyboard navigation across all 7 tabs: chat/app tabs (Claude/ChatGPT/Gemini/Grok Bot) hide bottom MCP Endpoint; coding agents (Grok Build/VS Code/CLI) show it.
+      await b.ev("document.querySelector('.cmcp-tab[data-cmcp-client=\"claude\"]').focus()");
+      await b.key('ArrowRight');
+      assert.equal(await b.ev("window.__connectDemo.getState().clientId"), 'chatgpt');
+      assert.equal(await b.ev("document.querySelector('.cmcp-tab[data-cmcp-client=\"chatgpt\"]').getAttribute('aria-selected')"), 'true');
+      assert.equal(await b.ev("document.querySelector('.cmcp-endpoint-box').hidden"), true);
+      await b.key('ArrowRight');
+      assert.equal(await b.ev("window.__connectDemo.getState().clientId"), 'gemini');
+      assert.equal(await b.ev("document.querySelector('.cmcp-endpoint-box').hidden"), true);
+      await b.key('ArrowRight');
+      assert.equal(await b.ev("window.__connectDemo.getState().clientId"), 'grok-bot');
+      assert.equal(await b.ev("document.querySelector('.cmcp-endpoint-box').hidden"), true);
+      await b.key('ArrowRight');
+      assert.equal(await b.ev("window.__connectDemo.getState().clientId"), 'grok-build');
+      assert.equal(await b.ev("document.querySelector('.cmcp-endpoint-box').hidden"), false);
+      assert.equal(await b.ev("!!document.querySelector('[data-cmcp-panel=\"grok-build\"] a[href=\"https://grok.com/product/build\"]')"), true);
+      await b.key('ArrowRight');
+      assert.equal(await b.ev("window.__connectDemo.getState().clientId"), 'vscode');
+      assert.equal(await b.ev("document.querySelector('.cmcp-endpoint-box').hidden"), false);
+      assert.equal(await b.ev("(() => { const j = JSON.parse(document.querySelector('[data-cmcp-panel=\"vscode\"] .cmcp-code-text').textContent); return Boolean(j.servers && !j.mcpServers); })()"), true);
+      assert.equal(await b.ev("getComputedStyle(document.querySelector('.cmcp-tools')).marginTop"), '0px');
+      await b.key('End');
+      assert.equal(await b.ev("window.__connectDemo.getState().clientId"), 'cli');
+      assert.equal(await b.ev("document.querySelector('.cmcp-endpoint-box').hidden"), false);
+      assert.equal(await b.ev("document.querySelector('[data-cmcp-panel=\"cli\"] .cmcp-code-text').textContent.includes(\"harbor-atlas 'https://harbor-atlas.example/mcp'\")"), true);
+      await b.key('Home');
+      assert.equal(await b.ev("window.__connectDemo.getState().clientId"), 'claude');
+      assert.equal(await b.ev("document.querySelector('.cmcp-endpoint-box').hidden"), true);
+
+      // Switch capability to 'ask' via card button and verify tab + footer update live.
+      await b.ev("document.querySelector('[data-cmcp-cap=\"ask\"] .cmcp-cap-pick').click()");
+      const afterAsk = await b.ev(`(() => ({
+        state: window.__connectDemo.getState(),
+        endpoint: document.querySelector('.cmcp-endpoint-footer .cmcp-code-text').textContent,
+        cliCmd: document.querySelector('[data-cmcp-panel="cli"] .cmcp-code-text').textContent,
+        tools: document.querySelector('.cmcp-tools').textContent,
+      }))()`);
+      assert.deepEqual(afterAsk.state, { capabilityId: 'ask', clientId: 'claude' });
+      assert.equal(afterAsk.endpoint, 'https://harbor-atlas.example/ask/mcp');
+      assert.equal(afterAsk.cliCmd.includes("ask-harbor-atlas 'https://harbor-atlas.example/ask/mcp'"), true);
+      assert.equal(afterAsk.tools, 'Tools: about_editor · ask_editor · check_answer. Every submission returns a shareable link.');
+
+      // Hash navigation switches back to 'explore', then select CLI tab so bottom MCP Endpoint box is visible for copy tests.
+      await b.ev("location.hash = '#explore'");
+      await sleep(60);
+      assert.equal(await b.ev("window.__connectDemo.getState().capabilityId"), 'explore');
+      await b.ev("document.querySelector('.cmcp-tab[data-cmcp-client=\"cli\"]').click()");
+      assert.equal(await b.ev("document.querySelector('.cmcp-endpoint-box').hidden"), false);
+
+      // Confirmed clipboard write sets is-copied and announces copy.
+      const copySuccess = await b.ev(`(async () => {
+        let written = null;
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (v) => { written = v; return Promise.resolve(); } } });
+        const btn = document.querySelector('.cmcp-endpoint-footer .cmcp-copy-btn');
+        btn.click();
+        await new Promise(r => setTimeout(r, 30));
+        return { written, copiedClass: btn.classList.contains('is-copied'), live: document.querySelector('.cmcp-sr').textContent };
+      })()`);
+      assert.deepEqual(copySuccess, {
+        written: 'https://harbor-atlas.example/mcp',
+        copiedClass: true,
+        live: 'Copied to clipboard',
+      });
+
+      // Same-button rejection within 1.5s of prior success clears copied state/label before fallback prompt.
+      const copyFallback = await b.ev(`(async () => {
+        let prompted = null;
+        window.prompt = (_msg, val) => { prompted = val; return null; };
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('denied')) } });
+        const btn = document.querySelector('.cmcp-endpoint-footer .cmcp-copy-btn');
+        btn.click();
+        await new Promise(r => setTimeout(r, 30));
+        return {
+          prompted,
+          copiedClass: btn.classList.contains('is-copied'),
+          ariaLabel: btn.getAttribute('aria-label'),
+          live: document.querySelector('.cmcp-sr').textContent,
+        };
+      })()`);
+      assert.deepEqual(copyFallback, {
+        prompted: 'https://harbor-atlas.example/mcp',
+        copiedClass: false,
+        ariaLabel: 'Copy MCP endpoint',
+        live: '',
+      });
+
+      // Delayed clipboard rejection after destroy() must NOT open a stale prompt.
+      const stalePrompt = await b.ev(`(async () => {
+        let prompted = false;
+        let rejectCopy;
+        window.prompt = () => { prompted = true; };
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => new Promise((_, rej) => { rejectCopy = rej; }) } });
+        document.querySelector('.cmcp-endpoint-footer .cmcp-copy-btn').click();
+        window.__connectDemo.destroy();
+        rejectCopy(new Error('late denial'));
+        await Promise.resolve();
+        await Promise.resolve();
+        return { prompted, remaining: document.querySelectorAll('.cmcp').length };
+      })()`);
+      assert.deepEqual(stalePrompt, { prompted: false, remaining: 0 });
+
+      // Security & edge cases: unique ARIA IDs for colliding slugs, backslash href rejected, & shell-quoted, invalid endpoint rejected.
+      const edgeChecks = await b.ev(`(() => {
+        const host = document.createElement('div');
+        document.body.appendChild(host);
+        let invalidRejected = false;
+        try {
+          ConnectMcp.install(host, { capabilities: [{ id: 'bad', endpoint: 'javascript:alert(1)' }] });
+        } catch { invalidRejected = true; }
+        const ctrl = ConnectMcp.install(host, {
+          capabilities: [{
+            id: 'q',
+            title: 'Query Test',
+            endpoint: 'https://harbor-atlas.example/mcp?a=1&b=2',
+            action: { label: 'Bad', href: '/\\\\evil.example' },
+          }],
+          clients: [
+            { id: 'my_client', label: 'A', render: (c) => ({ steps: [['ok']], blocks: [{ label: 'URL', value: c.endpoint }] }) },
+            { id: 'my-client', label: 'B', render: (c) => ({ steps: [['ok']], blocks: [{ label: 'URL', value: c.endpoint }] }) },
+          ],
+        });
+        const tabIds = [...host.querySelectorAll('.cmcp-tab')].map(el => el.id);
+        const panelIds = [...host.querySelectorAll('.cmcp-panel')].map(el => el.id);
+        const badLinks = host.querySelectorAll('a.cmcp-link').length;
+        ctrl.destroy();
+        const cliHost = ConnectMcp.install(host, {
+          capabilities: [{ id: 'q', endpoint: 'https://harbor-atlas.example/mcp?a=1&b=2', mcpName: 'harbor' }],
+        });
+        const noToolsHiddenOnClaude = host.querySelector('.cmcp-endpoint-footer').offsetHeight === 0;
+        cliHost.selectClient('cli');
+        const noToolsEmptyWrapHidden = getComputedStyle(host.querySelector('.cmcp-tools-wrap')).display === 'none';
+        const cliQuoted = host.querySelector('[data-cmcp-panel="cli"] .cmcp-code-text').textContent.includes("'https://harbor-atlas.example/mcp?a=1&b=2'");
+        cliHost.destroy();
+        const hiddenSummary = ConnectMcp.install(host, {
+          capabilities: [{ id: 'q', endpoint: 'https://harbor-atlas.example/mcp', tools: ['ping'] }],
+          showEndpointSummary: false,
+        });
+        const summaryDisabledHeight = host.querySelector('.cmcp-endpoint-footer').offsetHeight;
+        hiddenSummary.destroy();
+        host.remove();
+        return {
+          invalidRejected,
+          uniqueTabIds: new Set(tabIds).size === 2,
+          uniquePanelIds: new Set(panelIds).size === 2,
+          badLinks,
+          cliQuoted,
+          noToolsHiddenOnClaude,
+          noToolsEmptyWrapHidden,
+          summaryDisabledHeight,
+        };
+      })()`);
+      assert.deepEqual(edgeChecks, {
+        invalidRejected: true,
+        uniqueTabIds: true,
+        uniquePanelIds: true,
+        badLinks: 0,
+        cliQuoted: true,
+        noToolsHiddenOnClaude: true,
+        noToolsEmptyWrapHidden: true,
+        summaryDisabledHeight: 0,
+      });
+    }, phone);
   }
   await run('web/gallery-badge/demo.html', ['gallery-badge.js', 'gallery-badge.css'], async b => {
     assert.equal(await b.ev("GalleryBadge.install(); document.querySelectorAll('.gallery-badge svg').length"), 2);
