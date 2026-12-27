@@ -906,6 +906,7 @@ export function renderInboxPage({
               '</div>' +
               replyBtn +
             '</div>' +
+            '<p class="err card-err" role="alert" hidden></p>' +
           '</div>' +
         '</article>';
       }
@@ -1094,6 +1095,11 @@ export function renderInboxPage({
         if (!ta) return;
         const card = ta.closest('article[data-id]');
         if (!card) return;
+        const errEl = card.querySelector('.card-err');
+        if (errEl && !errEl.hidden) {
+          errEl.hidden = true;
+          errEl.textContent = '';
+        }
         if (ta.value !== (ta.dataset.saved || '')) drafts.set(card.dataset.id, ta.value);
         else drafts.delete(card.dataset.id);
       });
@@ -1112,12 +1118,26 @@ export function renderInboxPage({
         const act = b.dataset.act;
         const reqSeq = loadSeq;
         const reqFilter = activeFilter;
+        const errEl = card.querySelector('.card-err');
+        if (errEl) {
+          errEl.hidden = true;
+          errEl.textContent = '';
+        }
         b.disabled = true;
         try {
           let r;
           if (act === 'reply') {
-            const text = card.querySelector('.reply-ta').value.trim();
-            if (!text) { b.disabled = false; return; }
+            const ta = card.querySelector('.reply-ta');
+            const text = ta ? ta.value.trim() : '';
+            if (!text) {
+              if (errEl) {
+                errEl.textContent = 'Please write a reply before sending.';
+                errEl.hidden = false;
+              }
+              if (ta) ta.focus();
+              b.disabled = false;
+              return;
+            }
             r = await fetch('/ask/inbox/api/items/' + encodeURIComponent(id) + '/reply', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -1145,7 +1165,13 @@ export function renderInboxPage({
           }
           await refreshCounts();
         } catch (ex) {
-          alert(ex.message || 'Action failed');
+          const msg = ex.message || 'Action failed';
+          if (errEl) {
+            errEl.textContent = msg;
+            errEl.hidden = false;
+          } else if (typeof alert === 'function') {
+            alert(msg);
+          }
           b.disabled = false;
         }
       });
