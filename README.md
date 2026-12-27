@@ -14,6 +14,7 @@ The site links point to the original interactions on [parkertoddbrooks.com](http
 | Feature | On the site | Example | Copy | Supply | Status |
 | --- | --- | --- | --- | --- | --- |
 | Check generated files | Markdown and search data | [Test](tests/generated.mjs) | [Node module](web/generated-files/check-generated.mjs) | Build script, inputs and expected files | **Build tool** |
+| Mount AI disclosures on click | [View](https://parkertoddbrooks.com/#playlists) | [Demo](web/ai-disclosure/demo.html) | [JS](web/ai-disclosure/ai-disclosure.js) · [Check](web/ai-disclosure/check-ai-disclosures.mjs) | Disclosure copy and setup guide links | **Drop-in** |
 | View and swipe through photos | [View](https://parkertoddbrooks.com/#profile/profile-years/1) | [Demo](web/infinite-ui/photo-viewer/demo.html) | [JS](web/infinite-ui/photo-viewer/photo-viewer.js) · [CSS](web/infinite-ui/photo-viewer/photo-viewer.css) | Image links and captions | **Drop-in** |
 | Scroll between pages | [View](https://parkertoddbrooks.com/#home) | [Demo](web/infinite-ui/gestures/demo.html) | [JS](web/infinite-ui/gestures/gestures.js) · [CSS](web/infinite-ui/gestures/gestures.css) | Sections with page IDs | **Drop-in** |
 | Mark a gallery cover | [View](https://parkertoddbrooks.com/#works) | [Demo](web/gallery-badge/demo.html) | [JS](web/gallery-badge/gallery-badge.js) · [CSS](web/gallery-badge/gallery-badge.css) | A positioned link | **Drop-in** |

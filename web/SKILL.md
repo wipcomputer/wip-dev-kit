@@ -28,6 +28,7 @@ One folder per piece. Each folder's `SKILL.md` covers what it does, how to add i
 | page-dictate | Admin only: step through a page's items, tap Change, dictate what should change; Save sends the note to the agent, which applies it and marks it done (Waiting or Done on the page). Local server, token per run, notes kept out of git | drop-in client and reference server | [page-dictate/SKILL.md](page-dictate/SKILL.md) |
 | type-size | One setting, `--ts`, scales every font size; phones 1.06 | CSS pattern | [type-size/SKILL.md](type-size/SKILL.md) |
 | gallery-badge | A corner badge that morphs from a stack of pictures into a play button: this picture opens a gallery | JS + CSS | [gallery-badge/SKILL.md](gallery-badge/SKILL.md) |
+| ai-disclosure | Mount AI disclosures and copyable setup prompts only after an explicit click, plus a static CI/deploy checker forbidding hidden prompt text and vendor-locked links | drop-in script + Node checker | [ai-disclosure/SKILL.md](ai-disclosure/SKILL.md) |
 
 ## How to pick
 

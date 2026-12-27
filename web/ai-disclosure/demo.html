@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferry Press · AI Disclosures</title>
+<style>
+  body { max-width: 46rem; margin: 8vh auto; padding: 1rem; font: 16px/1.6 system-ui, sans-serif; color: #1b1b1b; }
+  nav { display: flex; gap: 1rem; margin-bottom: 2rem; }
+  nav a { color: inherit; }
+  [data-page] { display: none; }
+  [data-page].is-active { display: block; }
+  .footnote-ai { margin-top: 1rem; }
+  .footnote-ai summary { cursor: pointer; }
+  .fold-toggle { cursor: pointer; font: inherit; background: none; border: 1px solid #ccc; padding: 6px 10px; }
+  .fold-toggle[aria-expanded="true"] .tri { display: inline-block; transform: rotate(90deg); }
+  .ai-prompt { margin: 12px 0; padding: 12px 14px; border-left: 2px solid #ccc; font-family: ui-monospace, monospace; font-size: 13px; }
+  .tech-note-link { display: inline-block; margin-right: 1rem; font: inherit; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; color: inherit; }
+</style>
+<nav>
+  <a href="#catalog">Catalog</a>
+  <a href="#tools">Tools</a>
+</nav>
+<section data-page="catalog" class="is-active">
+  <h1>Ferry Press Catalog</h1>
+  <p>Seasonal broadsides and tide tables printed on coastal stock.</p>
+  <details class="footnote-ai" data-ai-disclosure="catalog">
+    <summary>Use this with your AI</summary>
+  </details>
+</section>
+<section data-page="tools">
+  <h1>Tools</h1>
+  <p>Reuse the Salt Map layout for your own archive.</p>
+  <div class="ai-use" data-ai-fold="salt-map">
+    <button type="button" class="fold-toggle" aria-expanded="false"><span class="tri" aria-hidden="true">▸</span>Use it with your AI</button>
+  </div>
+</section>
+<script src="ai-disclosure.js"></script>
+<script>
+  function showPage() {
+    const id = location.hash.replace(/^#/, '') || 'catalog';
+    for (const section of document.querySelectorAll('[data-page]')) {
+      section.classList.toggle('is-active', section.dataset.page === id);
+    }
+  }
+  window.addEventListener('hashchange', showPage);
+  showPage();
+
+  AiDisclosure.install({
+    disclosures: {
+      catalog: [
+        ['Ask your AI to compare two seasonal lists using ', { code: 'catalog.json' }, '. ', { label: 'Catalog (JSON)', href: 'https://example.com/data/catalog.json', external: true }, { sep: ' · ' }, { label: 'MIT license', href: 'https://example.com/license', external: true }],
+      ],
+    },
+    prompts: {
+      'salt-map': {
+        text: 'I would like to add the Ferry Press Salt Map to my own website. Read the guide at https://example.com/use/salt-map.md and show me each step before making changes.',
+        guideHref: 'https://example.com/use/salt-map.md',
+        guideLabel: 'Read the guide (Markdown)',
+      },
+    },
+  });
+</script>
+</html>
