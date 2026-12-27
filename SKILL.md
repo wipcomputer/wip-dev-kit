@@ -16,19 +16,32 @@ For changes to the kit itself, keep each module independently usable. Run its ch
 
 ## Verification
 
-Run `node tests/run.mjs` from the repository root with Node 22+, Python 3 and Chrome. Use `CHROME_PATH` for a nonstandard installation. The tests copy the advertised files to empty folders before exercising the examples. For individual checks run `node tests/run.mjs` inside web, network-graph, lesa, apple or web-mcp.
+Run `node tests/run.mjs` from the repository root with Node 24+, Python 3 and Chrome. Use `CHROME_PATH` for a nonstandard installation. The tests copy the advertised files to empty folders before exercising the examples. For individual checks run `node tests/run.mjs` inside web, network-graph, lesa, apple, web-mcp or ask.
+
+## Preview a web example
+
+From the repository root, serve the web examples on your machine.
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory web
+```
+
+Open [the demo index](http://127.0.0.1:8000/demo.html). GitHub shows HTML source, and opening a file directly can break clipboard or data loading. Stop the server with Control-C. Use the module guides for the separate Node services.
 
 ## Feature catalog
 
 | Feature | Source and setup |
 | --- | --- |
-| Check generated Markdown and other files before publishing | [Generated files](web/generated-files/) |
-| Mount AI instructions and copyable prompts only on click | [AI disclosure](web/ai-disclosure/) · [Demo](web/ai-disclosure/demo.html) |
-| Show a multi-client MCP connection guide with copyable endpoints | [Connect MCP](web/connect-mcp/) · [Demo](web/connect-mcp/demo.html) |
-| Select text and share a link to the passage | [Highlight to Share](web/highlight-to-share/) · [Single-page example](web/highlight-to-share/example.html) |
-| Browse photos, swipe between pages, adjust type or dictate edits | [Web components](web/SKILL.md) |
+| Check generated Markdown and other files before publishing | [Generated files](web/generated-files/README.md) · [Live Markdown](https://parkertoddbrooks.com/index.md) · [Discovery JSON](https://parkertoddbrooks.com/api) |
+| Mount AI instructions and copyable prompts only on click | [AI disclosure](web/ai-disclosure/SKILL.md) · [Demo](web/ai-disclosure/demo.html) |
+| Show a multi-client MCP connection guide with copyable endpoints | [Connect MCP](web/connect-mcp/SKILL.md) · [Demo](web/connect-mcp/demo.html) |
+| Select text and share a link to the passage | [Highlight to Share](web/highlight-to-share/SKILL.md) · [Single-page example](web/highlight-to-share/example.html) |
+| Browse photos or move between sections | [Photo viewer](web/infinite-ui/photo-viewer/SKILL.md) · [Gestures](web/infinite-ui/gestures/SKILL.md) · [Player handoff design](web/infinite-ui/player-handoff/SKILL.md) |
+| Mark gallery covers or adjust text size | [Gallery badge](web/gallery-badge/SKILL.md) · [Type size](web/type-size/SKILL.md) |
+| Dictate edits as the site owner | [Page Dictate reference](web/page-dictate/SKILL.md) |
 | Explore connections between people and projects | [Network Graph](network-graph/SKILL.md) · [Playlist Insights](network-graph/docs/use/playlist-insights.md) |
 | Search a site and publish agent surfaces | [Web MCP](web-mcp/) · [Local example](web-mcp/examples/tiny-site/). Read-only stdio or Streamable HTTP; deterministic `api.json`, `sitemap.md`, `skills.md`, `rss.xml`. |
+| Accept reader and agent notes with shareable reply links and an isolated owner inbox | [Ask](ask/SKILL.md) · [Local demo](ask/examples/tiny-site/README.md). Zero-dependency Node 24 + `node:sqlite`, Streamable HTTP MCP, split public and owner listeners. |
 | Play music across pages and player views | [Apple web player](apple/tools/web-player/SKILL.md) · [Examples](apple/tools/web-player/examples/). MusicKit sign-in remains unverified. |
 | Add an interactive orb and selection menu | [Lēsa web component](lesa/SKILL.md) · [Demo](lesa/demo.html) |
 | Explore Claude session recovery and design updates | [Anthropic experiments](experiments/anthropic/). Real restart and comment detection remain unverified. |

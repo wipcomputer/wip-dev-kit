@@ -1,0 +1,696 @@
+#!/usr/bin/env node
+// MIT License. Copyright (c) 2026 WIP Computer, Inc. Part of WIP Computer Ask Kit.
+// Standalone offline end-to-end tests for ask/.
+
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadConfigFile, parseArgs, startAskService } from '../server/server.mjs';
+
+const ASK_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const rawHead = (baseUrl, reqPath, headers = {}) => new Promise((resolve, reject) => {
+  const u = new URL(reqPath, baseUrl);
+  const req = http.request(
+    { hostname: u.hostname, port: u.port, path: u.pathname + u.search, method: 'HEAD', headers, timeout: 2000 },
+    (res) => {
+      let bytes = 0;
+      res.on('data', (c) => { bytes += c.length; });
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, bytes }));
+    }
+  );
+  req.on('timeout', () => req.destroy(new Error(`HEAD ${reqPath} timed out`)));
+  req.on('error', reject);
+  req.end();
+});
+
+// 0. Zero personal/network/vendor-prompt leakage across ask/ source and docs
+{
+  const walk = (dir) => {
+    const out = [];
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) out.push(...walk(full));
+      else if (ent.isFile() && full !== fileURLToPath(import.meta.url)) out.push(full);
+    }
+    return out;
+  };
+  const forbidden = [
+    /\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b/,
+    /\.ts\.net\b/i,
+    /claude\.ai\/new\?q=/i,
+    /chatgpt\.com\/\?q=/i,
+  ];
+  for (const file of walk(ASK_ROOT)) {
+    const text = fs.readFileSync(file, 'utf8');
+    for (const re of forbidden) {
+      assert.ok(!re.test(text), `ask/ file ${path.relative(ASK_ROOT, file)} must not contain forbidden private-network or vendor-prompt pattern ${re}`);
+    }
+  }
+}
+
+// 1. Optional site-shell validation: invalid asset URLs and symlinks fail closed
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wip-ask-test-'));
+const validShell = path.join(tmpDir, 'site-shell.json');
+const badShell = path.join(tmpDir, 'bad-shell.json');
+const swappedShell = path.join(tmpDir, 'swapped-shell.json');
+const linkShell = path.join(tmpDir, 'link-shell.json');
+fs.writeFileSync(validShell, JSON.stringify({
+  header: '<header class="site-head" data-custom-shell="1"><a href="/">Juniper Vale</a></header>',
+  footer: '<footer class="site-foot" data-custom-shell="1"><span>© 2026 Juniper Vale</span></footer>',
+  assets: { css: ['/css/tokens.css?v=1234abcd'], js: ['/js/site-shell.js?v=5678ef01'] },
+}));
+fs.writeFileSync(badShell, JSON.stringify({
+  header: '<header/>',
+  footer: '<footer/>',
+  assets: { css: ['https://evil.example/a.css'], js: ['/js/site-shell.js'] },
+}));
+fs.writeFileSync(swappedShell, JSON.stringify({
+  header: '<header/>',
+  footer: '<footer/>',
+  assets: { css: ['/js/site-shell.js'], js: ['/css/tokens.css'] },
+}));
+fs.symlinkSync(validShell, linkShell);
+
+await assert.rejects(
+  () => startAskService({ publicPort: 0, inboxPort: 0, dbPath: ':memory:', shellPath: badShell }),
+  /invalid root-relative asset/
+);
+await assert.rejects(
+  () => startAskService({ publicPort: 0, inboxPort: 0, dbPath: ':memory:', shellPath: swappedShell }),
+  /invalid root-relative asset/
+);
+await assert.rejects(
+  () => startAskService({ publicPort: 0, inboxPort: 0, dbPath: ':memory:', shellPath: linkShell }),
+  /regular file, not a symlink/
+);
+
+// 2. Startup fail-closed checks: wildcards, malformed origins, credentials redaction, invalid webhookUrl
+const credOriginUrl = new URL('https://inbox.tiny-site.example');
+credOriginUrl.username = 'demo-user';
+credOriginUrl.password = 'demo-token-value';
+const dummyWebhookFile = path.join(tmpDir, 'dummy-webhook.txt');
+fs.writeFileSync(dummyWebhookFile, 'unused');
+
+for (const badOrigin of [
+  '*',
+  'https://*.tiny-site.example',
+  'https://%2a.tiny-site.example',
+  'https://inbox.tiny-site.example/ask/inbox',
+  'https://inbox.tiny-site.example/dir/..',
+  'https://inbox.tiny-site.example?',
+  'https://inbox.tiny-site.example#',
+  'https://inbox.tiny-site.example/',
+  'https:inbox.tiny-site.example',
+  credOriginUrl.href.replace(/\/$/, ''),
+  'javascript:alert(1)',
+]) {
+  await assert.rejects(
+    () => startAskService({
+      publicPort: 0,
+      inboxPort: 0,
+      dbPath: ':memory:',
+      publicBase: 'https://tiny-site.example',
+      inboxBase: 'https://inbox.tiny-site.example',
+      inboxAllowedOrigins: badOrigin,
+    }),
+    (err) => {
+      assert.match(err.message, /ASK_INBOX_ALLOWED_ORIGINS/);
+      assert.ok(!err.message.includes('demo-token-value'), 'startup error must redact credentials');
+      assert.ok(!err.message.includes('demo-user'), 'startup error must redact username');
+      return true;
+    }
+  );
+}
+
+for (const badCors of ['*', 'https://*.tiny-site.example']) {
+  await assert.rejects(
+    () => startAskService({
+      publicPort: 0,
+      inboxPort: 0,
+      dbPath: ':memory:',
+      publicBase: 'https://tiny-site.example',
+      inboxBase: 'https://inbox.tiny-site.example',
+      mcpCorsOrigin: badCors,
+    }),
+    /ASK_MCP_CORS_ORIGIN/
+  );
+}
+
+// Non-loopback inboxHost and non-boolean trustProxy fail closed at startup
+await assert.rejects(
+  () => startAskService({
+    publicPort: 0,
+    inboxPort: 0,
+    inboxHost: '0.0.0.0',
+    dbPath: ':memory:',
+  }),
+  /inboxHost/
+);
+await assert.rejects(
+  () => startAskService({
+    publicPort: 0,
+    inboxPort: 0,
+    trustProxy: 'false',
+    dbPath: ':memory:',
+  }),
+  /trustProxy/
+);
+const badCfgPath = path.join(tmpDir, 'bad-trust.config.json');
+fs.writeFileSync(badCfgPath, JSON.stringify({ trustProxy: 'false' }));
+assert.throws(() => parseArgs(['--config', badCfgPath]), /trustProxy/);
+
+// Setting public host to 0.0.0.0 keeps the owner inbox listener bound strictly to 127.0.0.1
+{
+  const splitHostSvc = await startAskService({
+    host: '0.0.0.0',
+    publicPort: 0,
+    inboxPort: 0,
+    dbPath: ':memory:',
+    publicBase: 'https://tiny-site.example',
+    inboxBase: 'https://inbox.tiny-site.example',
+    mcpCorsOrigin: 'https://companion.tiny-site.example',
+  });
+  try {
+    assert.equal(splitHostSvc.inboxHost, '127.0.0.1', 'inbox listener must stay on loopback even when public host is 0.0.0.0');
+    // Explicitly configured cross-site MCP CORS origin is allowed even with Sec-Fetch-Site: cross-site
+    const crossSiteAllowed = await fetch(`${splitHostSvc.publicUrl}/ask/mcp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://companion.tiny-site.example',
+        'Sec-Fetch-Site': 'cross-site',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+    });
+    assert.equal(crossSiteAllowed.status, 200, 'explicitly configured cross-site mcpCorsOrigin must be allowed');
+    assert.equal(crossSiteAllowed.headers.get('access-control-allow-origin'), 'https://companion.tiny-site.example');
+  } finally {
+    await splitHostSvc.close();
+  }
+}
+
+await assert.rejects(
+  () => startAskService({
+    publicPort: 0,
+    inboxPort: 0,
+    dbPath: ':memory:',
+    publicBase: 'https://tiny-site.example',
+    inboxBase: 'https://inbox.tiny-site.example',
+    webhookUrl: pathToFileURL(dummyWebhookFile).href,
+  }),
+  /webhookUrl/
+);
+
+// 3. Main end-to-end service (standalone built-in shell + webhook + dual inbox origins + trustProxy: true)
+const webhookReceived = [];
+const webhookSecret = 'demo-hmac-secret';
+const webhookToken = 'demo-bearer-token';
+const webhookServer = http.createServer((req, res) => {
+  const chunks = [];
+  req.on('data', (c) => chunks.push(c));
+  req.on('end', () => {
+    const raw = Buffer.concat(chunks).toString('utf8');
+    webhookReceived.push({ headers: req.headers, raw, body: JSON.parse(raw) });
+    res.writeHead(204);
+    res.end();
+  });
+});
+await new Promise((resolve) => webhookServer.listen(0, '127.0.0.1', resolve));
+const webhookPort = webhookServer.address().port;
+
+const svc = await startAskService({
+  host: '127.0.0.1',
+  publicPort: 0,
+  inboxPort: 0,
+  dbPath: ':memory:',
+  ownerName: 'Juniper Vale',
+  siteName: "Juniper Vale's Notebook",
+  serverName: 'juniper-ask',
+  publicBase: 'https://tiny-site.example',
+  inboxBase: 'https://inbox.tiny-site.example',
+  inboxAllowedOrigins: 'https://inbox.tiny-site.example,https://inbox-next.tiny-site.example',
+  trustProxy: true,
+  webhookUrl: `http://127.0.0.1:${webhookPort}/alert`,
+  webhookToken,
+  webhookSecret,
+  rateLimitPer10Min: 10,
+  globalRateLimitPer10Min: 100,
+});
+
+try {
+  // Split-listener isolation: public port never serves inbox routes
+  assert.equal((await fetch(`${svc.publicUrl}/ask/inbox`)).status, 404);
+  assert.equal((await fetch(`${svc.publicUrl}/ask/inbox/api/items`)).status, 404);
+
+  // Public pages render cleanly with standalone built-in shell + SEO metadata
+  const landing = await fetch(`${svc.publicUrl}/ask`);
+  assert.equal(landing.status, 200);
+  assert.equal(landing.headers.get('x-frame-options'), 'DENY');
+  assert.equal(landing.headers.get('content-security-policy'), "frame-ancestors 'none'");
+  const landingHtml = await landing.text();
+  assert.match(landingHtml, /Ask Juniper Vale/);
+  assert.match(landingHtml, /<meta name="description" content="[^"]+">/);
+  assert.ok(landingHtml.includes('<link rel="canonical" href="https://tiny-site.example/ask">'));
+  assert.ok(!landingHtml.includes('/ask/inbox'), 'public /ask must not reference /ask/inbox');
+
+  const connect = await fetch(`${svc.publicUrl}/ask/connect`);
+  assert.equal(connect.status, 200);
+  const connectHtml = await connect.text();
+  assert.ok(connectHtml.includes('<link rel="canonical" href="https://tiny-site.example/ask/connect">'));
+  for (const tab of ['Claude', 'ChatGPT', 'Gemini', 'Grok Bot', 'Grok Build', 'VS Code', 'CLI Agents']) {
+    assert.ok(connectHtml.includes(tab), `connect page missing tab ${tab}`);
+  }
+  assert.ok(connectHtml.includes('&quot;servers&quot;:'), 'VS Code snippet must use top-level servers key');
+  assert.ok(!connectHtml.includes('&quot;mcpServers&quot;:'));
+  assert.ok(connectHtml.includes('id="mcp-endpoint-footer" style="margin-top:36px" hidden'));
+
+  const inboxRes = await fetch(`${svc.inboxUrl}/ask/inbox`);
+  assert.equal(inboxRes.status, 200);
+  assert.equal(inboxRes.headers.get('x-frame-options'), 'DENY');
+  assert.equal(inboxRes.headers.get('content-security-policy'), "frame-ancestors 'none'");
+  assert.match(inboxRes.headers.get('x-robots-tag') || '', /noindex/);
+  const inboxHtml = await inboxRes.text();
+  assert.ok(!inboxHtml.includes('<link rel="canonical"'));
+  assert.ok(inboxHtml.includes('maxlength="8000"'));
+  assert.ok(inboxHtml.includes('href="https://tiny-site.example/ask"'), 'standalone inbox header Ask link must point to publicBase');
+  assert.ok(inboxHtml.includes('href="https://tiny-site.example/ask/connect"'), 'standalone inbox header Connect link must point to publicBase');
+  assert.ok(inboxHtml.includes('href="/ask/inbox"'), 'standalone inbox header must include Inbox link');
+
+  // Submission + XSS escaping + HMAC webhook
+  const createRes = await fetch(`${svc.publicUrl}/ask/api/submissions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.10' },
+    body: JSON.stringify({
+      source: 'web',
+      section: 'Harbor Lights <script>alert(1)</script>',
+      url: 'https://tiny-site.example/notes/harbor-lights-ep',
+      quote: '<b>Ferry horn</b> on take two',
+      name: 'Otto <img src=x onerror=alert(1)>',
+      message: 'Did you record it on tape? <script>alert("xss")</script>',
+    }),
+  });
+  assert.equal(createRes.status, 201);
+  const created = await createRes.json();
+  assert.equal(created.replyUrl, `https://tiny-site.example/ask/${created.id}`);
+
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(webhookReceived.length, 1);
+  const wh = webhookReceived[0];
+  assert.equal(wh.headers.authorization, `Bearer ${webhookToken}`);
+  const expectedSig = 'sha256=' + crypto.createHmac('sha256', webhookSecret).update(wh.raw).digest('hex');
+  assert.equal(wh.headers['x-wip-ask-signature'], expectedSig);
+  assert.equal(wh.body.schema, 'wip.ask.alert.v1');
+  assert.equal(wh.body.event, 'ask.created');
+
+  // Shareable page checks: single Waiting for ..., escaped XSS, anti-framing, noindex
+  const page1 = await fetch(`${svc.publicUrl}/ask/${created.id}`);
+  assert.equal(page1.status, 200);
+  assert.equal(page1.headers.get('x-frame-options'), 'DENY');
+  assert.match(page1.headers.get('x-robots-tag') || '', /noindex/);
+  const page1Html = await page1.text();
+  assert.equal((page1Html.match(/Waiting for Juniper Vale/g) || []).length, 1);
+  assert.ok(!page1Html.includes('<script>alert('), 'reader XSS payload must be HTML-escaped');
+  assert.ok(!page1Html.includes('<img src=x'), 'sender name HTML must be escaped');
+  assert.ok(page1Html.includes('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;'));
+  assert.ok(page1Html.includes('summary-chevron'));
+  assert.ok(!page1Html.includes('<link rel="canonical"'));
+
+  // External phishing passage URLs are stripped to null
+  const phishRes = await fetch(`${svc.publicUrl}/ask/api/submissions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.11' },
+    body: JSON.stringify({ message: 'Click here', url: 'https://phishing.evil/login' }),
+  });
+  assert.equal(phishRes.status, 201);
+  const phish = await phishRes.json();
+  const phishData = await (await fetch(`${svc.publicUrl}/ask/api/submissions/${phish.id}`)).json();
+  assert.equal(phishData.url, null);
+
+  // Dual-origin CSRF on owner inbox
+  const allowedA = await fetch(`${svc.inboxUrl}/ask/inbox/api/items/${created.id}/reply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: 'https://inbox.tiny-site.example', 'Sec-Fetch-Site': 'same-origin' },
+    body: JSON.stringify({ reply: 'Captured accidentally on hallway mic. <script>bad()</script>' }),
+  });
+  assert.equal(allowedA.status, 200);
+  const pageAfterReply = await (await fetch(`${svc.publicUrl}/ask/${created.id}`)).text();
+  assert.match(pageAfterReply, /Juniper Vale replied/);
+  assert.ok(!pageAfterReply.includes('<script>bad()</script>'), 'reply HTML must be escaped');
+
+  const allowedB = await fetch(`${svc.inboxUrl}/ask/inbox/api/items/${created.id}/pass`, {
+    method: 'POST',
+    headers: { Origin: 'https://inbox-next.tiny-site.example', 'Sec-Fetch-Site': 'same-origin' },
+  });
+  assert.equal(allowedB.status, 200);
+  // Passed submission redacts reply on public JSON & MCP
+  const passedPub = await (await fetch(`${svc.publicUrl}/ask/api/submissions/${created.id}`)).json();
+  assert.equal(passedPub.status, 'passed');
+  assert.equal(passedPub.replyText, null);
+  assert.equal(passedPub.repliedAt, null);
+
+  // Regression: reply -> pass -> hide -> hide -> unhide must preserve passed and keep reply redacted
+  for (let h = 0; h < 2; h++) {
+    assert.equal((await fetch(`${svc.inboxUrl}/ask/inbox/api/items/${created.id}/hide`, {
+      method: 'POST',
+      headers: { Origin: 'https://inbox.tiny-site.example', 'Sec-Fetch-Site': 'same-origin' },
+    })).status, 200);
+  }
+  assert.equal((await fetch(`${svc.publicUrl}/ask/api/submissions/${created.id}`)).status, 404);
+  const unhidePassed = await (await fetch(`${svc.inboxUrl}/ask/inbox/api/items/${created.id}/unhide`, {
+    method: 'POST',
+    headers: { Origin: 'https://inbox.tiny-site.example', 'Sec-Fetch-Site': 'same-origin' },
+  })).json();
+  assert.equal(unhidePassed.item.status, 'passed', 'unhiding a repeatedly hidden passed item must restore passed, not answered');
+  const stillRedactedPub = await (await fetch(`${svc.publicUrl}/ask/api/submissions/${created.id}`)).json();
+  assert.equal(stillRedactedPub.status, 'passed');
+  assert.equal(stillRedactedPub.replyText, null, 'reply must stay redacted publicly after hide -> hide -> unhide on a passed item');
+  assert.equal(stillRedactedPub.repliedAt, null, 'repliedAt must stay redacted publicly after hide -> hide -> unhide');
+  const stillRedactedHtml = await (await fetch(`${svc.publicUrl}/ask/${created.id}`)).text();
+  assert.ok(!stillRedactedHtml.includes('hallway mic'), 'reply text must not appear in HTML while passed');
+
+  // Unpass restores answered status & reply
+  const unpassRes = await fetch(`${svc.inboxUrl}/ask/inbox/api/items/${created.id}/unpass`, {
+    method: 'POST',
+    headers: { Origin: 'https://inbox.tiny-site.example', 'Sec-Fetch-Site': 'same-origin' },
+  });
+  assert.equal(unpassRes.status, 200);
+  assert.equal((await unpassRes.json()).item.status, 'answered');
+
+  // Foreign, public-site, and same-site cross-origin inbox POSTs denied with 403
+  for (const hdrs of [
+    { Origin: 'https://evil.example' },
+    { Origin: 'https://tiny-site.example' },
+    { Origin: 'https://inbox.tiny-site.example', 'Sec-Fetch-Site': 'same-site' },
+    { 'Sec-Fetch-Site': 'cross-site' },
+  ]) {
+    const r = await fetch(`${svc.inboxUrl}/ask/inbox/api/items/${created.id}/pass`, { method: 'POST', headers: hdrs });
+    assert.equal(r.status, 403);
+  }
+
+  // Hide -> 404 publicly; reply/pass/unpass refused with 409 until explicit unhide
+  assert.equal((await fetch(`${svc.inboxUrl}/ask/inbox/api/items/${phish.id}/hide`, { method: 'POST' })).status, 200);
+  assert.equal((await fetch(`${svc.publicUrl}/ask/${phish.id}`)).status, 404);
+  assert.equal((await fetch(`${svc.publicUrl}/ask/api/submissions/${phish.id}`)).status, 404);
+  assert.equal((await fetch(`${svc.inboxUrl}/ask/inbox/api/items/${phish.id}/pass`, { method: 'POST' })).status, 409);
+  assert.equal((await fetch(`${svc.inboxUrl}/ask/inbox/api/items/${phish.id}/reply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reply: 'Blocked while hidden' }),
+  })).status, 409);
+  assert.equal((await fetch(`${svc.inboxUrl}/ask/inbox/api/items/${phish.id}/unhide`, { method: 'POST' })).status, 200);
+  assert.equal((await fetch(`${svc.publicUrl}/ask/${phish.id}`)).status, 200);
+
+  // Oversized reply (>8000 chars) rejected with 400
+  assert.equal((await fetch(`${svc.inboxUrl}/ask/inbox/api/items/${phish.id}/reply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reply: 'x'.repeat(8001) }),
+  })).status, 400);
+
+  // Content-Type (415), public CSRF (403), honeypot (400), oversized body (413)
+  assert.equal((await fetch(`${svc.publicUrl}/ask/api/submissions`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' })).status, 415);
+  assert.equal((await fetch(`${svc.publicUrl}/ask/mcp`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' })).status, 415);
+  assert.equal((await fetch(`${svc.inboxUrl}/ask/inbox/api/items/${phish.id}/reply`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' })).status, 415);
+  assert.equal((await fetch(`${svc.publicUrl}/ask/api/submissions`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' }, body: JSON.stringify({ message: 'hi' }) })).status, 403);
+  assert.equal((await fetch(`${svc.publicUrl}/ask/api/submissions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'spam', website: 'https://spam.invalid' }) })).status, 400);
+  assert.equal((await fetch(`${svc.publicUrl}/ask/api/submissions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'a'.repeat(18000) }) })).status, 413);
+
+  // Streamable HTTP MCP flow
+  const mcpCall = async (payload) => {
+    const r = await fetch(`${svc.publicUrl}/ask/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Forwarded-For': '203.0.113.20' },
+      body: JSON.stringify(payload),
+    });
+    assert.equal(r.status, 200);
+    return r.json();
+  };
+  const init = await mcpCall({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25' } });
+  assert.equal(init.result.serverInfo.name, 'juniper-ask');
+  const listTools = await mcpCall({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+  assert.deepEqual(listTools.result.tools.map((t) => t.name), ['about', 'ask', 'check_answer']);
+
+  const emptyQ = await mcpCall({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'ask', arguments: { question: '  ', context: 'context only' } } });
+  assert.equal(emptyQ.result.isError, true);
+
+  const asked = await mcpCall({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'ask', arguments: { question: 'Which hydrophone model?', section: 'Tide Tables' } } });
+  const askedJson = JSON.parse(asked.result.content[0].text);
+  assert.equal(askedJson.status, 'pending');
+  assert.equal(askedJson.reply_url, `https://tiny-site.example/ask/${askedJson.id}`);
+
+  const checked = await mcpCall({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'check_answer', arguments: { id: created.id } } });
+  const checkedJson = JSON.parse(checked.result.content[0].text);
+  assert.equal(checkedJson.status, 'answered');
+  assert.match(checkedJson.reply, /hallway mic/);
+
+  // Foreign browser Origin rejected on MCP POST
+  const foreignMcp = await fetch(`${svc.publicUrl}/ask/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'ping' }),
+  });
+  assert.equal(foreignMcp.status, 403);
+
+  // HEAD across all public & inbox routes (0 body bytes, matching Content-Length, 503 at SSE capacity)
+  for (const [baseUrl, reqPath, hdrs, expectedStatus] of [
+    [svc.publicUrl, '/healthz', {}, 200],
+    [svc.publicUrl, '/ask', {}, 200],
+    [svc.publicUrl, '/ask/connect', {}, 200],
+    [svc.publicUrl, '/ask/mcp', { Accept: 'application/json' }, 200],
+    [svc.publicUrl, '/ask/mcp', { Accept: 'text/html' }, 200],
+    [svc.publicUrl, `/ask/${created.id}`, {}, 200],
+    [svc.publicUrl, `/ask/api/submissions/${created.id}`, {}, 200],
+    [svc.publicUrl, '/ask/missing', {}, 404],
+    [svc.inboxUrl, '/healthz', {}, 200],
+    [svc.inboxUrl, '/ask/inbox', {}, 200],
+    [svc.inboxUrl, '/ask/inbox/api/items', {}, 200],
+    [svc.inboxUrl, '/ask/inbox/api/events', {}, 200],
+    [svc.inboxUrl, '/ask/inbox/api/events/stream', {}, 200],
+  ]) {
+    const h = await rawHead(baseUrl, reqPath, hdrs);
+    assert.equal(h.status, expectedStatus, `HEAD ${reqPath}`);
+    assert.equal(h.bytes, 0, `HEAD ${reqPath} 0 body bytes`);
+    if (reqPath !== '/ask/inbox/api/events/stream') {
+      const g = await fetch(`${baseUrl}${reqPath}`, { headers: hdrs });
+      const buf = Buffer.from(await g.arrayBuffer());
+      assert.equal(Number(h.headers['content-length']), buf.length, `HEAD ${reqPath} Content-Length`);
+    }
+  }
+  assert.equal((await (await fetch(`${svc.inboxUrl}/healthz`)).json()).sseSubscribers, 0);
+
+  // 32 active SSE subscribers -> HEAD and GET both return 503 with matching Content-Length
+  const streams = [];
+  try {
+    for (let i = 0; i < 32; i++) {
+      const s = await new Promise((resolve, reject) => {
+        const u = new URL('/ask/inbox/api/events/stream', svc.inboxUrl);
+        const r = http.request({ hostname: u.hostname, port: u.port, path: u.pathname, method: 'GET' }, (res) => {
+          assert.equal(res.statusCode, 200);
+          res.once('data', () => resolve({ req: r, res }));
+        });
+        r.on('error', reject);
+        r.end();
+      });
+      streams.push(s);
+    }
+    const h503 = await rawHead(svc.inboxUrl, '/ask/inbox/api/events/stream');
+    const g503 = await fetch(`${svc.inboxUrl}/ask/inbox/api/events/stream`);
+    const g503Buf = Buffer.from(await g503.arrayBuffer());
+    assert.equal(g503.status, 503);
+    assert.equal(h503.status, 503);
+    assert.equal(h503.bytes, 0);
+    assert.equal(Number(h503.headers['content-length']), g503Buf.length);
+  } finally {
+    for (const s of streams) { s.req.destroy(); s.res.destroy(); }
+    await new Promise((r) => setTimeout(r, 40));
+  }
+  assert.equal((await (await fetch(`${svc.inboxUrl}/healthz`)).json()).sseSubscribers, 0);
+
+  // Behavioral form validation + Sent! confirmation check
+  const scripts = [...landingHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  let submitHandler = null;
+  let focused = false;
+  let postCount = 0;
+  let navHref = null;
+  let timerFn = null;
+  const msgEl = { value: '  ', focus() { focused = true; }, addEventListener() {} };
+  const btnEl = { disabled: false, textContent: 'Send' };
+  const errEl = { hidden: true, textContent: '' };
+  const sentEl = { hidden: true, textContent: '' };
+  vm.runInNewContext(scripts[0][1], {
+    document: {
+      getElementById(id) {
+        if (id === 'ask-form') return { addEventListener(ev, fn) { if (ev === 'submit') submitHandler = fn; } };
+        if (id === 'msg') return msgEl;
+        if (id === 'send-btn') return btnEl;
+        if (id === 'err') return errEl;
+        if (id === 'sent-ok') return sentEl;
+        return null;
+      },
+    },
+    FormData: class { get(k) { return k === 'message' ? msgEl.value : ''; } },
+    location: { set href(v) { navHref = v; } },
+    fetch: async () => { postCount += 1; return { ok: true, json: async () => ({ id: '11111111-2222-4333-8444-555555555555' }) }; },
+    setTimeout: (fn) => { timerFn = fn; },
+    encodeURIComponent,
+  });
+  await submitHandler({ preventDefault() {} });
+  assert.equal(postCount, 0);
+  assert.equal(errEl.hidden, false);
+  assert.equal(focused, true);
+  msgEl.value = 'Hello Juniper';
+  await submitHandler({ preventDefault() {} });
+  assert.equal(postCount, 1);
+  assert.equal(btnEl.textContent, 'Sent!');
+  assert.equal(sentEl.hidden, false);
+  timerFn();
+  assert.equal(navHref, '/ask/11111111-2222-4333-8444-555555555555');
+} finally {
+  await svc.close();
+  await new Promise((resolve) => webhookServer.close(resolve));
+}
+
+// 4. Trusted proxy opt-in: default trustProxy=false ignores X-Forwarded-For; trustProxy=true uses rightmost IP + global cap
+{
+  const directSvc = await startAskService({
+    publicPort: 0,
+    inboxPort: 0,
+    dbPath: ':memory:',
+    publicBase: 'https://tiny-site.example',
+    inboxBase: 'https://inbox.tiny-site.example',
+    rateLimitPer10Min: 2,
+    globalRateLimitPer10Min: 10,
+  });
+  try {
+    for (let i = 0; i < 2; i++) {
+      const r = await fetch(`${directSvc.publicUrl}/ask/api/submissions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `198.51.100.${i + 1}` },
+        body: JSON.stringify({ message: `direct ${i}` }),
+      });
+      assert.equal(r.status, 201);
+    }
+    const blocked = await fetch(`${directSvc.publicUrl}/ask/api/submissions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '198.51.100.99' },
+      body: JSON.stringify({ message: 'direct spoof attempt' }),
+    });
+    assert.equal(blocked.status, 429, 'default trustProxy=false must ignore X-Forwarded-For');
+  } finally {
+    await directSvc.close();
+  }
+
+  const proxySvc = await startAskService({
+    publicPort: 0,
+    inboxPort: 0,
+    dbPath: ':memory:',
+    publicBase: 'https://tiny-site.example',
+    inboxBase: 'https://inbox.tiny-site.example',
+    trustProxy: true,
+    rateLimitPer10Min: 2,
+    globalRateLimitPer10Min: 3,
+  });
+  try {
+    for (let i = 0; i < 2; i++) {
+      const r = await fetch(`${proxySvc.publicUrl}/ask/api/submissions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `10.0.0.${i + 1}, 203.0.113.9` },
+        body: JSON.stringify({ message: `proxy ${i}` }),
+      });
+      assert.equal(r.status, 201);
+    }
+    const leftSpoof = await fetch(`${proxySvc.publicUrl}/ask/api/submissions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.0.0.99, 203.0.113.9' },
+      body: JSON.stringify({ message: 'left spoof' }),
+    });
+    assert.equal(leftSpoof.status, 429, 'trustProxy=true must bucket by rightmost XFF IP');
+
+    const third = await fetch(`${proxySvc.publicUrl}/ask/api/submissions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.10' },
+      body: JSON.stringify({ message: 'global 3' }),
+    });
+    assert.equal(third.status, 201);
+    const fourth = await fetch(`${proxySvc.publicUrl}/ask/api/submissions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.11' },
+      body: JSON.stringify({ message: 'global 4' }),
+    });
+    assert.equal(fourth.status, 429, 'global write flood cap must return 429 across distinct IPs');
+  } finally {
+    await proxySvc.close();
+  }
+}
+
+// 5. External siteShell injection + pagination (>50 items) + SSE catch-up (>100 missed events) + tiny-site example config
+{
+  const demoCfg = loadConfigFile(path.join(ASK_ROOT, 'examples', 'tiny-site', 'ask.config.json'));
+  const bulkSvc = await startAskService({
+    ...demoCfg,
+    publicPort: 0,
+    inboxPort: 0,
+    publicBase: null,
+    inboxBase: null,
+    shellPath: validShell,
+    rateLimitPer10Min: 0,
+  });
+  try {
+    const html = await (await fetch(`${bulkSvc.publicUrl}/ask`)).text();
+    assert.ok(html.includes('data-custom-shell="1"'), 'optional siteShell must render header and footer');
+    assert.ok(html.includes('<link rel="stylesheet" href="/css/tokens.css?v=1234abcd">'));
+    assert.ok(html.includes('<script src="/js/site-shell.js?v=5678ef01"></script>'));
+
+    for (let i = 1; i <= 105; i++) {
+      const r = await fetch(`${bulkSvc.publicUrl}/ask/api/submissions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: `note ${i}` }),
+      });
+      assert.equal(r.status, 201);
+    }
+    const p1 = await (await fetch(`${bulkSvc.inboxUrl}/ask/inbox/api/items?status=pending&limit=50&offset=0`)).json();
+    assert.equal(p1.items.length, 50);
+    assert.equal(p1.hasMore, true);
+    const p3 = await (await fetch(`${bulkSvc.inboxUrl}/ask/inbox/api/items?status=pending&limit=50&offset=100`)).json();
+    assert.equal(p3.items.length, 5);
+    assert.equal(p3.hasMore, false);
+
+    // SSE catch-up drains all 104 missed events (2..105) with zero gaps
+    const ac = new AbortController();
+    const sse = await fetch(`${bulkSvc.inboxUrl}/ask/inbox/api/events/stream`, {
+      headers: { 'Last-Event-ID': '1' },
+      signal: ac.signal,
+    });
+    assert.equal(sse.status, 200);
+    const reader = sse.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    const seqs = [];
+    while (seqs.length < 104) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const parts = buf.split('\n\n');
+      buf = parts.pop() || '';
+      for (const part of parts) {
+        const m = part.match(/^id:\s*(\d+)/m);
+        if (m) seqs.push(Number(m[1]));
+      }
+    }
+    ac.abort();
+    assert.equal(seqs.length, 104);
+    for (let i = 0; i < 104; i++) assert.equal(seqs[i], i + 2);
+  } finally {
+    await bulkSvc.close();
+  }
+}
+
+fs.rmSync(tmpDir, { recursive: true, force: true });
+console.log('PASS ask/tests/run.mjs (all assertions passed)');

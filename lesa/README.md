@@ -11,14 +11,14 @@ First built for `parkertoddbrooks.com`, designed to drop into any static site, s
 - **Two interactions:**
   1. **Highlight text -> tap orb (deliberate, never auto-popped):** Native OS/Safari selection & Copy menu stay undisturbed. Tapping the orb opens Lēsa's frosted-glass seam card above a 33% scrim with context-aware actions (share link with `?hl=` highlight, send comment/edit, plus any custom host moves).
   2. **Tap orb (no selection):** Billiard-cue spin + 20↔80 morph; repeated taps pop playful Lēsa & Bucky guide bubbles with iridescent links.
-- **Highlight to Share handoff:** Sets `html.has-lesa-bucky` while ON so [Highlight to Share](https://github.com/wipcomputer/wip-dev-kit/tree/main/web) automatically hides its duplicate pill; turning Lēsa & Bucky OFF in the footer restores the plain Highlight to Share pill immediately.
+- **Highlight to Share handoff:** Sets `html.has-lesa-bucky` while ON so [Highlight to Share](../web/highlight-to-share/SKILL.md) automatically hides its duplicate pill; turning Lēsa & Bucky OFF in the footer restores the plain Highlight to Share pill immediately.
 - **Responsive dismissal (matching Aptik Music Player):**
   - **Desktop (`>= 834px`):** No drag grab-bar / small pill; click anywhere outside the dialog or press `Escape` to close.
   - **Mobile (`< 834px`):** Top grab pill + 4-way swipe-to-dismiss (left/right reveals the round `×`, up/down dismisses, plus tap outside).
 
 ## Quick install (single-page site)
 
-Try [Ferry Press](demo.html) or the [original interaction demo](original.html). Load both the stylesheet and script. The default label and voice are Guide. Set `toggleLabel` and `voiceName` for your site.
+Start with [Ferry Press](demo.html). The [original demo](original.html) shows Parker’s version. Load both the stylesheet and script. The default label and voice are Guide. Set `toggleLabel` and `voiceName` for your site.
 
 ```html
 <link rel="stylesheet" href="lesa-orb.css">

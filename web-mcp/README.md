@@ -45,7 +45,7 @@ Keep canonical `baseUrl` set to the site's production origin so entry links stay
 
 Point your coding agent at this repo and ask it to set up the kit for your site. It reads [SKILL.md](SKILL.md), which says what to write and how to check it.
 
-To see it work first, run the invented example:
+From the repository root, run `cd web-mcp` once. Run the example and tests below from that directory.
 
 ```sh
 node scripts/ask.mjs --config examples/tiny-site/site.config.json connection '{"a":"Otto Linden","b":"Juniper Vale"}'

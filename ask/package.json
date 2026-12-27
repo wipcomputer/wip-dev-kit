@@ -1,0 +1,12 @@
+{
+  "name": "wip-ask-kit",
+  "version": "0.1.0",
+  "description": "Zero-dependency intake, shareable reply-by-link pages, Streamable HTTP MCP messaging, and an isolated owner inbox for personal sites.",
+  "type": "module",
+  "license": "MIT",
+  "author": "WIP Computer, Inc.",
+  "private": true,
+  "bin": { "wip-ask": "server/server.mjs" },
+  "scripts": { "test": "node tests/run.mjs" },
+  "engines": { "node": ">=24" }
+}

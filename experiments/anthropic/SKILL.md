@@ -6,7 +6,7 @@ interface: [skill]
 metadata:
   display-name: "WIP Computer Anthropic Kit"
   version: "0.0.0"
-  homepage: "https://github.com/wipcomputer/wip-dev-kit/tree/main/anthropic"
+  homepage: "https://github.com/wipcomputer/wip-dev-kit/tree/main/experiments/anthropic"
   author: "WIP Computer, Inc."
   category: agent-tools
 compatibility: Tools target Claude Code on macOS first. Each tool's own SKILL.md states its requirements.
