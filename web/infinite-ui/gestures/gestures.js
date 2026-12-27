@@ -285,6 +285,8 @@ window.PageGestures = {
         const footerRect = footer ? footer.getBoundingClientRect() : null;
         const runwayEl = document.querySelector('.next-runway');
         const runwayRect = runwayEl && runwayEl.offsetParent ? runwayEl.getBoundingClientRect() : null;
+        const prevEl = document.querySelector('.prev-runway');
+        const prevRect = prevEl && prevEl.offsetParent ? prevEl.getBoundingClientRect() : null;
         document.body.style.overflow = 'hidden';
 
         fromPage.style.position   = 'fixed';
@@ -304,8 +306,6 @@ window.PageGestures = {
         }
 
         if (runwayRect) Object.assign(runwayEl.style, { position: 'fixed', top: runwayRect.top + 'px', left: '0', right: '0', zIndex: '10', willChange: 'transform' });
-        const prevEl = document.querySelector('.prev-runway');
-        const prevRect = prevEl && prevEl.offsetParent ? prevEl.getBoundingClientRect() : null;
         if (prevRect) Object.assign(prevEl.style, { position: 'fixed', top: prevRect.top + 'px', left: '0', right: '0', zIndex: '10', willChange: 'transform' });
 
         // Pre-position toPage OFF-VIEWPORT before making it visible so it
@@ -353,7 +353,8 @@ window.PageGestures = {
           fromPage.style.cssText = '';
           toPage.style.cssText = '';
           if (footer) footer.style.cssText = '';
-          if (runwayRect) { runwayEl.style.cssText = ''; labelRunway(); }
+          if (runwayRect) runwayEl.style.cssText = '';
+          labelRunway();
           if (prevRect) prevEl.style.cssText = '';
           // Always land at the top of the new section — whether you arrived
           // via forward or backward navigation, the new page should read from
