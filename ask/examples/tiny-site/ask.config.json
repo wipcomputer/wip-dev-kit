@@ -1,0 +1,13 @@
+{
+  "ownerName": "Juniper Vale",
+  "siteName": "Juniper Vale's Notebook",
+  "serverName": "juniper-ask",
+  "host": "127.0.0.1",
+  "publicPort": 8742,
+  "inboxPort": 8743,
+  "publicBase": "http://127.0.0.1:8742",
+  "inboxBase": "http://127.0.0.1:8743",
+  "dbPath": ":memory:",
+  "placeholder": "Ask Juniper a question about Harbor Lights, tide tables, or suggest a correction...",
+  "timeZone": "UTC"
+}

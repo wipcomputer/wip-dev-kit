@@ -10,7 +10,7 @@ A small invented site, to show the kit travels. Juniper Vale's Notebook has seve
 | `site.config.json` | The config, with the graph. |
 | `site.no-graph.config.json` | The config without a graph, reading entries from the module. |
 
-Commands below run from the kit's root folder.
+From the repository root, run `cd web-mcp` once before the commands below.
 
 ## Check it
 

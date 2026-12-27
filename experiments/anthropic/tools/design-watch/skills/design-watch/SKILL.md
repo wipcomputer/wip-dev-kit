@@ -7,7 +7,7 @@ interface: [skill, claude-code-hook, claude-code-plugin]
 metadata:
   display-name: "Design watch"
   version: "0.1.0"
-  homepage: "https://github.com/wipcomputer/wip-dev-kit/tree/main/anthropic"
+  homepage: "https://github.com/wipcomputer/wip-dev-kit/tree/main/experiments/anthropic"
   author: "WIP Computer, Inc."
   category: agent-tools
 compatibility: Claude Code with the claude.ai artifacts tools (get_artifact, read_comments, read_artifact) and the session cron tools (CronCreate, CronList, CronDelete). Node 18 or later.

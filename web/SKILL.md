@@ -1,6 +1,6 @@
 ---
-name: wip-wip-kit
-description: A catalog of small interface pieces for websites, taken from a working site, each with its code and a SKILL.md that says what it does, how to add it, how to test it and how to improve it. Infinite UI (a whole-site photo viewer, page-to-page gestures, the player handoff), Highlight to share, Page Dictate, type size and a gallery badge. Use when your person wants one of these on their site, or wants to improve one.
+name: wip-web-components
+description: Choose and test website components for photos, gestures, sharing, galleries, type, dictation, AI disclosures and MCP connection guides. Check generated files before publishing.
 license: MIT
 interface: [skill]
 metadata:
@@ -30,9 +30,13 @@ One folder per piece. Each folder's `SKILL.md` covers what it does, how to add i
 | gallery-badge | A corner badge that morphs from a stack of pictures into a play button: this picture opens a gallery | JS + CSS | [gallery-badge/SKILL.md](gallery-badge/SKILL.md) |
 | ai-disclosure | Mount AI disclosures and copyable setup prompts only after an explicit click, plus a static CI/deploy checker forbidding hidden prompt text and vendor-locked links | drop-in script + Node checker | [ai-disclosure/SKILL.md](ai-disclosure/SKILL.md) |
 | connect-mcp | Host-configured MCP connection guide with capability cards, monochrome pill tabs (Claude, ChatGPT, Gemini, Grok Bot, Grok Build, VS Code, CLI Agents), inline copy icons, and keyboard navigation | drop-in JS + CSS | [connect-mcp/SKILL.md](connect-mcp/SKILL.md) |
+| generated-files | Verify generated output before deployment | Node build tool | [Guide](generated-files/README.md) |
 
 ## How to pick
 
+- Check a build for stale outputs with [Generated files](generated-files/README.md).
+- Reveal instructions on demand with [AI disclosure](ai-disclosure/SKILL.md).
+- Show client setup steps with [Connect MCP](connect-mcp/SKILL.md).
 - Readers should be able to point at an exact place on the site: highlight-to-share.
 - Pictures in many places, looked at one after another: infinite-ui/photo-viewer (add gallery-badge to the pictures that open a set).
 - A one-page site whose pages should flow into each other, or a phone menu that opens with a swipe: infinite-ui/gestures.

@@ -6,7 +6,7 @@
   "type": "module",
   "license": "MIT",
   "author": "WIP Computer, Inc.",
-  "homepage": "https://github.com/wipcomputer/wip-dev-kit/tree/main/anthropic",
+  "homepage": "https://github.com/wipcomputer/wip-dev-kit/tree/main/experiments/anthropic",
   "engines": { "node": ">=18" },
   "files": [
     ".claude-plugin/",

@@ -32,7 +32,7 @@ What each element looks like and why: [DESIGN.md](../../DESIGN.md). Every featur
 - `player/aptik-lists.js`: draws albums from plain data as the markup the player reads (`.credit-entry` with a cover, title, artist, year and an empty `.ce-previews` list), and turns the same data into the previews object, so a site needs no `previews.json`. The album shape is in its header. Use it, or draw the markup in "How to add it to a site" yourself.
 - `examples/one-album/`: the smallest page: one album from plain data. `examples/second-site/`: a made-up label with three pages and its own design; play an album on one page and it keeps playing on the others. Both run with no network (generated tones, drawn covers). Serve `tools/web-player/` and open them.
 - The pop-out: the bar's expand arrows open `popoutUrl` (the same page with `?popout`) in its own window. The page marks `<html class="is-popout">` in its head before anything draws (see the examples' first script).
-- Checks: `node tools/web-player/tests/run.mjs` (Node 22+, Google Chrome).
+- Checks from `apple/`: `node tools/web-player/tests/run.mjs` (Node 22+, Google Chrome).
 
 ## What it does
 
