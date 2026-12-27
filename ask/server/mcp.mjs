@@ -3,6 +3,29 @@
 
 export const MCP_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 
+const TOOL_NAME_RE = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;
+
+export function resolveToolNames(raw) {
+  if (raw === undefined || raw === null) {
+    return { about: 'about', ask: 'ask', checkAnswer: 'check_answer' };
+  }
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('Invalid toolNames: expected an object');
+  }
+  const about = raw.about === undefined ? 'about' : raw.about;
+  const ask = raw.ask === undefined ? 'ask' : raw.ask;
+  const checkAnswer = raw.checkAnswer === undefined ? 'check_answer' : raw.checkAnswer;
+  for (const [k, v] of [['about', about], ['ask', ask], ['checkAnswer', checkAnswer]]) {
+    if (typeof v !== 'string' || !TOOL_NAME_RE.test(v)) {
+      throw new Error(`Invalid toolNames.${k}: must match ${TOOL_NAME_RE}`);
+    }
+  }
+  if (new Set([about, ask, checkAnswer]).size !== 3) {
+    throw new Error('Invalid toolNames: tool names must be distinct');
+  }
+  return { about, ask, checkAnswer };
+}
+
 export function createAskMcp({
   store,
   alerts,
@@ -11,20 +34,22 @@ export function createAskMcp({
   ownerName = 'Site Owner',
   siteName = ownerName,
   serverName = 'wip-ask',
+  toolNames = null,
   allowedLinkOrigins = null,
 }) {
   const base = publicBase.replace(/\/$/, '');
   const endpoint = `${base}/ask/mcp`;
+  const names = resolveToolNames(toolNames);
 
   const tools = [
     {
-      name: 'about',
+      name: names.about,
       description: `Learn how Ask ${ownerName} works and how unguessable, shareable reply links work.`,
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     {
-      name: 'ask',
+      name: names.ask,
       description:
         `Send a note, question, recollection, or suggested edit to ${ownerName}. ` +
         'IMPORTANT: Before calling this tool, show the user the exact text you plan to send and get their explicit approval, ' +
@@ -47,12 +72,12 @@ export function createAskMcp({
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
     {
-      name: 'check_answer',
+      name: names.checkAnswer,
       description: `Check the status and ${ownerName}'s reply for a submission by its UUID.`,
       inputSchema: {
         type: 'object',
         properties: {
-          id: { type: 'string', description: 'The UUID returned by ask.' },
+          id: { type: 'string', description: `The UUID returned by ${names.ask}.` },
         },
         required: ['id'],
         additionalProperties: false,
@@ -94,7 +119,7 @@ export function createAskMcp({
         serverInfo: { name: serverName, title: `Ask ${ownerName}`, version: '0.1.0' },
         instructions:
           `Send a question, note, or suggested edit to ${ownerName}. ` +
-          'Always show the user the exact message and get their confirmation before calling ask. ' +
+          `Always show the user the exact message and get their confirmation before calling ${names.ask}. ` +
           `Replies are written by ${ownerName} and published at an unguessable, shareable-by-link page.`,
       });
     }
@@ -111,7 +136,7 @@ export function createAskMcp({
       const name = params?.name;
       const args = params?.arguments && typeof params.arguments === 'object' ? params.arguments : {};
 
-      if (name === 'about') {
+      if (name === names.about) {
         return ok(id, toolText({
           owner: ownerName,
           siteName,
@@ -119,7 +144,7 @@ export function createAskMcp({
           askPage: `${base}/ask`,
           mcpEndpoint: endpoint,
           howItWorks:
-            `Send a question, comment, or suggested edit via ask. ` +
+            `Send a question, comment, or suggested edit via ${names.ask}. ` +
             `${ownerName} reads it in a private owner inbox and replies when ready. ` +
             'Each submission gets its own standalone shareable link (anyone with the link can read it, no sign-in required). ' +
             'Follow-ups create a new exchange linked to the prior one via follow_up_of.',
@@ -127,7 +152,7 @@ export function createAskMcp({
         }));
       }
 
-      if (name === 'ask') {
+      if (name === names.ask) {
         try {
           const question = typeof args.question === 'string' ? args.question.trim() : '';
           if (!question) {
@@ -154,7 +179,7 @@ export function createAskMcp({
             reply_url: `${base}/ask/${submission.id}`,
             check_url: `${base}/ask/api/submissions/${submission.id}`,
             follow_up_of: submission.followUpOf,
-            note: `Delivered to ${ownerName}. Anyone with reply_url can read the submission and reply. Use check_answer with this id to check for a reply.`,
+            note: `Delivered to ${ownerName}. Anyone with reply_url can read the submission and reply. Use ${names.checkAnswer} with this id to check for a reply.`,
           }));
         } catch (e) {
           const isClientErr = e?.status && Number.isInteger(e.status) && e.status >= 400 && e.status < 500;
@@ -162,7 +187,7 @@ export function createAskMcp({
         }
       }
 
-      if (name === 'check_answer') {
+      if (name === names.checkAnswer) {
         const sub = store.getPublicSubmission(String(args.id || '').trim());
         if (!sub) {
           return ok(id, toolText({ error: 'Submission not found.' }, true));
@@ -189,5 +214,5 @@ export function createAskMcp({
     return err(id, -32601, `Method not found: ${method}`);
   }
 
-  return { tools, endpoint, handleMessage };
+  return { tools, toolNames: names, askToolName: names.ask, endpoint, handleMessage };
 }

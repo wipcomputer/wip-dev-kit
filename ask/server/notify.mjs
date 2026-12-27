@@ -3,12 +3,18 @@
 
 import crypto from 'node:crypto';
 
+const HEADER_PREFIX_RE = /^[A-Za-z][A-Za-z0-9-]{0,31}$/;
+
 export function createAlertHub({
   webhookUrl = null,
   webhookToken = null,
   webhookSecret = null,
+  headerPrefix = 'X-WIP-Ask',
   log = () => {},
 } = {}) {
+  if (typeof headerPrefix !== 'string' || !HEADER_PREFIX_RE.test(headerPrefix)) {
+    throw new Error('Invalid webhook headerPrefix');
+  }
   let validatedWebhookUrl = null;
   if (webhookUrl) {
     let parsed;
@@ -46,15 +52,15 @@ export function createAlertHub({
     const headers = {
       'Content-Type': 'application/json; charset=utf-8',
       'User-Agent': 'wip-ask-kit/0.1',
-      'X-WIP-Ask-Event': event.event,
-      'X-WIP-Ask-Seq': String(event.seq),
+      [`${headerPrefix}-Event`]: event.event,
+      [`${headerPrefix}-Seq`]: String(event.seq),
     };
     if (webhookToken) {
       headers.Authorization = `Bearer ${webhookToken}`;
     }
     if (webhookSecret) {
       const sig = crypto.createHmac('sha256', webhookSecret).update(body).digest('hex');
-      headers['X-WIP-Ask-Signature'] = `sha256=${sig}`;
+      headers[`${headerPrefix}-Signature`] = `sha256=${sig}`;
     }
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 5000);

@@ -28,7 +28,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createAskMcp } from './mcp.mjs';
+import { createAskMcp, resolveToolNames } from './mcp.mjs';
 import { createAlertHub } from './notify.mjs';
 import {
   renderAskLanding,
@@ -129,8 +129,13 @@ function validateShellAssets(list, label, shellPath) {
   });
 }
 
-function loadSiteShell(shellPath) {
-  if (!shellPath) return null;
+function loadSiteShell(shellPath, { required = false } = {}) {
+  if (!shellPath) {
+    if (required) {
+      throw new Error('--shell / ASK_SHELL_PATH is required (path to site-shell.json)');
+    }
+    return null;
+  }
   const stat = fs.lstatSync(shellPath);
   if (stat.isSymbolicLink() || !stat.isFile()) {
     throw new Error(`${shellPath}: shell path must be a regular file, not a symlink`);
@@ -142,7 +147,7 @@ function loadSiteShell(shellPath) {
   if (!raw.assets || typeof raw.assets !== 'object') {
     throw new Error(`${shellPath}: expected JSON with "assets: { css: [], js: [] }"`);
   }
-  return {
+  const shellOut = {
     header: raw.header,
     footer: raw.footer,
     assets: {
@@ -150,6 +155,16 @@ function loadSiteShell(shellPath) {
       js: validateShellAssets(raw.assets.js, 'js', shellPath),
     },
   };
+  if (raw.connect != null) {
+    if (typeof raw.connect !== 'object' || Array.isArray(raw.connect)) {
+      throw new Error(`${shellPath}: expected object "connect: { css: [], js: [] }"`);
+    }
+    shellOut.connect = {
+      css: validateShellAssets(raw.connect.css ?? [], 'css', shellPath),
+      js: validateShellAssets(raw.connect.js ?? [], 'js', shellPath),
+    };
+  }
+  return shellOut;
 }
 
 export function loadConfigFile(configPath) {
@@ -335,8 +350,10 @@ export async function startAskService(opts = {}) {
   const placeholder = opts.placeholder || null;
   const eventSchema = opts.eventSchema || 'wip.ask.alert.v1';
 
-  const siteShell = loadSiteShell(opts.shellPath || null);
+  const siteShell = loadSiteShell(opts.shellPath || null, { required: Boolean(opts.requireShell) });
   const extraInboxOrigins = parseOriginList(opts.inboxAllowedOrigins, 'ASK_INBOX_ALLOWED_ORIGINS');
+  const allowedLinkOrigins = parseOriginList(opts.allowedLinkOrigins, 'ASK_ALLOWED_LINK_ORIGINS');
+  const resolvedToolNames = resolveToolNames(opts.toolNames);
   let validatedCorsOrigin = null;
   if (opts.mcpCorsOrigin != null && opts.mcpCorsOrigin !== '') {
     const parsedCors = parseOriginList([opts.mcpCorsOrigin], 'ASK_MCP_CORS_ORIGIN');
@@ -352,9 +369,22 @@ export async function startAskService(opts = {}) {
     webhookUrl: opts.webhookUrl || null,
     webhookToken: opts.webhookToken || null,
     webhookSecret: opts.webhookSecret || null,
+    headerPrefix: opts.webhookHeaderPrefix === undefined ? 'X-WIP-Ask' : opts.webhookHeaderPrefix,
     log,
   });
   const store = openAskStore(opts.dbPath || ':memory:', { eventSchema });
+  const renderers = {
+    renderAskLanding,
+    renderConnectPage,
+    renderInboxPage,
+    renderMcpBrowserPage,
+    renderNotFoundPage,
+    renderSubmissionPage,
+    ...(opts.pages || {}),
+  };
+  const onInboxRequest = typeof opts.onInboxRequest === 'function' ? opts.onInboxRequest : null;
+  const resolveBodyEnd = (ctx) => (typeof opts.bodyEnd === 'function' ? opts.bodyEnd(ctx) : (opts.bodyEnd || ''));
+  const headExtra = opts.headExtra || '';
 
   let publicBase = validatedPublicBase;
   let inboxBase = validatedInboxBase;
@@ -408,14 +438,17 @@ export async function startAskService(opts = {}) {
     return sendJson(res, status, { error: err.message || 'Request failed.' });
   }
 
-  const pageOpts = () => ({
+  const pageOpts = (page = 'public') => ({
     publicBase,
     ownerName,
     siteName,
     serverName,
+    toolNames: mcp?.toolNames || opts.toolNames || null,
     placeholder,
     timeZone,
     siteShell,
+    headExtra,
+    bodyEnd: resolveBodyEnd({ page, publicBase, inboxBase }),
   });
 
   const publicServer = http.createServer(async (req, res) => {
@@ -437,7 +470,7 @@ export async function startAskService(opts = {}) {
         if (isRead) {
           const accept = String(req.headers.accept || '');
           if (accept.includes('text/html')) {
-            return sendHtml(res, 200, renderMcpBrowserPage({ ...pageOpts(), tools: mcp.tools }), frameDenyHeaders);
+            return sendHtml(res, 200, renderers.renderMcpBrowserPage({ ...pageOpts('mcp'), tools: mcp.tools }), frameDenyHeaders);
           }
           return sendJson(res, 200, {
             name: serverName,
@@ -460,7 +493,7 @@ export async function startAskService(opts = {}) {
           } catch {
             return sendJson(res, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, corsHeaders);
           }
-          if (payload?.method === 'tools/call' && payload?.params?.name === 'ask') {
+          if (payload?.method === 'tools/call' && payload?.params?.name === mcp.askToolName) {
             if (!allowWrite(req)) {
               return sendJson(res, 429, { jsonrpc: '2.0', id: payload.id ?? null, error: { code: -32000, message: 'Rate limit exceeded. Try again later.' } }, corsHeaders);
             }
@@ -476,11 +509,11 @@ export async function startAskService(opts = {}) {
       }
 
       if (p === '/ask' && isRead) {
-        return sendHtml(res, 200, renderAskLanding(pageOpts()), frameDenyHeaders);
+        return sendHtml(res, 200, renderers.renderAskLanding(pageOpts('landing')), frameDenyHeaders);
       }
 
       if (p === '/ask/connect' && isRead) {
-        return sendHtml(res, 200, renderConnectPage(pageOpts()), frameDenyHeaders);
+        return sendHtml(res, 200, renderers.renderConnectPage(pageOpts('connect')), frameDenyHeaders);
       }
 
       if (p === '/ask/api/submissions' && req.method === 'POST') {
@@ -506,7 +539,7 @@ export async function startAskService(opts = {}) {
         if (body.website && String(body.website).trim()) {
           return sendJson(res, 400, { error: 'Rejected.' });
         }
-        const { submission, event } = store.createSubmission(body, { publicBase, inboxBase });
+        const { submission, event } = store.createSubmission(body, { publicBase, inboxBase, allowedLinkOrigins });
         alerts.emit(event);
         return sendJson(res, 201, {
           id: submission.id,
@@ -541,8 +574,8 @@ export async function startAskService(opts = {}) {
       const pageMatch = p.match(/^\/ask\/([^/]+)$/);
       if (pageMatch && isUuid(pageMatch[1]) && isRead) {
         const sub = store.getPublicSubmission(pageMatch[1]);
-        if (!sub) return sendHtml(res, 404, renderNotFoundPage(pageOpts()), inboxFrameHeaders);
-        return sendHtml(res, 200, renderSubmissionPage(sub, pageOpts()), inboxFrameHeaders);
+        if (!sub) return sendHtml(res, 404, renderers.renderNotFoundPage(pageOpts('not-found')), inboxFrameHeaders);
+        return sendHtml(res, 200, renderers.renderSubmissionPage(sub, pageOpts('submission')), inboxFrameHeaders);
       }
 
       return sendJson(res, 404, { error: 'Not found.' });
@@ -566,7 +599,12 @@ export async function startAskService(opts = {}) {
       }
 
       if ((p === '/ask/inbox' || p === '/') && isRead) {
-        return sendHtml(res, 200, renderInboxPage(pageOpts()), inboxFrameHeaders);
+        return sendHtml(res, 200, renderers.renderInboxPage(pageOpts('inbox')), inboxFrameHeaders);
+      }
+
+      if (onInboxRequest) {
+        const handled = await onInboxRequest(req, res, { pathname: p, isRead, noindexHeaders, inboxFrameHeaders });
+        if (handled) return;
       }
 
       if (p === '/ask/inbox/api/items' && isRead) {
@@ -713,6 +751,8 @@ export async function startAskService(opts = {}) {
     ownerName,
     siteName,
     serverName,
+    toolNames: resolvedToolNames,
+    allowedLinkOrigins,
   });
 
   log(`public listening on ${publicUrl} | inbox listening on ${inboxUrl}`);

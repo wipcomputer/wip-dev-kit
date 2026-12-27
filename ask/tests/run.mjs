@@ -692,5 +692,162 @@ try {
   }
 }
 
+// 6. Generic adapter hooks: toolNames, allowedLinkOrigins, siteShell.connect, requireShell, pages override, onInboxRequest
+{
+  await assert.rejects(
+    () => startAskService({ publicPort: 0, inboxPort: 0, dbPath: ':memory:', requireShell: true, shellPath: null }),
+    /ASK_SHELL_PATH is required/
+  );
+  // Regression: invalid/duplicate/empty toolNames and empty webhookHeaderPrefix fail BEFORE binding ports
+  const probePort = () => new Promise((resolve, reject) => {
+    const srv = http.createServer();
+    srv.listen(0, '127.0.0.1', () => {
+      const { port } = srv.address();
+      srv.close((err) => (err ? reject(err) : resolve(port)));
+    });
+  });
+  const freePub = await probePort();
+  const freeInb = await probePort();
+  for (const badTools of [
+    { about: '', ask: 'ask', checkAnswer: 'check_answer' },
+    { about: 'about', ask: 'bad name!', checkAnswer: 'check_answer' },
+    { about: 'same', ask: 'same', checkAnswer: 'check_answer' },
+  ]) {
+    await assert.rejects(
+      () => startAskService({ publicPort: freePub, inboxPort: freeInb, dbPath: ':memory:', toolNames: badTools }),
+      /Invalid toolNames/
+    );
+  }
+  // Confirm neither port was left bound after rejected startups
+  await new Promise((resolve, reject) => {
+    const s1 = http.createServer();
+    const s2 = http.createServer();
+    s1.listen(freePub, '127.0.0.1', () => {
+      s2.listen(freeInb, '127.0.0.1', () => {
+        s1.close(() => s2.close(resolve));
+      });
+    });
+    s1.on('error', reject);
+    s2.on('error', reject);
+  });
+  await assert.rejects(
+    () => startAskService({ publicPort: 0, inboxPort: 0, dbPath: ':memory:', webhookHeaderPrefix: '' }),
+    /headerPrefix/
+  );
+  const badConnectShell = path.join(tmpDir, 'bad-connect-shell.json');
+  fs.writeFileSync(badConnectShell, JSON.stringify({
+    header: '<header/>',
+    footer: '<footer/>',
+    assets: { css: ['/css/tokens.css'], js: ['/js/site-shell.js'] },
+    connect: { css: ['/js/connect-mcp.js'], js: ['/js/connect-mcp.js'] },
+  }));
+  await assert.rejects(
+    () => startAskService({ publicPort: 0, inboxPort: 0, dbPath: ':memory:', shellPath: badConnectShell }),
+    /invalid root-relative asset/
+  );
+
+  const connectShell = path.join(tmpDir, 'connect-shell.json');
+  fs.writeFileSync(connectShell, JSON.stringify({
+    header: '<header data-custom-shell="1"/>',
+    footer: '<footer data-custom-shell="1"/>',
+    assets: { css: ['/css/tokens.css?v=1234abcd'], js: ['/js/site-shell.js?v=5678ef01'] },
+    connect: { css: ['/css/connect-mcp.css?v=aabbccdd'], js: ['/js/connect-mcp.js?v=eeff0011'] },
+  }));
+  const { renderShell } = await import('../server/pages.mjs');
+  const adapterSvc = await startAskService({
+    publicPort: 0,
+    inboxPort: 0,
+    dbPath: ':memory:',
+    publicBase: 'https://staging.tiny-site.example',
+    inboxBase: 'https://inbox.tiny-site.example',
+    allowedLinkOrigins: 'https://tiny-site.example',
+    shellPath: connectShell,
+    requireShell: true,
+    ownerName: 'Juniper Vale',
+    serverName: 'juniper-ask',
+    toolNames: { about: 'about_juniper', ask: 'ask_juniper', checkAnswer: 'check_answer' },
+    headExtra: '  <link rel="icon" href="/favicon.ico">',
+    bodyEnd: ({ page }) => (page === 'inbox' ? '  <script data-owner-only="1"></script>' : ''),
+    pages: {
+      renderConnectPage: (o) => renderShell('Connect', 'Connect.', 'Custom connect.', '<div id="connect-root"></div>', {
+        noindex: false,
+        siteName: o.siteName,
+        publicBase: o.publicBase,
+        siteShell: o.siteShell,
+        extraCss: o.siteShell.connect.css,
+        extraJs: o.siteShell.connect.js,
+        headExtra: o.headExtra,
+        bodyEnd: o.bodyEnd,
+      }),
+    },
+    onInboxRequest: (req, res, { pathname, isRead }) => {
+      if (pathname === '/ask/inbox/custom.js' && isRead) {
+        const body = '/* owner-only */';
+        res.writeHead(200, { 'Content-Type': 'application/javascript', 'Content-Length': Buffer.byteLength(body) });
+        if (req.method === 'HEAD') res.end();
+        else res.end(body);
+        return true;
+      }
+      return false;
+    },
+    rateLimitPer10Min: 2,
+    globalRateLimitPer10Min: 10,
+  });
+  try {
+    // /ask/connect loads connect-mcp CSS/JS, while /ask does NOT
+    const connectHtml = await (await fetch(`${adapterSvc.publicUrl}/ask/connect`)).text();
+    assert.ok(connectHtml.includes('/css/connect-mcp.css?v=aabbccdd'));
+    assert.ok(connectHtml.includes('/js/connect-mcp.js?v=eeff0011'));
+    assert.ok(connectHtml.includes('<link rel="icon" href="/favicon.ico">'));
+    const askHtml = await (await fetch(`${adapterSvc.publicUrl}/ask`)).text();
+    assert.ok(!askHtml.includes('connect-mcp.js'), '/ask must not load connect-mcp assets');
+    assert.ok(!askHtml.includes('data-owner-only'), 'public /ask must not include inbox-only bodyEnd');
+    const inbHtml = await (await fetch(`${adapterSvc.inboxUrl}/ask/inbox`)).text();
+    assert.ok(inbHtml.includes('data-owner-only'), 'inbox page receives inbox bodyEnd');
+
+    // onInboxRequest serves only on inbox listener, never on public listener
+    assert.equal((await fetch(`${adapterSvc.inboxUrl}/ask/inbox/custom.js`)).status, 200);
+    assert.equal((await fetch(`${adapterSvc.publicUrl}/ask/inbox/custom.js`)).status, 404);
+
+    // Custom MCP tool names + rate limiting + allowedLinkOrigins for canonical production URL on staging host
+    const tools = await (await fetch(`${adapterSvc.publicUrl}/ask/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    })).json();
+    assert.deepEqual(tools.result.tools.map((t) => t.name), ['about_juniper', 'ask_juniper', 'check_answer']);
+
+    for (let i = 0; i < 2; i++) {
+      const r = await fetch(`${adapterSvc.publicUrl}/ask/mcp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: i + 2,
+          method: 'tools/call',
+          params: { name: 'ask_juniper', arguments: { question: `q ${i}`, url: 'https://tiny-site.example/notes/harbor' } },
+        }),
+      });
+      assert.equal(r.status, 200);
+      const createdId = JSON.parse((await r.json()).result.content[0].text).id;
+      const sub = await (await fetch(`${adapterSvc.publicUrl}/ask/api/submissions/${createdId}`)).json();
+      assert.equal(sub.url, 'https://tiny-site.example/notes/harbor', 'allowedLinkOrigins must preserve canonical site URL');
+    }
+    const rateBlocked = await fetch(`${adapterSvc.publicUrl}/ask/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 99,
+        method: 'tools/call',
+        params: { name: 'ask_juniper', arguments: { question: 'third' } },
+      }),
+    });
+    assert.equal(rateBlocked.status, 429, 'custom ask tool name must still enforce rate limit');
+  } finally {
+    await adapterSvc.close();
+  }
+}
+
 fs.rmSync(tmpDir, { recursive: true, force: true });
 console.log('PASS ask/tests/run.mjs (all assertions passed)');
