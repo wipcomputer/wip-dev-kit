@@ -11,7 +11,7 @@ One outcome: another agent can answer a question like "What did Otto Linden work
 
 ## What you get
 
-`server/wip-web-mcp.mjs`, one file. An MCP server over stdio. Node 18 or later, no dependencies, nothing to install.
+`server/wip-web-mcp.mjs` with zero-dependency modules (`core.mjs`, `http.mjs`, `agent-surfaces.mjs`, `owner.mjs`). Runs over stdio or read-only Streamable HTTP (`--http`). Node 18 or later (Node 24 LTS recommended for hosted servers; tested on Node 22+), nothing to install.
 
 | Tool | When it appears | What it returns |
 |---|---|---|
@@ -20,27 +20,49 @@ One outcome: another agent can answer a question like "What did Otto Linden work
 | `list_entries(kind?, since?, limit?, offset?)` | always | Entries, newest first, and every kind with its count. |
 | `related(name_or_id, kind?, limit?)` | the site has a graph | The people, groups, labels, places and projects linked to a name or entry. Each edge has its verb and the entry that proves it. |
 | `connection(a, b, max_depth?)` | the site has a graph | Direct links, the entries both appear in, and short paths. Each step has its proof. |
-| `propose_link(from, verb, to, url, quote)` | `--owner` only | Appends a proposal to the review queue. Never touches the graph. |
-| `clear_connections(confirm?, owner_said?)` | `--owner` only | Archives the graph files into `<trashDir>/<date>/` and resets the graph. The first call only lists what would move. The second needs the token and the owner's own words. |
+| `propose_link(from, verb, to, url, quote)` | stdio `--owner` only | Appends a proposal to the review queue. Never touches the graph. |
+| `clear_connections(confirm?, owner_said?)` | stdio `--owner` only | Archives the graph files into `<trashDir>/<date>/` and resets the graph. The first call only lists what would move. The second needs the token and the owner's own words. |
 
-It also lists every entry as an MCP resource (`entry://<host>/<id>`, Markdown).
+It lists every entry as an MCP resource (`entry://<host>/<id>`, Markdown) and advertises the URI template `entry://<host>/{id}` in `resources/templates/list`.
+
+In `--http` mode it supports both the `2026-07-28` stateless MCP spec (`server/discover`, `_meta`, `MCP-Protocol-Version` / `Mcp-Method` / `Mcp-Name` validation) and the `2025-11-25` / `2025-06-18` / `2025-03-26` `initialize` handshake. Browser `GET /mcp` (`Accept: text/html`) returns a self-contained HTML connection guide; SSE probes return `405`; plain JSON probes return `405` with self-documenting example payloads; `DELETE /mcp` returns `405`; `GET /healthz` returns release identity and counts.
 
 Every `url` an agent gets back is absolute and canonical: the address of the original on the site. Links to other places come back as `original_url`, or with `external: true`.
+
+## Static agent surfaces (`agent-surfaces.mjs`)
+
+`server/agent-surfaces.mjs` is pure and deterministic (zero wall-clock timestamps). Copy it into a site's build or run `--build-surfaces <dir>` to generate:
+
+- `api.json` (served at `/api`): static JSON discovery document pointing to `/mcp`, `/index.md`, `/sitemap.md`, `/sitemap.xml`, `/llms.txt`, `/skills.md`, `/rss.xml`, sections, data, and skills.
+- `sitemap.md`: compact Markdown index of discovery URLs, sections, and entries.
+- `skills.md`: YAML frontmatter + curated catalog of reusable guides and components.
+- `rss.xml`: valid RSS 2.0 XML with stable GUIDs and genuine publication dates only (omitting undated entries and year ranges).
+- `entries.json`: deterministic entry snapshot for hosted `--http` mode (no `built` timestamp).
+
+Pair these outputs with `web/generated-files/check-generated.mjs` (passing `inPlace` only for rewritten templates like `index.html`) so stale or skipped outputs block release.
 
 ## Adopt it on a site (steps for you, the agent)
 
 1. **Find the site's content.** A JSON or JS file, Markdown with front matter, a CMS export. Find out how the site addresses one entry (a path, a hash, an anchor). That address is the canonical url.
-2. **Write the entries.** Either a JSON index file, or a module that exports `entries()`. Use the shape below. Prefer the module when the content already lives in code: then there is no second copy to go stale.
-3. **Write `site.config.json`** in the site's repo. Shape below. The config belongs to the site, not to the kit.
+2. **Write the entries.** Either a JSON index file, or a module that exports `entries()`. Use the shape below. For hosted `--http` mode, emit a deterministic `entries.json` snapshot during the site build (HTTP mode refuses JS modules).
+3. **Write `site.config.json`** in the site's repo. Shape below. Include optional `agents` metadata (`sections`, `data`, `skills`, `rssKinds`) to populate `/api`, `/sitemap.md`, `/skills.md`, and `/rss.xml`.
 4. **If the site has a WIP Computer Network Graph,** point `graph.file` at its `graph.json`. Nothing to convert: the kit reads WIP Computer Network Graph's nodes and edges as published. If there's no graph, leave `graph` out.
 5. **Check it:** `node <kit>/server/wip-web-mcp.mjs --config site.config.json --check`. It prints the entry count, the kinds, how many graph nodes found their entry, and any warnings. Fix the warnings.
 6. **Ask it the test question** without an MCP client:
    `node <kit>/scripts/ask.mjs --config site.config.json connection '{"a":"<collaborator>","b":"<owner>"}'`
    Every shared entry should come back with its url on the site.
-7. **Connect an agent.** For Claude Code: `claude mcp add <site> -- node <kit>/server/wip-web-mcp.mjs --config <site>/site.config.json`. Any MCP client that runs a stdio command works the same way.
+7. **Connect an agent.** For local stdio Claude Code: `claude mcp add <site> -- node <kit>/server/wip-web-mcp.mjs --config <site>/site.config.json`. For hosted HTTP: `claude mcp add --transport http <site> https://<host>/mcp`.
 8. **Show the owner** the config, the check, and the answer to the test question before you commit anything.
 
-Reference the kit by path, or copy `server/wip-web-mcp.mjs` into the site (it's one file). Write down which you chose, and the kit commit if you copied it.
+Reference the kit by path for stdio, pin `server/` at a root-owned path (e.g. `/opt/wip-web-mcp/<kit-sha>/`) for hosted `--http`, and copy `server/agent-surfaces.mjs` only if the site build imports it directly (recording the kit commit).
+
+## Hosting rules for `--http`
+
+- `--http` and `--owner` are mutually exclusive; the CLI refuses the combination.
+- `--http` refuses `entries.module` and `graph.module` so no site JS executes on the server.
+- Keep canonical `baseUrl` on the production origin and pass `--serving-origin` for staging/Dev hosts. Supplied `Origin` headers must match `--serving-origin` exactly (`403` otherwise); requests with no `Origin` are allowed with no wildcard CORS header.
+- Store private snapshots (`entries.json`, `graph.json`, sanitized `site.config.json`) outside the nginx document root, resolved once per reload via `realpathSync` so symlink switches reload atomically.
+- Never log request bodies or query strings. Enforce a 64 KB body cap and a service-wide loopback rate cap, plus per-client rate limits at the reverse proxy (nginx).
 
 ## The site adapter contract
 

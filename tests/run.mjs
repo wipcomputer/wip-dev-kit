@@ -1,6 +1,6 @@
 // Run from a clean clone. Examples and protocol tests use fictional local data.
 import { execFileSync } from 'node:child_process';
-for (const test of ['examples.mjs', '../apple/tests/run.mjs', '../web-mcp/tests/run.mjs']) {
+for (const test of ['generated.mjs', 'examples.mjs', '../apple/tests/run.mjs', '../web-mcp/tests/run.mjs']) {
   const script = new URL(test, import.meta.url);
   execFileSync(process.execPath, ['--', script.pathname.split('/').at(-1)], {
     cwd: new URL('.', script), stdio: 'inherit'
