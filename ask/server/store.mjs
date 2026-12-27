@@ -218,6 +218,15 @@ export function openAskStore(dbPath, { eventSchema = 'wip.ask.alert.v1' } = {}) 
     return rec;
   }
 
+  function getCounts() {
+    const counts = { pending: 0, answered: 0, passed: 0, hidden: 0, total: 0 };
+    for (const r of stmtCounts.all()) {
+      if (r.status in counts) counts[r.status] = Number(r.count);
+      if (r.status !== 'hidden') counts.total += Number(r.count);
+    }
+    return counts;
+  }
+
   function listInbox({ status = null, limit = 50, offset = 0 } = {}) {
     const safeLimit = Math.min(200, Math.max(1, Number(limit) || 50));
     const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
@@ -227,14 +236,9 @@ export function openAskStore(dbPath, { eventSchema = 'wip.ask.alert.v1' } = {}) 
       : db.prepare(`SELECT * FROM submissions WHERE status != 'hidden' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`).all(fetchLimit, safeOffset);
     const hasMore = rows.length > safeLimit;
     const pageRows = hasMore ? rows.slice(0, safeLimit) : rows;
-    const counts = { pending: 0, answered: 0, passed: 0, hidden: 0, total: 0 };
-    for (const r of stmtCounts.all()) {
-      if (r.status in counts) counts[r.status] = Number(r.count);
-      if (r.status !== 'hidden') counts.total += Number(r.count);
-    }
     return {
       items: pageRows.map(rowToRecord),
-      counts,
+      counts: getCounts(),
       offset: safeOffset,
       limit: safeLimit,
       hasMore,
@@ -342,6 +346,7 @@ export function openAskStore(dbPath, { eventSchema = 'wip.ask.alert.v1' } = {}) 
   return {
     createSubmission,
     getPublicSubmission,
+    getCounts,
     listInbox,
     replySubmission,
     setStatus,

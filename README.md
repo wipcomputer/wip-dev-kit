@@ -2,7 +2,7 @@
 
 Borrow a feature from [Parker Todd Brooks’s website](https://parkertoddbrooks.com/) for your own site. Start with one interaction you like and use your own design and content.
 
-[Developer and agent guide](SKILL.md) · [Download the kit](https://github.com/wipcomputer/wip-dev-kit/archive/refs/heads/main.zip)
+[Developer and agent guide](SKILL.md) · [Raw agent guide](https://raw.githubusercontent.com/wipcomputer/wip-dev-kit/main/SKILL.md) · [Download the kit](https://github.com/wipcomputer/wip-dev-kit/archive/refs/heads/main.zip)
 
 ## Try it on the site
 
@@ -21,7 +21,7 @@ Borrow a feature from [Parker Todd Brooks’s website](https://parkertoddbrooks.
 
 Copy this into your coding assistant and swap in the feature and link you want.
 
-> Add Highlight to Share to my site, like https://parkertoddbrooks.com/#blog. Use https://github.com/wipcomputer/wip-dev-kit and read SKILL.md first. Match my design, keep the license notice, run the relevant tests and show me a working preview.
+> Add Highlight to Share to my site, like https://parkertoddbrooks.com/#blog. Read https://raw.githubusercontent.com/wipcomputer/wip-dev-kit/main/SKILL.md first (from https://github.com/wipcomputer/wip-dev-kit). Match my design, keep the license notice, run the relevant tests and show me a working preview.
 
 ## License
 

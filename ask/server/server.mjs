@@ -603,7 +603,13 @@ export async function startAskService(opts = {}) {
       }
 
       if (onInboxRequest) {
-        const handled = await onInboxRequest(req, res, { pathname: p, isRead, noindexHeaders, inboxFrameHeaders });
+        const handled = await onInboxRequest(req, res, {
+          pathname: p,
+          isRead,
+          noindexHeaders,
+          inboxFrameHeaders,
+          getCounts: () => store.getCounts(),
+        });
         if (handled) return;
       }
 

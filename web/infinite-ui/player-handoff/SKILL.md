@@ -6,7 +6,7 @@ license: MIT
 
 # player-handoff
 
-Part of Infinite UI ([../SKILL.md](../SKILL.md)). This folder holds no code. The player is in WIP Computer Apple Kit: https://github.com/wipcomputer/wip-dev-kit/tree/main/apple, `tools/web-player` (read its `SKILL.md` first). This file is the interaction the code has to keep.
+Part of Infinite UI ([../SKILL.md](../SKILL.md)). This folder holds no code. The player is in [WIP Computer Apple Kit web player](../../../apple/tools/web-player/SKILL.md) (read that `SKILL.md` first). This file is the interaction the code has to keep.
 
 ## The rule
 

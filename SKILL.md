@@ -40,11 +40,14 @@ Open [the demo index](http://127.0.0.1:8000/demo.html). GitHub shows HTML source
 | Mark gallery covers or adjust text size | [Gallery badge](web/gallery-badge/SKILL.md) · [Type size](web/type-size/SKILL.md) |
 | Dictate edits as the site owner | [Page Dictate reference](web/page-dictate/SKILL.md) |
 | Explore connections between people and projects | [Network Graph](network-graph/SKILL.md) · [Playlist Insights](network-graph/docs/use/playlist-insights.md) |
-| Search a site and publish agent surfaces | [Web MCP](web-mcp/) · [Local example](web-mcp/examples/tiny-site/). Read-only stdio or Streamable HTTP; deterministic `api.json`, `sitemap.md`, `skills.md`, `rss.xml`. |
+| Search a site and publish agent surfaces | [Web MCP](web-mcp/SKILL.md) · [Local example](web-mcp/examples/tiny-site/README.md). Read-only stdio or Streamable HTTP; deterministic `api.json`, `sitemap.md`, `skills.md`, `rss.xml`. |
 | Accept reader and agent notes with shareable reply links and an isolated owner inbox | [Ask](ask/SKILL.md) · [Local demo](ask/examples/tiny-site/README.md). Zero-dependency Node 24 + `node:sqlite`, Streamable HTTP MCP, split public and owner listeners. |
-| Play music across pages and player views | [Apple web player](apple/tools/web-player/SKILL.md) · [Examples](apple/tools/web-player/examples/). MusicKit sign-in remains unverified. |
+| Play music across pages and player views | [Apple web player](apple/tools/web-player/SKILL.md) · [One-album example](apple/tools/web-player/examples/one-album/index.html) · [Second-site example](apple/tools/web-player/examples/second-site/index.html). MusicKit sign-in remains unverified. |
 | Add an interactive orb and selection menu | [Lēsa web component](lesa/SKILL.md) · [Demo](lesa/demo.html) |
-| Explore Claude session recovery and design updates | [Anthropic experiments](experiments/anthropic/). Real restart and comment detection remain unverified. |
+
+### Experiments (outside the supported web catalog)
+
+- Explore Claude session recovery and design updates: [Anthropic experiments](experiments/anthropic/SKILL.md). Real restart and comment detection remain unverified.
 
 ## Use one feature
 
