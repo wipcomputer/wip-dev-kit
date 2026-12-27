@@ -54,6 +54,16 @@ try {
       await b.ev("document.querySelector('.next-runway .nr-arrow').click()");
       await sleep(1650);
       assert.equal(await b.ev("document.querySelector('[data-page].is-active').dataset.page"), 'mist');
+      // Forward snap from page 2 must keep the Previous runway off-screen instead of teleporting it into view.
+      await b.ev("document.querySelector('footer.site').scrollIntoView({ behavior: 'instant', block: 'end' })");
+      await b.ev("document.querySelector('.next-runway .nr-arrow').click()");
+      await sleep(400);
+      assert.equal(await b.ev("document.querySelector('.prev-runway').getBoundingClientRect().bottom <= 0"), true);
+      await sleep(1300);
+      assert.equal(await b.ev("document.querySelector('[data-page].is-active').dataset.page"), 'salt');
+      await b.ev("document.querySelector('.next-runway .nr-arrow').click()");
+      await sleep(1650);
+      assert.equal(await b.ev("document.querySelector('[data-page].is-active').dataset.page"), 'mist');
       await b.ev("document.querySelector('.prev-runway .nr-arrow').click()");
       await sleep(1650);
       assert.equal(await b.ev("document.querySelector('[data-page].is-active').dataset.page"), 'salt');
