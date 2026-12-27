@@ -24,6 +24,7 @@ Run `node tests/run.mjs` from the repository root with Node 22+, Python 3 and Ch
 | --- | --- |
 | Check generated Markdown and other files before publishing | [Generated files](web/generated-files/) |
 | Mount AI instructions and copyable prompts only on click | [AI disclosure](web/ai-disclosure/) · [Demo](web/ai-disclosure/demo.html) |
+| Show a multi-client MCP connection guide with copyable endpoints | [Connect MCP](web/connect-mcp/) · [Demo](web/connect-mcp/demo.html) |
 | Select text and share a link to the passage | [Highlight to Share](web/highlight-to-share/) · [Single-page example](web/highlight-to-share/example.html) |
 | Browse photos, swipe between pages, adjust type or dictate edits | [Web components](web/SKILL.md) |
 | Explore connections between people and projects | [Network Graph](network-graph/SKILL.md) · [Playlist Insights](network-graph/docs/use/playlist-insights.md) |

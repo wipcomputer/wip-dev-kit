@@ -29,6 +29,7 @@ One folder per piece. Each folder's `SKILL.md` covers what it does, how to add i
 | type-size | One setting, `--ts`, scales every font size; phones 1.06 | CSS pattern | [type-size/SKILL.md](type-size/SKILL.md) |
 | gallery-badge | A corner badge that morphs from a stack of pictures into a play button: this picture opens a gallery | JS + CSS | [gallery-badge/SKILL.md](gallery-badge/SKILL.md) |
 | ai-disclosure | Mount AI disclosures and copyable setup prompts only after an explicit click, plus a static CI/deploy checker forbidding hidden prompt text and vendor-locked links | drop-in script + Node checker | [ai-disclosure/SKILL.md](ai-disclosure/SKILL.md) |
+| connect-mcp | Host-configured MCP connection guide with capability cards, monochrome pill tabs (Claude, ChatGPT, Gemini, Grok Bot, Grok Build, VS Code, CLI Agents), inline copy icons, and keyboard navigation | drop-in JS + CSS | [connect-mcp/SKILL.md](connect-mcp/SKILL.md) |
 
 ## How to pick
 
