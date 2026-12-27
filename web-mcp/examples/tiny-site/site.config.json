@@ -4,6 +4,18 @@
   "baseUrl": "https://tiny-site.example",
   "entries": { "file": "entries.json" },
   "graph": { "file": "graph.json" },
+  "agents": {
+    "sections": [
+      { "label": "Notes", "url": "/notes/", "description": "Records, essays, ceramics and software notes." }
+    ],
+    "data": [
+      { "label": "Entries", "url": "/entries.json", "format": "application/json" },
+      { "label": "Graph", "url": "/graph.json", "format": "application/json" }
+    ],
+    "skills": [
+      { "name": "Tiny Site Guide", "url": "/notes/notes-on-tide-tables", "description": "Example guide entry.", "license": "MIT" }
+    ]
+  },
   "reviewQueue": "private/review-queue.jsonl",
   "trashDir": "private/_trash"
 }

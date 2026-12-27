@@ -190,6 +190,8 @@ section('Tiny site with its graph (no --owner)');
   // resources
   const rl = await s.rpc('resources/list', {});
   check('resources/list lists every entry', rl.result.resources.length === 7 && rl.result.resources[0].uri.startsWith('entry://tiny-site.example/'));
+  const rt = await s.rpc('resources/templates/list', {});
+  check('resources/templates/list advertises the entry URI template', rt.result.resourceTemplates.length === 1 && rt.result.resourceTemplates[0].uriTemplate === 'entry://tiny-site.example/{id}');
   const rr = await s.rpc('resources/read', { uri: rl.result.resources[0].uri });
   check('resources/read returns Markdown with the original url', /Original: https:\/\/tiny-site\.example\/notes\//.test(rr.result.contents[0].text));
   await s.stop();
@@ -350,6 +352,352 @@ section('Every returned url is absolute and canonical');
   }
   check(`all ${seenUrls.length} urls are absolute http(s)`, seenUrls.length > 50 && bad.filter((b) => !/canonical/.test(b)).length === 0, bad.join('; '));
   check('every on-site url is an entry\'s canonical url', bad.filter((b) => /canonical/.test(b)).length === 0, bad.join('; '));
+}
+
+// ---------------------------------------------------------------------------
+section('Read-only Streamable HTTP (--http)');
+{
+  const { createHttpServer } = await import('../server/http.mjs');
+  const { createState, loadConfig } = await import('../server/core.mjs');
+  const { spawnSync } = await import('node:child_process');
+
+  const refusedOwner = spawnSync(process.execPath, [SERVER, '--config', path.join(TINY, 'site.config.json'), '--http', '--owner'], { encoding: 'utf8' });
+  check('--http --owner is hard-refused', refusedOwner.status === 2 && /Refused/.test(refusedOwner.stderr), refusedOwner.stderr);
+
+  const refusedModule = spawnSync(process.execPath, [SERVER, '--config', path.join(TINY, 'site.no-graph.config.json'), '--http'], { encoding: 'utf8' });
+  check('--http refuses entries.module configs', refusedModule.status !== 0 && /entries\.module/.test(refusedModule.stderr), refusedModule.stderr);
+
+  // Two immutable releases behind a symlink so we can prove atomic reload on switch.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wip-web-mcp-http-'));
+  const relA = path.join(tmp, 'releases', 'sha-aaaa');
+  const relB = path.join(tmp, 'releases', 'sha-bbbb');
+  fs.mkdirSync(relA, { recursive: true });
+  fs.mkdirSync(relB, { recursive: true });
+  for (const f of ['entries.json', 'graph.json', 'site.config.json']) {
+    fs.copyFileSync(path.join(TINY, f), path.join(relA, f));
+    fs.copyFileSync(path.join(TINY, f), path.join(relB, f));
+  }
+  const entriesB = JSON.parse(fs.readFileSync(path.join(relB, 'entries.json'), 'utf8'));
+  entriesB.entries.push({
+    id: 'release-b-note', title: 'Release B Signal', kind: 'note', date: '2026-06-01',
+    url: '/notes/release-b-note', text: 'Only exists in release B.',
+  });
+  fs.writeFileSync(path.join(relB, 'entries.json'), JSON.stringify(entriesB, null, 2) + '\n');
+  const curLink = path.join(tmp, 'current');
+  fs.symlinkSync(relA, curLink);
+
+  const servingOrigin = 'https://dev.tiny-site.example';
+  const cfg = loadConfig(path.join(curLink, 'site.config.json'), { readOnlyHttp: true });
+  const state = await createState(cfg, { staticSnapshot: true, readOnlyHttp: true });
+  const server = createHttpServer(state, { servingOrigin, maxBodyBytes: 65536, rateLimitPerMin: 200 });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const httpBase = `http://127.0.0.1:${server.address().port}`;
+  const postMcp = (body, headers = {}) => fetch(`${httpBase}/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...headers },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+
+  const nonHttpState = await createState(cfg);
+  let factoryRefused = false;
+  try { createHttpServer(nonHttpState, { servingOrigin }); } catch { factoryRefused = true; }
+  check('createHttpServer rejects a state created without readOnlyHttp', factoryRefused);
+
+  // 2026-07-28 stateless discovery + header checks
+  const modernMeta = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} };
+  let resp = await postMcp(
+    { jsonrpc: '2.0', id: 1, method: 'server/discover', params: { _meta: modernMeta } },
+    { 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'server/discover' },
+  );
+  let body = await resp.json();
+  check('HTTP server/discover returns 2026-07-28 stateless metadata', resp.status === 200 && body.result.resultType === 'complete' && body.result.supportedVersions.includes('2026-07-28') && body.result._meta['io.modelcontextprotocol/serverInfo'].name === 'wip-web-mcp', JSON.stringify(body));
+  check('HTTP response sets MCP-Protocol-Version and no wildcard CORS without Origin', resp.headers.get('mcp-protocol-version') === '2026-07-28' && !resp.headers.get('access-control-allow-origin'));
+
+  resp = await postMcp(
+    { jsonrpc: '2.0', id: 11, method: 'server/discover', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' } } },
+    { 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'server/discover' },
+  );
+  body = await resp.json();
+  check('HTTP modern request without clientCapabilities returns -32602', resp.status === 400 && body.error.code === -32602);
+
+  resp = await postMcp(
+    { jsonrpc: '2.0', id: 12, method: 'ping', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '2025-11-25', 'io.modelcontextprotocol/clientCapabilities': {} } } },
+    { 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'ping' },
+  );
+  body = await resp.json();
+  check('HTTP conflicting protocol header and body version returns -32020', resp.status === 400 && body.error.code === -32020);
+
+  resp = await postMcp({ jsonrpc: '2.0', id: 13, method: 'ping' }, { 'MCP-Protocol-Version': '2099-01-01' });
+  body = await resp.json();
+  check('HTTP unsupported MCP-Protocol-Version header returns -32022', resp.status === 400 && body.error.code === -32022);
+
+  resp = await postMcp({ jsonrpc: '2.0', id: 14, method: 'ping', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '2099-01-01' } } });
+  body = await resp.json();
+  check('HTTP unsupported body protocolVersion returns -32022', resp.status === 400 && body.error.code === -32022);
+
+  resp = await postMcp({ jsonrpc: '2.0', id: 2, method: 'ping' }, { 'Mcp-Method': 'wrong/method' });
+  body = await resp.json();
+  check('HTTP rejects mismatched Mcp-Method header with 400 -32020', resp.status === 400 && body.error.code === -32020);
+
+  resp = await postMcp({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'search', arguments: { query: 'harbor' } } }, { 'Mcp-Name': 'other' });
+  body = await resp.json();
+  check('HTTP rejects mismatched Mcp-Name header with 400 -32020', resp.status === 400 && body.error.code === -32020);
+
+  resp = await postMcp(
+    { jsonrpc: '2.0', id: 15, method: 'tools/call', params: { name: 'search', arguments: { query: 'harbor' }, _meta: modernMeta } },
+    { 'Mcp-Method': 'tools/call', 'MCP-Protocol-Version': '2026-07-28' },
+  );
+  body = await resp.json();
+  check('HTTP modern tools/call without Mcp-Name returns 400 -32020', resp.status === 400 && body.error.code === -32020);
+
+  for (const m of ['tools/call', 'resources/read', 'prompts/get']) {
+    resp = await postMcp(
+      { jsonrpc: '2.0', id: `mn-${m}`, method: m, params: { _meta: modernMeta } },
+      { 'Mcp-Method': m, 'MCP-Protocol-Version': '2026-07-28' },
+    );
+    body = await resp.json();
+    check(`HTTP modern ${m} missing both Mcp-Name and body field returns 400 -32020`, resp.status === 400 && body.error.code === -32020);
+  }
+
+  const entryUri = 'entry://tiny-site.example/harbor-lights-ep';
+  resp = await postMcp(
+    { jsonrpc: '2.0', id: 16, method: 'resources/read', params: { uri: entryUri, _meta: modernMeta } },
+    { 'Mcp-Method': 'resources/read', 'Mcp-Name': 'wrong-uri', 'MCP-Protocol-Version': '2026-07-28' },
+  );
+  body = await resp.json();
+  check('HTTP modern resources/read with wrong Mcp-Name returns 400 -32020', resp.status === 400 && body.error.code === -32020);
+
+  resp = await postMcp(
+    { jsonrpc: '2.0', id: 17, method: 'resources/read', params: { uri: entryUri, _meta: modernMeta } },
+    { 'Mcp-Method': 'resources/read', 'Mcp-Name': encodeURIComponent(entryUri), 'MCP-Protocol-Version': '2026-07-28' },
+  );
+  body = await resp.json();
+  check('HTTP modern resources/read accepts percent-encoded Mcp-Name and returns resultType complete', resp.status === 200 && body.result.resultType === 'complete' && /Harbor Lights/.test(body.result.contents[0].text));
+
+  resp = await postMcp(
+    { jsonrpc: '2.0', id: 18, method: 'resources/read', params: { uri: 'entry://tiny-site.example/missing', _meta: modernMeta } },
+    { 'Mcp-Method': 'resources/read', 'Mcp-Name': encodeURIComponent('entry://tiny-site.example/missing'), 'MCP-Protocol-Version': '2026-07-28' },
+  );
+  body = await resp.json();
+  check('HTTP modern missing resource returns -32602', body.error && body.error.code === -32602);
+
+  resp = await postMcp(
+    { jsonrpc: '2.0', id: 19, method: 'no/such/method', params: { _meta: modernMeta } },
+    { 'Mcp-Method': 'no/such/method', 'MCP-Protocol-Version': '2026-07-28' },
+  );
+  body = await resp.json();
+  check('HTTP modern unknown method returns HTTP 404 with -32601', resp.status === 404 && body.error.code === -32601);
+
+  resp = await postMcp(
+    [{ jsonrpc: '2.0', id: 'b1', method: 'ping' }],
+    { 'MCP-Protocol-Version': '2026-07-28' },
+  );
+  check('HTTP rejects batch in 2026-07-28 with 400', resp.status === 400);
+  resp = await postMcp(
+    [{ jsonrpc: '2.0', id: 'b1', method: 'ping' }],
+    { 'MCP-Protocol-Version': '2025-03-26', 'Mcp-Method': 'ping' },
+  );
+  body = await resp.json();
+  check('HTTP rejects batch with Mcp-Method header with 400 -32020', resp.status === 400 && body.error.code === -32020);
+
+  for (const bv of ['2025-11-25', '2025-06-18']) {
+    resp = await postMcp([{ jsonrpc: '2.0', id: 'b1', method: 'ping', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': bv } } }]);
+    body = await resp.json();
+    check(`HTTP rejects batch with body _meta version ${bv} with 400 -32600`, resp.status === 400 && body.error.code === -32600);
+  }
+  resp = await postMcp([{ jsonrpc: '2.0', id: 'b1', method: 'ping', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '2099-01-01' } } }]);
+  body = await resp.json();
+  check('HTTP rejects batch with unsupported body _meta version with 400 -32022', resp.status === 400 && body.error.code === -32022);
+  resp = await postMcp(
+    [{ jsonrpc: '2.0', id: 'b1', method: 'ping', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '2024-11-05' } } }],
+    { 'MCP-Protocol-Version': '2025-03-26' },
+  );
+  body = await resp.json();
+  check('HTTP rejects batch with conflicting legacy header and body _meta version with 400 -32020', resp.status === 400 && body.error.code === -32020);
+
+  for (const badVer of [['2025-03-26'], { toString: false }]) {
+    resp = await postMcp([{ jsonrpc: '2.0', id: 'b1', method: 'ping', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': badVer } } }]);
+    body = await resp.json();
+    check(`HTTP rejects batch with non-string _meta protocolVersion ${JSON.stringify(badVer)} with 400 -32022`, resp.status === 400 && body.error.code === -32022);
+  }
+  resp = await postMcp({ jsonrpc: '2.0', id: 24, method: 'ping', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': { toString: false } } } });
+  body = await resp.json();
+  check('HTTP rejects single request with non-string _meta protocolVersion with 400 -32022', resp.status === 400 && body.error.code === -32022);
+  resp = await postMcp({ jsonrpc: '2.0', id: 25, method: 'tools/call', params: { name: { toString: false }, arguments: {} } }, { 'Mcp-Name': 'search' });
+  body = await resp.json();
+  check('HTTP rejects non-string params.name when Mcp-Name is supplied with 400 -32020', resp.status === 400 && body.error.code === -32020);
+
+  resp = await postMcp(
+    { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'search', arguments: { query: 'harbor' }, _meta: modernMeta } },
+    { 'Mcp-Method': 'tools/call', 'Mcp-Name': 'search', 'MCP-Protocol-Version': '2026-07-28' },
+  );
+  body = await resp.json();
+  check('HTTP canonical urls stay on baseUrl even with a Dev servingOrigin', resp.status === 200 && body.result.resultType === 'complete' && body.result.structuredContent.results.length > 0 && body.result.structuredContent.results.every((r) => r.url.startsWith(BASE)));
+
+  // 2025 handshake + notification + tools + resources
+  resp = await postMcp({ jsonrpc: '2.0', id: 5, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {} } });
+  body = await resp.json();
+  check('HTTP initialize supports 2025-11-25 handshake', resp.status === 200 && body.result.protocolVersion === '2025-11-25' && body.result.resultType === undefined);
+  resp = await postMcp({ jsonrpc: '2.0', id: 20, method: 'initialize', params: { protocolVersion: '2026-07-28', capabilities: {} } });
+  body = await resp.json();
+  check('HTTP initialize never negotiates 2026-07-28', resp.status === 200 && body.result.protocolVersion === '2025-11-25');
+  resp = await postMcp({ jsonrpc: '2.0', method: 'notifications/initialized' });
+  check('HTTP notification returns 202 empty body', resp.status === 202 && (await resp.text()) === '');
+  resp = await postMcp({ jsonrpc: '2.0', id: 6, method: 'tools/list', params: {} });
+  body = await resp.json();
+  const httpTools = body.result.tools.map((t) => t.name);
+  check('HTTP exposes only read-only tools (no owner tools)', httpTools.includes('search') && !httpTools.includes('propose_link') && !httpTools.includes('clear_connections'));
+  resp = await postMcp({ jsonrpc: '2.0', id: 7, method: 'resources/templates/list', params: {} });
+  body = await resp.json();
+  check('HTTP resources/templates/list returns entry URI template', resp.status === 200 && body.result.resourceTemplates[0].uriTemplate === 'entry://tiny-site.example/{id}');
+
+  // Origin validation (including /healthz)
+  resp = await postMcp({ jsonrpc: '2.0', id: 8, method: 'ping' }, { Origin: 'https://evil.example' });
+  check('HTTP rejects mismatched Origin with 403', resp.status === 403);
+  resp = await fetch(`${httpBase}/healthz`, { headers: { Origin: 'https://evil.example' } });
+  check('HTTP /healthz rejects mismatched Origin with 403', resp.status === 403);
+  resp = await postMcp({ jsonrpc: '2.0', id: 9, method: 'ping' }, { Origin: servingOrigin });
+  check('HTTP allows matching servingOrigin and echoes it', resp.status === 200 && resp.headers.get('access-control-allow-origin') === servingOrigin && resp.headers.get('vary') === 'Origin');
+
+  // OPTIONS, GET (HTML / SSE / JSON / Accept preference), POST Accept, DELETE
+  resp = await fetch(`${httpBase}/mcp`, { method: 'OPTIONS', headers: { Origin: servingOrigin } });
+  check('HTTP OPTIONS returns 204 with allowed headers', resp.status === 204 && /Mcp-Method/.test(resp.headers.get('access-control-allow-headers') || ''));
+  resp = await fetch(`${httpBase}/mcp`, { headers: { Accept: 'text/html,application/xhtml+xml' } });
+  const html = await resp.text();
+  check('HTTP GET /mcp with Accept: text/html returns connect page', resp.status === 200 && /text\/html/.test(resp.headers.get('content-type') || '') && html.includes(`${servingOrigin}/mcp`) && /default-src 'none'/.test(resp.headers.get('content-security-policy') || ''));
+  resp = await fetch(`${httpBase}/mcp`, { headers: { Accept: 'application/json, text/html;q=0.1' } });
+  check('HTTP GET /mcp preferring JSON over HTML returns JSON 405', resp.status === 405 && /application\/json/.test(resp.headers.get('content-type') || ''));
+  resp = await fetch(`${httpBase}/mcp`, { headers: { Accept: 'application/*, text/html;q=0.5' } });
+  check('HTTP GET /mcp with higher-priority application/* returns JSON 405', resp.status === 405 && /application\/json/.test(resp.headers.get('content-type') || ''));
+  resp = await fetch(`${httpBase}/mcp`, { headers: { Accept: 'text/event-stream' } });
+  check('HTTP GET /mcp SSE probe returns 405', resp.status === 405);
+  resp = await fetch(`${httpBase}/mcp`, { headers: { Accept: 'application/json' } });
+  const docs = await resp.json();
+  check('HTTP GET /mcp JSON probe returns self-documenting 405', resp.status === 405 && docs.documentation && docs.documentation.endpoint === `${servingOrigin}/mcp` && docs.documentation.example_payloads.discover);
+  resp = await fetch(`${httpBase}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'text/html' }, body: '{"jsonrpc":"2.0","id":1,"method":"ping"}' });
+  check('HTTP POST /mcp excluding application/json returns 406', resp.status === 406);
+  resp = await fetch(`${httpBase}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json;q=0, */*;q=1' }, body: '{"jsonrpc":"2.0","id":1,"method":"ping"}' });
+  check('HTTP POST /mcp with application/json;q=0 and */*;q=1 returns 406', resp.status === 406);
+  resp = await fetch(`${httpBase}/mcp`, { method: 'DELETE' });
+  check('HTTP DELETE /mcp returns 405', resp.status === 405);
+
+  // Content-Type, bad JSON, body cap (declared and chunked)
+  resp = await fetch(`${httpBase}/mcp`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' });
+  check('HTTP rejects non-JSON Content-Type with 415', resp.status === 415);
+  resp = await postMcp('{broken');
+  check('HTTP rejects invalid JSON with 400', resp.status === 400);
+  resp = await postMcp('x'.repeat(70000));
+  check('HTTP rejects body > 64 KB with 413', resp.status === 413);
+  const httpMod = await import('node:http');
+  const chunkedStatus = await new Promise((resolve, reject) => {
+    const req = httpMod.request(`${httpBase}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'Transfer-Encoding': 'chunked' },
+    }, (r) => {
+      r.resume();
+      r.on('end', () => resolve(r.statusCode));
+    });
+    req.on('error', reject);
+    req.write('a'.repeat(40000));
+    req.write('b'.repeat(40000));
+    req.end();
+  });
+  check('HTTP chunked body > 64 KB cleanly returns 413 without ECONNRESET', chunkedStatus === 413, String(chunkedStatus));
+  resp = await fetch(`${httpBase}/nope`);
+  check('HTTP unknown route returns 404', resp.status === 404);
+
+  // Healthz + symlink switch reload + sanitized reload errors
+  let hz = await (await fetch(`${httpBase}/healthz`)).json();
+  check('healthz reports release A identity and counts', hz.ok === true && hz.release === 'sha-aaaa' && hz.entries === 7 && hz.graph.edges === 18, JSON.stringify(hz));
+  const nextLink = path.join(tmp, 'current-next');
+  fs.symlinkSync(relB, nextLink);
+  fs.renameSync(nextLink, curLink);
+  hz = await (await fetch(`${httpBase}/healthz`)).json();
+  check('healthz reloads atomically on symlink switch to release B', hz.release === 'sha-bbbb' && hz.entries === 8, JSON.stringify(hz));
+  resp = await postMcp({ jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'search', arguments: { query: 'Release B Signal' } } });
+  body = await resp.json();
+  check('search reflects reloaded release B immediately', body.result.structuredContent.results[0]?.id === 'release-b-note');
+
+  const brokenLink = path.join(tmp, 'current-broken');
+  fs.symlinkSync(path.join(tmp, 'releases', 'missing-dir'), brokenLink);
+  fs.renameSync(brokenLink, curLink);
+  resp = await postMcp({ jsonrpc: '2.0', id: 21, method: 'ping' });
+  body = await resp.json();
+  check('HTTP reload error does not leak filesystem paths', body.error && body.error.message === 'Could not load the site', JSON.stringify(body));
+
+  // Malformed config fails synchronously inside loadConfig(), then server must recover cleanly once restored.
+  const relBad = path.join(tmp, 'releases', 'sha-bad');
+  fs.mkdirSync(relBad, { recursive: true });
+  fs.writeFileSync(path.join(relBad, 'site.config.json'), '{not valid json');
+  const badLink = path.join(tmp, 'current-bad');
+  fs.symlinkSync(relBad, badLink);
+  fs.renameSync(badLink, curLink);
+  resp = await postMcp({ jsonrpc: '2.0', id: 22, method: 'ping' });
+  body = await resp.json();
+  check('HTTP malformed config reload returns sanitized error', body.error && body.error.message === 'Could not load the site', JSON.stringify(body));
+  const recoverLink = path.join(tmp, 'current-recover');
+  fs.symlinkSync(relB, recoverLink);
+  fs.renameSync(recoverLink, curLink);
+  resp = await postMcp({ jsonrpc: '2.0', id: 23, method: 'ping' });
+  body = await resp.json();
+  check('HTTP recovers cleanly after a synchronous loadConfig failure', resp.status === 200 && body.result && Object.keys(body.result).length === 0, JSON.stringify(body));
+
+  await new Promise((resolve) => server.close(resolve));
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
+// ---------------------------------------------------------------------------
+section('Deterministic agent surfaces (agent-surfaces.mjs)');
+{
+  const { buildAgentSurfaces, formatMcpLlmsSection } = await import('../server/agent-surfaces.mjs');
+  const { spawnSync } = await import('node:child_process');
+  const { loadConfig, loadEntries } = await import('../server/core.mjs');
+
+  const tmp1 = fs.mkdtempSync(path.join(os.tmpdir(), 'wip-web-mcp-surf1-'));
+  const tmp2 = fs.mkdtempSync(path.join(os.tmpdir(), 'wip-web-mcp-surf2-'));
+  const r1 = spawnSync(process.execPath, [SERVER, '--config', path.join(TINY, 'site.config.json'), '--build-surfaces', tmp1], { encoding: 'utf8', env: { ...process.env, TZ: 'UTC' } });
+  const r2 = spawnSync(process.execPath, [SERVER, '--config', path.join(TINY, 'site.config.json'), '--build-surfaces', tmp2], { encoding: 'utf8', env: { ...process.env, TZ: 'America/Los_Angeles' } });
+  check('--build-surfaces exits cleanly in UTC and Pacific timezones', r1.status === 0 && r2.status === 0, r1.stderr || r2.stderr);
+
+  for (const name of ['api.json', 'sitemap.md', 'skills.md', 'rss.xml', 'entries.json']) {
+    const a = fs.readFileSync(path.join(tmp1, name), 'utf8');
+    const b = fs.readFileSync(path.join(tmp2, name), 'utf8');
+    check(`${name} is byte-identical across UTC and America/Los_Angeles`, a === b);
+  }
+  const apiDoc = JSON.parse(fs.readFileSync(path.join(tmp1, 'api.json'), 'utf8'));
+  check('api.json advertises discovery surfaces and read-only MCP', apiDoc.discovery.mcp === '/mcp' && apiDoc.mcp.readOnly === true && apiDoc.mcp.tools.includes('connection'));
+  const rss = fs.readFileSync(path.join(tmp1, 'rss.xml'), 'utf8');
+  check('rss.xml is valid RSS 2.0 with atom self link and stable guid', /<rss version="2\.0"/.test(rss) && /<atom:link/.test(rss) && /<guid isPermaLink="false">/.test(rss));
+  const entriesOut = JSON.parse(fs.readFileSync(path.join(tmp1, 'entries.json'), 'utf8'));
+  check('entries.json omits volatile built timestamp and internal rawDate', !('built' in entriesOut) && Array.isArray(entriesOut.entries) && entriesOut.entries.length === 7 && entriesOut.entries.every((e) => !('rawDate' in e)));
+
+  // Verify year ranges are omitted from RSS through the actual CLI normalization path, plus XML control char stripping.
+  const cliTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wip-web-mcp-rss-'));
+  const cliOut = path.join(cliTmp, 'out');
+  fs.writeFileSync(path.join(cliTmp, 'entries.json'), JSON.stringify({
+    entries: [
+      { id: 'exact', title: 'Exact & <Date>\u000B!', kind: 'essay', date: '2026-05-01', url: '/exact', text: 'Body\u000Bclean' },
+      { id: 'range-hyphen', title: 'Hyphen Range', kind: 'work', date: '2012-2016', url: '/r1', text: 'Range' },
+      { id: 'range-endash', title: 'Endash Range', kind: 'work', date: '2012\u20132016', url: '/r2', text: 'Range' },
+      { id: 'undated', title: 'No Date', kind: 'note', date: null, url: '/undated', text: 'Undated' },
+    ],
+  }));
+  fs.writeFileSync(path.join(cliTmp, 'site.config.json'), JSON.stringify({ name: 'Test', baseUrl: 'https://test.example/', entries: { file: 'entries.json' } }));
+  const rCli = spawnSync(process.execPath, [SERVER, '--config', path.join(cliTmp, 'site.config.json'), '--build-surfaces', cliOut], { encoding: 'utf8' });
+  const cliRss = rCli.status === 0 ? fs.readFileSync(path.join(cliOut, 'rss.xml'), 'utf8') : '';
+  check('CLI --build-surfaces strips XML control chars, keeps exact dates, skips year ranges and undated entries', rCli.status === 0 && /Exact &amp; &lt;Date&gt;!/.test(cliRss) && /Body clean/.test(cliRss) && !cliRss.includes('\u000B') && !/Hyphen Range/.test(cliRss) && !/Endash Range/.test(cliRss) && !/No Date/.test(cliRss), rCli.stderr || cliRss);
+  fs.rmSync(cliTmp, { recursive: true, force: true });
+
+  const llms = formatMcpLlmsSection({ baseUrl: 'https://test.example/', hasGraph: true });
+  check('formatMcpLlmsSection includes endpoint, headers, tools, and resource template', /https:\/\/test\.example\/mcp/.test(llms) && /Accept: application\/json, text\/event-stream/.test(llms) && /entry:\/\/test\.example\/\{id\}/.test(llms));
+
+  // Verify generated entries.json reloads cleanly with zero warnings and no nested fields.
+  const reCfg = { ...loadConfig(path.join(TINY, 'site.config.json')), entries: { file: path.join(tmp1, 'entries.json'), module: null } };
+  const reloaded = await loadEntries(reCfg);
+  check('generated entries.json reloads cleanly with zero warnings', reloaded.warnings.length === 0 && reloaded.entries.length === 7 && !('fields' in reloaded.entries[0].fields));
+
+  fs.rmSync(tmp1, { recursive: true, force: true });
+  fs.rmSync(tmp2, { recursive: true, force: true });
 }
 
 process.stdout.write(`\n${passed} passed, ${failed} failed\n`);

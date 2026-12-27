@@ -13,6 +13,7 @@ The site links point to the original interactions on [parkertoddbrooks.com](http
 
 | Feature | On the site | Example | Copy | Supply | Status |
 | --- | --- | --- | --- | --- | --- |
+| Check generated files | Markdown and search data | [Test](tests/generated.mjs) | [Node module](web/generated-files/check-generated.mjs) | Build script, inputs and expected files | **Build tool** |
 | View and swipe through photos | [View](https://parkertoddbrooks.com/#profile/profile-years/1) | [Demo](web/infinite-ui/photo-viewer/demo.html) | [JS](web/infinite-ui/photo-viewer/photo-viewer.js) · [CSS](web/infinite-ui/photo-viewer/photo-viewer.css) | Image links and captions | **Drop-in** |
 | Scroll between pages | [View](https://parkertoddbrooks.com/#home) | [Demo](web/infinite-ui/gestures/demo.html) | [JS](web/infinite-ui/gestures/gestures.js) · [CSS](web/infinite-ui/gestures/gestures.css) | Sections with page IDs | **Drop-in** |
 | Mark a gallery cover | [View](https://parkertoddbrooks.com/#works) | [Demo](web/gallery-badge/demo.html) | [JS](web/gallery-badge/gallery-badge.js) · [CSS](web/gallery-badge/gallery-badge.css) | A positioned link | **Drop-in** |
@@ -22,7 +23,7 @@ The site links point to the original interactions on [parkertoddbrooks.com](http
 | Play an album with Aptik | [View](https://parkertoddbrooks.com/#works/works-in-country) | [Demo](apple/tools/web-player/examples/one-album/index.html) | [JS](apple/tools/web-player/player/aptik-player.js) · [CSS](apple/tools/web-player/player/aptik-player.css) · [Lists](apple/tools/web-player/player/aptik-lists.js) | Tracks, artwork and audio | **Drop-in** |
 | Explore a network of people and projects | [View](https://parkertoddbrooks.com/#connections) | [Demo](network-graph/demo.html) | [JS](network-graph/network-graph.js) | JSON records and links | **Adapt from example** |
 | Analyze a playlist | [View](https://parkertoddbrooks.com/#playlist-insights) | [Guide](network-graph/docs/use/playlist-insights.md) | [Scripts](network-graph/reference/example-site/scripts/) | Your playlist data | **Reference** |
-| Search a site with Web MCP | Local CLI | [Guide](web-mcp/examples/tiny-site/) | [Server](web-mcp/server/) | Node and a site config | **Adapt from example** |
+| Search a site with Web MCP and generate agent surfaces | Local CLI & HTTP | [Guide](web-mcp/examples/tiny-site/) | [Server](web-mcp/server/) | Node, config and JSON snapshot | **Adapt from example** |
 
 [Infinite UI](web/infinite-ui/SKILL.md) combines the viewer, gestures and a player handoff design. The full graph builder and [Page Dictate](web/page-dictate/) are site integration references. MusicKit sign-in remains unverified. [Claude Code experiments](experiments/anthropic/) are in progress and separate from the web components.
 

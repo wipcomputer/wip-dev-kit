@@ -22,10 +22,11 @@ Run `node tests/run.mjs` from the repository root with Node 22+, Python 3 and Ch
 
 | Feature | Source and setup |
 | --- | --- |
+| Check generated Markdown and other files before publishing | [Generated files](web/generated-files/) |
 | Select text and share a link to the passage | [Highlight to Share](web/highlight-to-share/) · [Single-page example](web/highlight-to-share/example.html) |
 | Browse photos, swipe between pages, adjust type or dictate edits | [Web components](web/SKILL.md) |
 | Explore connections between people and projects | [Network Graph](network-graph/SKILL.md) · [Playlist Insights](network-graph/docs/use/playlist-insights.md) |
-| Search a site from an AI client | [Web MCP](web-mcp/) · [Local example](web-mcp/examples/tiny-site/). Read-only by default. |
+| Search a site and publish agent surfaces | [Web MCP](web-mcp/) · [Local example](web-mcp/examples/tiny-site/). Read-only stdio or Streamable HTTP; deterministic `api.json`, `sitemap.md`, `skills.md`, `rss.xml`. |
 | Play music across pages and player views | [Apple web player](apple/tools/web-player/SKILL.md) · [Examples](apple/tools/web-player/examples/). MusicKit sign-in remains unverified. |
 | Add an interactive orb and selection menu | [Lēsa web component](lesa/SKILL.md) · [Demo](lesa/demo.html) |
 | Explore Claude session recovery and design updates | [Anthropic experiments](experiments/anthropic/). Real restart and comment detection remain unverified. |

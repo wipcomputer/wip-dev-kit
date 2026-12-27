@@ -32,9 +32,11 @@
       .art-play-btn .i-pause, .art-play-btn.is-playing .i-play { display: none; } .art-play-btn.is-playing .i-pause { display: block; }
     }
     .art-play { display: none; }
-    .mp-art video.art-motion, .ps-art video.art-motion, .hm-art video.art-motion, .ce-cover video.art-motion { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; z-index: 2; }
-    .hm-art { position: relative; overflow: hidden; }
-    .ce-cover:has(> video.art-motion) { overflow: hidden; }
+    .mp-art video.art-motion, .ps-art video.art-motion, .hm-art video.art-motion, .ce-cover video.art-motion { position: absolute; inset: -2px; width: calc(100% + 4px); height: calc(100% + 4px); object-fit: cover; display: block; pointer-events: none; z-index: 2; background: transparent; border: 0; outline: 0; clip-path: inset(2px); }
+    .mp-art video.art-motion, .hm-art video.art-motion { clip-path: inset(2px round 7px); }
+    .ps-art video.art-motion { clip-path: inset(2px round 10px); }
+    .hm-art { position: relative; overflow: hidden; isolation: isolate; }
+    .ce-cover:has(> video.art-motion), .mp-art:has(> video.art-motion), .ps-art:has(> video.art-motion) { overflow: hidden; isolation: isolate; }
     .tp-list .tp .pz { display: none; } .tp-list li.is-playing .tp .pz { display: block; } .tp-list li.is-playing .tp .pl { display: none; }
     .credit-entry .ce-previews li { align-items: center; gap: 6px; }
     .credit-entry .ce-previews .n { font: calc(12px * var(--ts, 1)) var(--font-mono); color: var(--fg-faint); min-width: 20px; }
