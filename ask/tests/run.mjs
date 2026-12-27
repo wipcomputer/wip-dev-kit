@@ -781,10 +781,22 @@ try {
         bodyEnd: o.bodyEnd,
       }),
     },
-    onInboxRequest: (req, res, { pathname, isRead }) => {
+    onInboxRequest: (req, res, { pathname, isRead, getCounts }) => {
       if (pathname === '/ask/inbox/custom.js' && isRead) {
         const body = '/* owner-only */';
         res.writeHead(200, { 'Content-Type': 'application/javascript', 'Content-Length': Buffer.byteLength(body) });
+        if (req.method === 'HEAD') res.end();
+        else res.end(body);
+        return true;
+      }
+      if (pathname === '/available' && isRead) {
+        const counts = getCounts();
+        const body = `ok ${counts.pending}`;
+        res.writeHead(200, {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Content-Length': Buffer.byteLength(body),
+          'Cache-Control': 'private, no-store',
+        });
         if (req.method === 'HEAD') res.end();
         else res.end(body);
         return true;
@@ -806,9 +818,17 @@ try {
     const inbHtml = await (await fetch(`${adapterSvc.inboxUrl}/ask/inbox`)).text();
     assert.ok(inbHtml.includes('data-owner-only'), 'inbox page receives inbox bodyEnd');
 
-    // onInboxRequest serves only on inbox listener, never on public listener
+    // onInboxRequest serves only on inbox listener, never on public listener; getCounts() returns aggregate counts
     assert.equal((await fetch(`${adapterSvc.inboxUrl}/ask/inbox/custom.js`)).status, 200);
     assert.equal((await fetch(`${adapterSvc.publicUrl}/ask/inbox/custom.js`)).status, 404);
+    assert.equal((await fetch(`${adapterSvc.publicUrl}/available`)).status, 404);
+    const avail0 = await fetch(`${adapterSvc.inboxUrl}/available`);
+    assert.equal(avail0.status, 200);
+    assert.equal(await avail0.text(), 'ok 0');
+    const availHead0 = await rawHead(adapterSvc.inboxUrl, '/available');
+    assert.equal(availHead0.status, 200);
+    assert.equal(availHead0.bytes, 0);
+    assert.equal(Number(availHead0.headers['content-length']), Buffer.byteLength('ok 0'));
 
     // Custom MCP tool names + rate limiting + allowedLinkOrigins for canonical production URL on staging host
     const tools = await (await fetch(`${adapterSvc.publicUrl}/ask/mcp`, {
@@ -818,6 +838,7 @@ try {
     })).json();
     assert.deepEqual(tools.result.tools.map((t) => t.name), ['about_juniper', 'ask_juniper', 'check_answer']);
 
+    const createdIds = [];
     for (let i = 0; i < 2; i++) {
       const r = await fetch(`${adapterSvc.publicUrl}/ask/mcp`, {
         method: 'POST',
@@ -831,9 +852,19 @@ try {
       });
       assert.equal(r.status, 200);
       const createdId = JSON.parse((await r.json()).result.content[0].text).id;
+      createdIds.push(createdId);
       const sub = await (await fetch(`${adapterSvc.publicUrl}/ask/api/submissions/${createdId}`)).json();
       assert.equal(sub.url, 'https://tiny-site.example/notes/harbor', 'allowedLinkOrigins must preserve canonical site URL');
     }
+    assert.equal(await (await fetch(`${adapterSvc.inboxUrl}/available`)).text(), 'ok 2');
+    assert.equal((await fetch(`${adapterSvc.inboxUrl}/ask/inbox/api/items/${createdIds[0]}/reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reply: 'Answered one' }),
+    })).status, 200);
+    assert.equal(await (await fetch(`${adapterSvc.inboxUrl}/available`)).text(), 'ok 1');
+    assert.equal((await fetch(`${adapterSvc.inboxUrl}/ask/inbox/api/items/${createdIds[1]}/hide`, { method: 'POST' })).status, 200);
+    assert.equal(await (await fetch(`${adapterSvc.inboxUrl}/available`)).text(), 'ok 0');
     const rateBlocked = await fetch(`${adapterSvc.publicUrl}/ask/mcp`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

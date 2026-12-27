@@ -10,7 +10,7 @@
 
 ## The scripts
 
-These are adapted from the scripts that run it on a working site, with the owner's name and playlists taken out, copied into this repo under [`reference/example-site/`](../../reference/example-site/). Run them in this order.
+These are adapted from the scripts that run it on a working site, with the owner's name and playlists taken out, copied into this repo under [`reference/example-site/README.md`](../../reference/example-site/README.md). Run them in this order.
 
 | Script | What it does |
 |---|---|

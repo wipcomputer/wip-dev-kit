@@ -40,7 +40,7 @@ One folder per piece. Each folder's `SKILL.md` covers what it does, how to add i
 - Readers should be able to point at an exact place on the site: highlight-to-share.
 - Pictures in many places, looked at one after another: infinite-ui/photo-viewer (add gallery-badge to the pictures that open a set).
 - A one-page site whose pages should flow into each other, or a phone menu that opens with a swipe: infinite-ui/gestures.
-- A music player with more than one view: infinite-ui/player-handoff, with the player from WIP Computer Apple Kit (https://github.com/wipcomputer/wip-dev-kit/tree/main/apple).
+- A music player with more than one view: infinite-ui/player-handoff, with the player from WIP Computer Apple Kit ([apple/tools/web-player/SKILL.md](../apple/tools/web-player/SKILL.md)).
 - The owner wants to go through a page and tell their agent what to fix, by voice, from their phone: page-dictate.
 - Type a little bigger on phones, or a text size control later: type-size.
 - Easiest first: type-size and gallery-badge (no dependencies), then highlight-to-share (one script and a resolver; a `mark` icon is optional). Player handoff is a design reference.
