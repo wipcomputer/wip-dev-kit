@@ -688,6 +688,129 @@ try {
     ac.abort();
     assert.equal(seqs.length, 104);
     for (let i = 0; i < 104; i++) assert.equal(seqs[i], i + 2);
+
+    // Behavioral inbox UI regression (#636): empty Send reply shows inline validation + focuses textarea,
+    // typing clears error, server error displays inline without alert(), and valid reply saves cleanly.
+    const inboxHtml = await (await fetch(`${bulkSvc.inboxUrl}/ask/inbox`)).text();
+    assert.ok(inboxHtml.includes('card-err'), 'inbox card template must include inline .card-err element');
+    const inboxScripts = [...inboxHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    const inboxScriptSrc = inboxScripts[0][1];
+    let cards = [];
+    const listListeners = {};
+    let postCalls = [];
+    let failNextPost = false;
+    let alertCalled = false;
+    const itemId = '30000000-0000-4000-8000-000000000001';
+    const pendingPool = [{
+      id: itemId,
+      status: 'pending',
+      source: 'web',
+      message: 'Disposable test note',
+      createdAt: '2026-12-27T13:00:00.000Z',
+      replyText: null,
+    }];
+    const doc = { activeElement: null, getElementById(id) {
+      if (id === 'filters') return { innerHTML: '', addEventListener() {} };
+      if (id === 'list') return listEl;
+      if (id === 'live-status') return { textContent: '' };
+      return null;
+    } };
+    const makeCards = (html) => {
+      const out = [];
+      for (const m of html.matchAll(/data-id="([^"]+)"/g)) {
+        const id = m[1];
+        const errEl = { hidden: true, textContent: '' };
+        const ta = {
+          value: '   ',
+          dataset: { saved: '' },
+          focused: false,
+          focus() { this.focused = true; doc.activeElement = this; },
+          closest(sel) { return sel === 'article[data-id]' ? card : sel === '.reply-ta' ? this : null; },
+        };
+        const card = {
+          dataset: { id },
+          removed: false,
+          querySelector(sel) { return sel === '.reply-ta' ? ta : sel === '.card-err' ? errEl : null; },
+          closest(sel) { return sel === 'article[data-id]' ? this : null; },
+          remove() { this.removed = true; cards = cards.filter((c) => c !== this); },
+        };
+        out.push(card);
+      }
+      return out;
+    };
+    const listEl = {
+      set innerHTML(h) { cards = makeCards(h); },
+      querySelectorAll(sel) { return sel === 'article[data-id]' ? cards : []; },
+      addEventListener(ev, fn) { listListeners[ev] = fn; },
+    };
+    vm.runInNewContext(inboxScriptSrc, {
+      document: doc,
+      URLSearchParams,
+      Intl,
+      EventSource: class { addEventListener() {} },
+      alert: () => { alertCalled = true; },
+      fetch: async (urlStr, init = {}) => {
+        if (init.method === 'POST') {
+          postCalls.push({ url: urlStr, body: init.body });
+          if (failNextPost) {
+            failNextPost = false;
+            return { ok: false, status: 500, json: async () => ({ error: 'Save failed temporarily.' }) };
+          }
+          const parsed = JSON.parse(init.body);
+          pendingPool.length = 0;
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ ok: true, item: { id: itemId, status: 'answered', replyText: parsed.reply } }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            items: [...pendingPool],
+            counts: { pending: pendingPool.length, answered: pendingPool.length ? 0 : 1, passed: 0, hidden: 0, total: 1 },
+            hasMore: false,
+          }),
+        };
+      },
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(cards.length, 1);
+    const card = cards[0];
+    const ta = card.querySelector('.reply-ta');
+    const errEl = card.querySelector('.card-err');
+    const replyBtn = {
+      dataset: { act: 'reply' },
+      disabled: false,
+      closest: (s) => (s === 'button[data-act]' ? replyBtn : s === 'article[data-id]' ? card : null),
+    };
+    // Empty/whitespace click shows visible inline validation, focuses textarea, and fires 0 POSTs
+    await listListeners.click({ target: replyBtn });
+    assert.equal(postCalls.length, 0, 'empty reply click must not POST');
+    assert.equal(errEl.hidden, false, 'empty reply click must reveal inline .card-err');
+    assert.match(errEl.textContent, /Please write a reply before sending/);
+    assert.equal(ta.focused, true, 'empty reply click must focus .reply-ta');
+    assert.equal(replyBtn.disabled, false, 'button must re-enable after validation failure');
+
+    // Typing clears inline validation error
+    ta.value = 'Verified reply text';
+    listListeners.input({ target: ta });
+    assert.equal(errEl.hidden, true, 'typing must clear inline .card-err');
+
+    // Server error renders inline in .card-err without calling alert()
+    failNextPost = true;
+    await listListeners.click({ target: replyBtn });
+    assert.equal(postCalls.length, 1);
+    assert.equal(errEl.hidden, false, 'failed reply POST must show inline .card-err');
+    assert.match(errEl.textContent, /Save failed temporarily/);
+    assert.equal(alertCalled, false, 'inline .card-err must avoid blocking alert()');
+    assert.equal(replyBtn.disabled, false);
+
+    // Nonempty reply saves cleanly and removes card from Pending
+    await listListeners.click({ target: replyBtn });
+    assert.equal(postCalls.length, 2);
+    assert.equal(card.removed, true, 'saved reply must move item out of Pending view');
+    assert.equal(cards.length, 0);
   } finally {
     await bulkSvc.close();
   }
