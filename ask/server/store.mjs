@@ -296,9 +296,12 @@ export function openAskStore(dbPath, { eventSchema = 'wip.ask.alert.v1' } = {}) 
       throw Object.assign(new Error('Only hidden submissions can be unhidden.'), { status: 409 });
     }
     const savedPrior = rawExisting.prior_status;
+    // Fail closed whenever prior_status was not explicitly recorded (legacy or partially upgraded
+    // hidden rows): keep stored replies redacted as 'passed' in the owner inbox until explicit unpass
+    // so unhide never implicitly republishes a withdrawn reply, even under truncated or same-ms history.
     const nextStatus = (savedPrior === 'pending' || savedPrior === 'answered' || savedPrior === 'passed')
       ? savedPrior
-      : (existing.replyText ? 'answered' : 'pending');
+      : (existing.replyText ? 'passed' : 'pending');
     const now = new Date().toISOString();
     stmtStatus.run(nextStatus, null, now, id);
     const submission = rowToRecord(stmtGet.get(id));

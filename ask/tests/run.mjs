@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import vm from 'node:vm';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadConfigFile, parseArgs, startAskService } from '../server/server.mjs';
@@ -846,6 +847,244 @@ try {
     assert.equal(rateBlocked.status, 429, 'custom ask tool name must still enforce rate limit');
   } finally {
     await adapterSvc.close();
+  }
+}
+
+// 8. Legacy and partially upgraded SQLite migration: always fail closed when prior_status is unrecorded
+//    (including pre-upgrade passed->hidden, answered->hidden, repeated hide, truncated logs, and same-ms cycles).
+{
+  const legacyDb = path.join(tmpDir, 'legacy-migration.sqlite');
+  const idPrePassed = '10000000-0000-4000-8000-000000000001';
+  const idPreAnswered = '10000000-0000-4000-8000-000000000002';
+  const idPrePending = '10000000-0000-4000-8000-000000000003';
+  const idNoReply = '10000000-0000-4000-8000-000000000004';
+  const idTruncated = '10000000-0000-4000-8000-000000000005';
+  const idSameMsCycle = '10000000-0000-4000-8000-000000000006';
+  const idPostUpgradeAnswered = '10000000-0000-4000-8000-000000000007';
+  const sameMs = '2026-12-26T01:00:00.000Z';
+  const rawDb = new DatabaseSync(legacyDb);
+  rawDb.exec(`
+    CREATE TABLE submissions (
+      id TEXT PRIMARY KEY,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      source TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      sender_name TEXT,
+      section TEXT,
+      url TEXT,
+      quote TEXT,
+      message TEXT NOT NULL,
+      follow_up_of TEXT,
+      reply_text TEXT,
+      replied_at TEXT
+    );
+    CREATE TABLE events (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_type TEXT NOT NULL,
+      submission_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      payload_json TEXT NOT NULL
+    );
+  `);
+  const insSub = rawDb.prepare(`
+    INSERT INTO submissions (id, created_at, updated_at, source, status, message, reply_text, replied_at)
+    VALUES (?, '2026-12-26T00:00:00.000Z', ?, 'web', ?, ?, ?, ?)
+  `);
+  const insEv = rawDb.prepare(`
+    INSERT INTO events (event_type, submission_id, created_at, payload_json)
+    VALUES (?, ?, ?, '{}')
+  `);
+  // (a) Pre-upgrade: answer -> pass -> hide -> hide
+  insSub.run(idPrePassed, sameMs, 'hidden', 'passed before hide', 'Withdrawn reply secret A', '2026-12-26T00:10:00.000Z');
+  insEv.run('ask.created', idPrePassed, '2026-12-26T00:00:00.000Z');
+  insEv.run('ask.answered', idPrePassed, '2026-12-26T00:10:00.000Z');
+  insEv.run('ask.passed', idPrePassed, '2026-12-26T00:20:00.000Z');
+  insEv.run('ask.hidden', idPrePassed, sameMs);
+  // (b) Pre-upgrade: hidden row with reply (no prior_status recorded -> fails closed to passed; owner can explicitly unpass)
+  insSub.run(idPreAnswered, sameMs, 'hidden', 'answered before hide', 'Pre-upgrade reply B', '2026-12-26T00:10:00.000Z');
+  insEv.run('ask.created', idPreAnswered, '2026-12-26T00:00:00.000Z');
+  insEv.run('ask.answered', idPreAnswered, '2026-12-26T00:10:00.000Z');
+  insEv.run('ask.hidden', idPreAnswered, sameMs);
+  // (c) Pre-upgrade: answer -> pending -> hide
+  insSub.run(idPrePending, sameMs, 'hidden', 'pending before hide', 'Withdrawn reply secret C', '2026-12-26T00:10:00.000Z');
+  insEv.run('ask.created', idPrePending, '2026-12-26T00:00:00.000Z');
+  insEv.run('ask.answered', idPrePending, '2026-12-26T00:10:00.000Z');
+  insEv.run('ask.pending', idPrePending, '2026-12-26T00:20:00.000Z');
+  insEv.run('ask.hidden', idPrePending, sameMs);
+  // (d) Pre-upgrade: created -> hide with no reply (must recover pending)
+  insSub.run(idNoReply, sameMs, 'hidden', 'unanswered hidden note', null, null);
+  insEv.run('ask.created', idNoReply, '2026-12-26T00:00:00.000Z');
+  insEv.run('ask.hidden', idNoReply, sameMs);
+  // (e) Missing/truncated history with stored reply
+  insSub.run(idTruncated, sameMs, 'hidden', 'truncated history note', 'Unproven reply secret E', '2026-12-26T00:10:00.000Z');
+  // (f) Deterministic same-millisecond hide cycle (answer -> hide@sameMs -> unhide -> pass -> hide@sameMs, truncated after first hide)
+  insSub.run(idSameMsCycle, sameMs, 'hidden', 'same-ms hide cycle note', 'Same-ms secret F', sameMs);
+  insEv.run('ask.created', idSameMsCycle, sameMs);
+  insEv.run('ask.answered', idSameMsCycle, sameMs);
+  insEv.run('ask.hidden', idSameMsCycle, sameMs);
+  // (g) Legacy currently-answered row (hidden AFTER upgrade must record prior_status='answered' and restore answered)
+  insSub.run(idPostUpgradeAnswered, sameMs, 'answered', 'active answered note', 'Active public reply G', sameMs);
+  rawDb.close();
+
+  const migSvc = await startAskService({
+    host: '127.0.0.1',
+    publicPort: 0,
+    inboxPort: 0,
+    dbPath: legacyDb,
+    publicBase: 'https://tiny-site.example',
+    inboxBase: 'https://inbox.tiny-site.example',
+  });
+  try {
+    const checkMcp = async (id) => {
+      const r = await fetch(`${migSvc.publicUrl}/ask/mcp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'check_answer', arguments: { id } } }),
+      });
+      return JSON.parse((await r.json()).result.content[0].text);
+    };
+
+    // Every legacy hidden row with a stored reply fails closed to passed (even after repeated hide post-upgrade)
+    for (const [id, secret] of [
+      [idPrePassed, 'Withdrawn reply secret A'],
+      [idPreAnswered, 'Pre-upgrade reply B'],
+      [idPrePending, 'Withdrawn reply secret C'],
+      [idTruncated, 'Unproven reply secret E'],
+      [idSameMsCycle, 'Same-ms secret F'],
+    ]) {
+      // Repeated hide post-upgrade must not disturb fail-closed NULL prior_status
+      assert.equal((await fetch(`${migSvc.inboxUrl}/ask/inbox/api/items/${id}/hide`, { method: 'POST' })).status, 200);
+      const unh = await (await fetch(`${migSvc.inboxUrl}/ask/inbox/api/items/${id}/unhide`, { method: 'POST' })).json();
+      assert.equal(unh.item.status, 'passed', `legacy hidden row ${id} with reply must fail closed to passed`);
+      assert.equal(unh.item.replyText, secret, 'stored reply stays preserved in owner inbox for explicit unpass');
+      const pub = await (await fetch(`${migSvc.publicUrl}/ask/api/submissions/${id}`)).json();
+      assert.equal(pub.status, 'passed');
+      assert.equal(pub.replyText, null);
+      assert.equal(pub.repliedAt, null);
+      const html = await (await fetch(`${migSvc.publicUrl}/ask/${id}`)).text();
+      assert.ok(!html.includes(secret), `reply must stay redacted in HTML for ${id}`);
+      const mcp = await checkMcp(id);
+      assert.equal(mcp.status, 'passed');
+      assert.equal(mcp.reply, null);
+      assert.equal(mcp.replied_at, null);
+    }
+
+    // Owner can still explicitly unpass a legacy hidden row if they want the preserved reply published
+    const explicitUnpass = await (await fetch(`${migSvc.inboxUrl}/ask/inbox/api/items/${idPreAnswered}/unpass`, { method: 'POST' })).json();
+    assert.equal(explicitUnpass.item.status, 'answered');
+    const pubAfterUnpass = await (await fetch(`${migSvc.publicUrl}/ask/api/submissions/${idPreAnswered}`)).json();
+    assert.equal(pubAfterUnpass.replyText, 'Pre-upgrade reply B');
+
+    // Pre-upgrade unanswered -> hidden -> unhide restores pending
+    const unhD = await (await fetch(`${migSvc.inboxUrl}/ask/inbox/api/items/${idNoReply}/unhide`, { method: 'POST' })).json();
+    assert.equal(unhD.item.status, 'pending');
+
+    // Post-upgrade hide -> hide -> unhide on an active answered row records prior_status='answered' and restores answered
+    assert.equal((await fetch(`${migSvc.inboxUrl}/ask/inbox/api/items/${idPostUpgradeAnswered}/hide`, { method: 'POST' })).status, 200);
+    assert.equal((await fetch(`${migSvc.inboxUrl}/ask/inbox/api/items/${idPostUpgradeAnswered}/hide`, { method: 'POST' })).status, 200);
+    const unhG = await (await fetch(`${migSvc.inboxUrl}/ask/inbox/api/items/${idPostUpgradeAnswered}/unhide`, { method: 'POST' })).json();
+    assert.equal(unhG.item.status, 'answered');
+    const pubG = await (await fetch(`${migSvc.publicUrl}/ask/api/submissions/${idPostUpgradeAnswered}`)).json();
+    assert.equal(pubG.replyText, 'Active public reply G');
+  } finally {
+    await migSvc.close();
+  }
+
+  // (h) Partially upgraded DB (prior_status column exists with NULL on hidden rows):
+  //     proven ask.passed, zero events, AND deterministic same-millisecond hide cycle all fail closed to passed.
+  const partialDb = path.join(tmpDir, 'partial-upgrade.sqlite');
+  const idPartialPassed = '20000000-0000-4000-8000-000000000001';
+  const idPartialEmpty = '20000000-0000-4000-8000-000000000002';
+  const idPartialSameMs = '20000000-0000-4000-8000-000000000003';
+  const rawPartial = new DatabaseSync(partialDb);
+  rawPartial.exec(`
+    CREATE TABLE submissions (
+      id TEXT PRIMARY KEY,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      source TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      prior_status TEXT,
+      sender_name TEXT,
+      section TEXT,
+      url TEXT,
+      quote TEXT,
+      message TEXT NOT NULL,
+      follow_up_of TEXT,
+      reply_text TEXT,
+      replied_at TEXT
+    );
+    CREATE TABLE events (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_type TEXT NOT NULL,
+      submission_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      payload_json TEXT NOT NULL
+    );
+  `);
+  rawPartial.prepare(`
+    INSERT INTO submissions (id, created_at, updated_at, source, status, prior_status, message, reply_text, replied_at)
+    VALUES (?, '2026-12-26T00:00:00.000Z', ?, 'web', 'hidden', NULL, 'partial passed', 'Partial secret 1', '2026-12-26T00:10:00.000Z')
+  `).run(idPartialPassed, sameMs);
+  rawPartial.prepare(`
+    INSERT INTO events (event_type, submission_id, created_at, payload_json)
+    VALUES ('ask.answered', ?, '2026-12-26T00:10:00.000Z', '{}'),
+           ('ask.passed', ?, '2026-12-26T00:20:00.000Z', '{}'),
+           ('ask.hidden', ?, ?, '{}')
+  `).run(idPartialPassed, idPartialPassed, idPartialPassed, sameMs);
+  rawPartial.prepare(`
+    INSERT INTO submissions (id, created_at, updated_at, source, status, prior_status, message, reply_text, replied_at)
+    VALUES (?, '2026-12-26T00:00:00.000Z', ?, 'web', 'hidden', NULL, 'partial no events', 'Partial secret 2', '2026-12-26T00:10:00.000Z')
+  `).run(idPartialEmpty, sameMs);
+  rawPartial.prepare(`
+    INSERT INTO submissions (id, created_at, updated_at, source, status, prior_status, message, reply_text, replied_at)
+    VALUES (?, ?, ?, 'web', 'hidden', NULL, 'partial same-ms hide', 'Partial secret 3', ?)
+  `).run(idPartialSameMs, sameMs, sameMs, sameMs);
+  rawPartial.prepare(`
+    INSERT INTO events (event_type, submission_id, created_at, payload_json)
+    VALUES ('ask.created', ?, ?, '{}'),
+           ('ask.answered', ?, ?, '{}'),
+           ('ask.hidden', ?, ?, '{}')
+  `).run(idPartialSameMs, sameMs, idPartialSameMs, sameMs, idPartialSameMs, sameMs);
+  rawPartial.close();
+
+  const partialSvc = await startAskService({
+    host: '127.0.0.1',
+    publicPort: 0,
+    inboxPort: 0,
+    dbPath: partialDb,
+    publicBase: 'https://tiny-site.example',
+    inboxBase: 'https://inbox.tiny-site.example',
+  });
+  try {
+    const checkPartialMcp = async (id) => {
+      const r = await fetch(`${partialSvc.publicUrl}/ask/mcp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'check_answer', arguments: { id } } }),
+      });
+      return JSON.parse((await r.json()).result.content[0].text);
+    };
+    for (const [id, secret] of [
+      [idPartialPassed, 'Partial secret 1'],
+      [idPartialEmpty, 'Partial secret 2'],
+      [idPartialSameMs, 'Partial secret 3'],
+    ]) {
+      const unh = await (await fetch(`${partialSvc.inboxUrl}/ask/inbox/api/items/${id}/unhide`, { method: 'POST' })).json();
+      assert.equal(unh.item.status, 'passed');
+      const pub = await (await fetch(`${partialSvc.publicUrl}/ask/api/submissions/${id}`)).json();
+      assert.equal(pub.status, 'passed');
+      assert.equal(pub.replyText, null);
+      assert.equal(pub.repliedAt, null);
+      const html = await (await fetch(`${partialSvc.publicUrl}/ask/${id}`)).text();
+      assert.ok(!html.includes(secret));
+      const mcp = await checkPartialMcp(id);
+      assert.equal(mcp.status, 'passed');
+      assert.equal(mcp.reply, null);
+    }
+  } finally {
+    await partialSvc.close();
   }
 }
 
