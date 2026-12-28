@@ -5,10 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Page Gestures Demo · Ferry Press</title>
   <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="../kit/gestures.css">
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; font: 17px/1.6 system-ui, -apple-system, sans-serif; color: #1a2c30; background: #f8f5ec; }
+    html { font-synthesis-weight: none; }
+    ::selection { background: #111111; color: #ffffff; }
+    body { margin: 0; font: 17px/1.6 "Inter Tight", -apple-system, BlinkMacSystemFont, sans-serif; color: #1a2c30; background: #f8f5ec; }
     .demo-bar {
       position: fixed; top: 0.75rem; right: 0.75rem; z-index: 25;
       display: flex; gap: 0.5rem; align-items: center;
@@ -27,8 +32,8 @@
     section[data-page="salt"] { background: #f8f5ec; }
     section[data-page="mist"] { background: #dde9e5; }
     section[data-page="harbor"] { background: #e8e3d9; }
-    .kicker { font: 600 11px/1.2 ui-monospace, monospace; letter-spacing: 0.1em; text-transform: uppercase; color: #54696d; margin: 0 0 0.5rem; }
-    h1 { font: 400 clamp(28px, 6vw, 52px)/1.08 Georgia, serif; margin: 0 0 1rem; }
+    .kicker { font: 500 11px/1.2 "JetBrains Mono", ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: #54696d; margin: 0 0 0.5rem; }
+    h1 { font: 400 clamp(32px, 6.5vw, 56px)/1.04 "Instrument Serif", Georgia, serif; margin: 0 0 1rem; }
     p { max-width: 38rem; margin: 0 0 1rem; }
     footer.site { padding: 1.5rem 8vw 2.5rem; font-size: 13px; color: #54696d; }
   </style>

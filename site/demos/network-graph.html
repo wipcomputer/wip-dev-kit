@@ -5,16 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Network Graph Demo · Ferry Press</title>
   <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap">
   <style>
     :root {
-      --bg: #ffffff; --surface-2: #f6f6f6; --border: #e6e6e6;
-      --fg-heading: #111111; --fg-muted: #555555; --fg-faint: #777777;
-      --font-mono: ui-monospace, "SF Mono", monospace; --font-serif: Georgia, serif;
+      --bg: #ffffff; --surface-2: #f6f6f6; --border: #ececec;
+      --fg-heading: #111111; --fg-muted: #444444; --fg-faint: #6b6b6b;
+      --font-sans: "Inter Tight", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
+      --font-serif: "Instrument Serif", "Libre Baskerville", Georgia, serif;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 20px 24px 32px; background: var(--bg); color: var(--fg-heading); font: 15px/1.5 system-ui, -apple-system, sans-serif; }
-    .kicker { font: 600 11px/1.2 var(--font-mono); letter-spacing: 0.09em; text-transform: uppercase; color: var(--fg-faint); margin: 0 0 4px; }
-    h1 { font: 400 24px/1.15 var(--font-serif); margin: 0 0 6px; }
+    html { font-synthesis-weight: none; }
+    ::selection { background: #111111; color: #ffffff; }
+    body { margin: 0; padding: 20px 24px 32px; background: var(--bg); color: var(--fg-heading); font: 15.5px/1.55 var(--font-sans); }
+    .kicker { font: 500 11px/1.2 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-faint); margin: 0 0 4px; }
+    h1 { font: 400 30px/1.1 var(--font-serif); margin: 0 0 6px; }
     .sub { margin: 0 0 14px; color: var(--fg-muted); font-size: 14px; }
     button { color: inherit; font: inherit; cursor: pointer; }
     a { color: inherit; }
