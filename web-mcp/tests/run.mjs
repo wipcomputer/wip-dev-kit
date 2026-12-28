@@ -649,7 +649,7 @@ section('Read-only Streamable HTTP (--http)');
 // ---------------------------------------------------------------------------
 section('Deterministic agent surfaces (agent-surfaces.mjs)');
 {
-  const { buildAgentSurfaces, formatMcpLlmsSection } = await import('../server/agent-surfaces.mjs');
+  const { buildAgentSurfaces, formatMcpLlmsSection, formatThroughLinesLlmsSection } = await import('../server/agent-surfaces.mjs');
   const { spawnSync } = await import('node:child_process');
   const { loadConfig, loadEntries } = await import('../server/core.mjs');
 
@@ -659,17 +659,226 @@ section('Deterministic agent surfaces (agent-surfaces.mjs)');
   const r2 = spawnSync(process.execPath, [SERVER, '--config', path.join(TINY, 'site.config.json'), '--build-surfaces', tmp2], { encoding: 'utf8', env: { ...process.env, TZ: 'America/Los_Angeles' } });
   check('--build-surfaces exits cleanly in UTC and Pacific timezones', r1.status === 0 && r2.status === 0, r1.stderr || r2.stderr);
 
-  for (const name of ['api.json', 'sitemap.md', 'skills.md', 'rss.xml', 'entries.json']) {
+  for (const name of ['api.json', 'sitemap.md', 'skills.md', 'rss.xml', 'entries.json', 'connections.md', 'data/connections-summary.json']) {
     const a = fs.readFileSync(path.join(tmp1, name), 'utf8');
     const b = fs.readFileSync(path.join(tmp2, name), 'utf8');
     check(`${name} is byte-identical across UTC and America/Los_Angeles`, a === b);
   }
   const apiDoc = JSON.parse(fs.readFileSync(path.join(tmp1, 'api.json'), 'utf8'));
-  check('api.json advertises discovery surfaces and read-only MCP', apiDoc.discovery.mcp === '/mcp' && apiDoc.mcp.readOnly === true && apiDoc.mcp.tools.includes('connection'));
+  check('api.json advertises discovery surfaces, throughLines, themes, examples, and read-only MCP',
+    apiDoc.discovery.mcp === '/mcp'
+    && apiDoc.discovery.connectionsMarkdown === '/connections.md'
+    && apiDoc.discovery.connectionsSummary === '/data/connections-summary.json'
+    && apiDoc.mcp.readOnly === true
+    && apiDoc.mcp.tools.includes('connection')
+    && Array.isArray(apiDoc.mcp.examples) && apiDoc.mcp.examples.length === 2
+    && Array.isArray(apiDoc.throughLines) && apiDoc.throughLines.length === 1
+    && Array.isArray(apiDoc.themes) && apiDoc.themes.length === 3
+    && apiDoc.data.some((d) => d.url === '/data/connections-summary.json'),
+    JSON.stringify(apiDoc));
+
+  const sitemapMd = fs.readFileSync(path.join(tmp1, 'sitemap.md'), 'utf8');
+  check('sitemap.md renders through-lines, themes, inline annotations, related links, and connections links',
+    sitemapMd.includes('## Through-lines')
+    && sitemapMd.includes('## Themes')
+    && sitemapMd.includes('/connections.md')
+    && sitemapMd.includes('/data/connections-summary.json')
+    && sitemapMd.includes('[music, software]')
+    && sitemapMd.includes('Phone setlist utility built with Rosa Imbert')
+    && sitemapMd.includes('  - Related: [The Paper Lanterns: Winter Tour](https://tiny-site.example/notes/paper-lanterns-winter-tour)'),
+    sitemapMd.slice(0, 600));
+
+  const connMd = fs.readFileSync(path.join(tmp1, 'connections.md'), 'utf8');
+  const connJson = JSON.parse(fs.readFileSync(path.join(tmp1, 'data/connections-summary.json'), 'utf8'));
+  check('connections summary classifies provenance, emits hubsByKind, and excludes unlinked firsthand edges and quotes',
+    connJson.stats.nodes === 13
+    && connJson.stats.edges === 18
+    && connJson.stats.evidence.published === 16
+    && connJson.stats.evidence.public === 1
+    && connJson.stats.evidence.firsthand === 1
+    && connJson.stats.verifiedByEvidence.published === 16
+    && connJson.stats.verifiedByEvidence.public === 1
+    && connJson.stats.verifiedByEvidence.firsthand === 0
+    && connJson.hubsByKind && Array.isArray(connJson.hubsByKind.person) && Array.isArray(connJson.hubsByKind.work)
+    && connJson.notableEdges.every((e) => e.proof && e.proof.url && !('quote' in e.proof) && !('said' in e.proof))
+    && connJson.hubs.every((h) => !('x' in h) && !('y' in h) && !('raw' in h))
+    && connMd.includes('## Top hubs')
+    && connMd.includes('## Top hubs by kind')
+    && connMd.includes('## Notable verified connections')
+    && !connMd.includes('met at art school'),
+    JSON.stringify(connJson.stats));
+
   const rss = fs.readFileSync(path.join(tmp1, 'rss.xml'), 'utf8');
   check('rss.xml is valid RSS 2.0 with atom self link and stable guid', /<rss version="2\.0"/.test(rss) && /<atom:link/.test(rss) && /<guid isPermaLink="false">/.test(rss));
   const entriesOut = JSON.parse(fs.readFileSync(path.join(tmp1, 'entries.json'), 'utf8'));
-  check('entries.json omits volatile built timestamp and internal rawDate', !('built' in entriesOut) && Array.isArray(entriesOut.entries) && entriesOut.entries.length === 7 && entriesOut.entries.every((e) => !('rawDate' in e)));
+  check('entries.json omits volatile built timestamp and internal rawDate while carrying annotations',
+    !('built' in entriesOut)
+    && Array.isArray(entriesOut.entries) && entriesOut.entries.length === 7
+    && entriesOut.entries.every((e) => !('rawDate' in e))
+    && entriesOut.entries.find((e) => e.id === 'lantern-setlist-app')?.themes?.includes('software'));
+
+  // Idempotent annotation merge & deduplication (running buildAgentSurfaces on already-annotated entries).
+  const tinyCfg = JSON.parse(fs.readFileSync(path.join(TINY, 'site.config.json'), 'utf8'));
+  const rerun = buildAgentSurfaces({
+    name: tinyCfg.name,
+    description: tinyCfg.description,
+    baseUrl: tinyCfg.baseUrl,
+    entries: entriesOut.entries,
+    hasGraph: true,
+    graph: JSON.parse(fs.readFileSync(path.join(TINY, 'graph.json'), 'utf8')),
+    agents: tinyCfg.agents,
+  });
+  check('buildAgentSurfaces is idempotent when re-run on annotated entries and raw graph.json',
+    rerun['entries.json'] === fs.readFileSync(path.join(tmp1, 'entries.json'), 'utf8')
+    && rerun['data/connections-summary.json'] === fs.readFileSync(path.join(tmp1, 'data/connections-summary.json'), 'utf8')
+    && rerun['connections.md'] === connMd);
+
+  // Graph absent and connectionsSummary: false both suppress summary outputs, manual links, and stale files.
+  const noGraphOut = fs.mkdtempSync(path.join(os.tmpdir(), 'wip-web-mcp-nograph-'));
+  const rNoGraph = spawnSync(process.execPath, [SERVER, '--config', path.join(TINY, 'site.no-graph.config.json'), '--build-surfaces', noGraphOut], { encoding: 'utf8' });
+  const noGraphApi = JSON.parse(fs.readFileSync(path.join(noGraphOut, 'api.json'), 'utf8'));
+  check('graph absent suppresses connections.md, connections-summary.json, and their discovery links',
+    rNoGraph.status === 0
+    && !fs.existsSync(path.join(noGraphOut, 'connections.md'))
+    && !fs.existsSync(path.join(noGraphOut, 'data/connections-summary.json'))
+    && !('connectionsMarkdown' in noGraphApi.discovery)
+    && !('connectionsSummary' in noGraphApi.discovery)
+    && !noGraphApi.mcp.tools.includes('connection'));
+  fs.rmSync(noGraphOut, { recursive: true, force: true });
+
+  const disabled = buildAgentSurfaces({
+    name: tinyCfg.name,
+    baseUrl: tinyCfg.baseUrl,
+    entries: entriesOut.entries,
+    hasGraph: true,
+    graph: JSON.parse(fs.readFileSync(path.join(TINY, 'graph.json'), 'utf8')),
+    agents: {
+      ...tinyCfg.agents,
+      connectionsSummary: false,
+      sections: [...tinyCfg.agents.sections, { label: 'Connections', url: '/connections.md#hubs' }],
+      throughLines: [{
+        ...tinyCfg.agents.throughLines[0],
+        entries: [...tinyCfg.agents.throughLines[0].entries, { label: 'Summary', url: '/data/connections-summary.json?v=1' }],
+      }],
+      data: [...tinyCfg.agents.data, { label: 'Connections summary', url: '/data/connections-summary.json?v=1#top', format: 'application/json' }],
+    },
+  });
+  const disabledApi = JSON.parse(disabled['api.json']);
+  check('connectionsSummary: false suppresses summary files and reserved links across data, sections, and throughLines (even with query/fragment)',
+    !('connections.md' in disabled)
+    && !('data/connections-summary.json' in disabled)
+    && !('connectionsMarkdown' in disabledApi.discovery)
+    && !disabledApi.data.some((d) => /connections-summary\.json|connections\.md/.test(d.url))
+    && !disabledApi.sections.some((s) => /connections-summary\.json|connections\.md/.test(s.url))
+    && !disabledApi.throughLines[0].entries.some((e) => /connections-summary\.json|connections\.md/.test(e.url))
+    && !disabled['sitemap.md'].includes('/connections.md')
+    && !disabled['sitemap.md'].includes('/data/connections-summary.json')
+    && disabledApi.mcp.tools.includes('related')
+    && disabledApi.mcp.tools.includes('connection'));
+
+  // Enabled build followed by disabled build into the same directory removes stale summary files.
+  const reuseTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wip-web-mcp-reuse-'));
+  const reuseOut = path.join(reuseTmp, 'out');
+  const disCfg = path.join(reuseTmp, 'disabled.config.json');
+  fs.writeFileSync(disCfg, JSON.stringify({
+    ...tinyCfg,
+    entries: { file: path.join(TINY, 'entries.json') },
+    graph: { file: path.join(TINY, 'graph.json') },
+    agents: { ...tinyCfg.agents, connectionsSummary: false },
+  }));
+  const rEn = spawnSync(process.execPath, [SERVER, '--config', path.join(TINY, 'site.config.json'), '--build-surfaces', reuseOut], { encoding: 'utf8' });
+  const hadBefore = fs.existsSync(path.join(reuseOut, 'connections.md')) && fs.existsSync(path.join(reuseOut, 'data/connections-summary.json'));
+  const rDis = spawnSync(process.execPath, [SERVER, '--config', disCfg, '--build-surfaces', reuseOut], { encoding: 'utf8' });
+  check('re-running --build-surfaces with connectionsSummary: false removes stale summary files',
+    rEn.status === 0 && hadBefore && rDis.status === 0
+    && !fs.existsSync(path.join(reuseOut, 'connections.md'))
+    && !fs.existsSync(path.join(reuseOut, 'data/connections-summary.json')));
+  fs.rmSync(reuseTmp, { recursive: true, force: true });
+
+  // Regression tests: CLI vs raw graph parity for firsthand edges on indexed entries, unresolved refs, ./ relative URLs,
+  // provenance preservation, prototype-named kinds, legacy entry fields, and Markdown URL/HTML escaping.
+  const regTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wip-web-mcp-reg-'));
+  const regOut = path.join(regTmp, 'out');
+  const regEntries = [
+    { id: 'e-alpha', title: 'Alpha <script>x</script>', kind: 'essay', date: '2026-01-01', url: './notes/alpha', text: 'Alpha', themes: 'legacy-string', related: ['legacy-ref'] },
+    { id: 'e-beta', title: 'Beta Entry', kind: 'project', date: '2026-01-02', url: '/notes/beta', text: 'Beta' },
+  ];
+  const regGraph = {
+    clusters: [{ id: 'c1', label: 'Cluster One' }, { id: 'c2', label: 'Cluster Two' }],
+    nodes: [
+      { id: 'n1', label: 'Alpha', kind: 'constructor', cluster: 'c1', entry: 'e-alpha', x: 10, y: 20 },
+      { id: 'n2', label: 'Beta', kind: '__proto__', cluster: 'c2', entry: 'e-beta', x: 30, y: 40 },
+      { id: 'p1', label: 'Unclustered Person', kind: 'person' },
+    ],
+    edges: [
+      { s: 'n1', t: 'n1', label: 'self-ref', kind: 'link', src: { entry: 'e-alpha' } },
+      { s: 'n1', t: 'n2', label: 'inspired', kind: 'public', src: { entry: 'e-alpha', url: 'https://ext.example/a)([bad](https://evil.example)', quote: 'do not leak' } },
+      { s: 'n1', t: 'n2', label: 'remembered-entry', kind: 'firsthand', src: { entry: 'e-beta', said: '2026-01-04' } },
+      { s: 'n1', t: 'n2', label: 'remembered-unlinked', kind: 'firsthand', src: { said: '2026-01-03', quote: 'private note' } },
+      { s: 'n1', t: 'n2', label: 'published-unlinked', kind: 'published', src: { entry: 'missing-published-id' } },
+      { s: 'n1', t: 'n2', label: 'published-external', kind: 'published', src: { url: 'https://ext.example/pub', title: 'External Pub' } },
+      { s: 'n1', t: 'n2', label: 'broken-ref', kind: 'credit', src: { entry: 'missing-entry-id' } },
+      { s: 'p1', t: 'n2', label: 'built', kind: 'credit', src: { entry: 'e-beta' } },
+    ],
+  };
+  fs.writeFileSync(path.join(regTmp, 'entries.json'), JSON.stringify({ entries: regEntries }));
+  fs.writeFileSync(path.join(regTmp, 'graph.json'), JSON.stringify(regGraph));
+  fs.writeFileSync(path.join(regTmp, 'site.config.json'), JSON.stringify({
+    name: 'Reg',
+    baseUrl: 'https://test.example/',
+    entries: { file: 'entries.json' },
+    graph: { file: 'graph.json' },
+    agents: {
+      sections: [{ label: 'Bad', url: 'https://ext.example/x)([evil](https://evil.example)', description: '<b>desc</b>' }],
+    },
+  }));
+  const rReg = spawnSync(process.execPath, [SERVER, '--config', path.join(regTmp, 'site.config.json'), '--build-surfaces', regOut], { encoding: 'utf8' });
+  const regCliJson = fs.readFileSync(path.join(regOut, 'data/connections-summary.json'), 'utf8');
+  const regCliMd = fs.readFileSync(path.join(regOut, 'connections.md'), 'utf8');
+  const regCliEntries = JSON.parse(fs.readFileSync(path.join(regOut, 'entries.json'), 'utf8')).entries;
+  const regCliSitemap = fs.readFileSync(path.join(regOut, 'sitemap.md'), 'utf8');
+  const regRaw = buildAgentSurfaces({
+    name: 'Reg',
+    baseUrl: 'https://test.example/',
+    entries: regCliEntries,
+    hasGraph: true,
+    graph: regGraph,
+    agents: { sections: [{ label: 'Bad', url: 'https://ext.example/x)([evil](https://evil.example)', description: '<b>desc</b>' }] },
+  });
+  const regParsed = JSON.parse(regCliJson);
+  const n1Hub = regParsed.hubs.find((h) => h.id === 'n1');
+  check('CLI adapter and raw graph match byte-for-byte with zero manufactured proof URLs',
+    rReg.status === 0
+    && regCliJson === regRaw['data/connections-summary.json']
+    && regCliMd === regRaw['connections.md']
+    && regParsed.stats.verifiedUrlEdges === 5
+    && regParsed.stats.evidence.published === 4
+    && regParsed.stats.evidence.public === 1
+    && regParsed.stats.evidence.firsthand === 2
+    && regParsed.stats.evidence.unverified === 1
+    && regParsed.stats.verifiedByEvidence.published === 3
+    && regParsed.stats.verifiedByEvidence.public === 1
+    && regParsed.stats.verifiedByEvidence.firsthand === 1
+    && !regCliMd.includes('remembered-unlinked')
+    && !regCliMd.includes('published-unlinked')
+    && !regCliMd.includes('broken-ref')
+    && !regCliMd.includes('do not leak')
+    && !regCliMd.includes('private note'),
+    JSON.stringify(regParsed.stats));
+  check('self-loops counted once, explicit cross-cluster bridges only, prototype-named kinds handled, legacy fields preserved, Markdown URLs/HTML escaped',
+    n1Hub?.degree === 7
+    && n1Hub?.url === 'https://test.example/notes/alpha'
+    && regParsed.stats.nodeKinds.constructor === 1
+    && regParsed.stats.nodeKinds['__proto__'] === 1
+    && regParsed.crossClusterEdges.length === 3
+    && regParsed.crossClusterEdges.every((e) => e.from.cluster && e.to.cluster && e.from.cluster !== e.to.cluster)
+    && regCliEntries[0].themes === 'legacy-string'
+    && Array.isArray(regCliEntries[0].related) && regCliEntries[0].related[0] === 'legacy-ref'
+    && !regCliSitemap.includes('<script>')
+    && !regCliSitemap.includes('<b>desc</b>')
+    && !regCliSitemap.includes(')([evil]'),
+    JSON.stringify({ n1Hub, kinds: regParsed.stats.nodeKinds, e0: regCliEntries[0] }));
+  fs.rmSync(regTmp, { recursive: true, force: true });
 
   // Verify year ranges are omitted from RSS through the actual CLI normalization path, plus XML control char stripping.
   const cliTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wip-web-mcp-rss-'));
@@ -688,8 +897,22 @@ section('Deterministic agent surfaces (agent-surfaces.mjs)');
   check('CLI --build-surfaces strips XML control chars, keeps exact dates, skips year ranges and undated entries', rCli.status === 0 && /Exact &amp; &lt;Date&gt;!/.test(cliRss) && /Body clean/.test(cliRss) && !cliRss.includes('\u000B') && !/Hyphen Range/.test(cliRss) && !/Endash Range/.test(cliRss) && !/No Date/.test(cliRss), rCli.stderr || cliRss);
   fs.rmSync(cliTmp, { recursive: true, force: true });
 
-  const llms = formatMcpLlmsSection({ baseUrl: 'https://test.example/', hasGraph: true });
-  check('formatMcpLlmsSection includes endpoint, headers, tools, and resource template', /https:\/\/test\.example\/mcp/.test(llms) && /Accept: application\/json, text\/event-stream/.test(llms) && /entry:\/\/test\.example\/\{id\}/.test(llms));
+  const llms = formatMcpLlmsSection({
+    baseUrl: 'https://test.example/',
+    hasGraph: true,
+    exampleQueries: [{ label: 'Trace link', tool: 'connection', arguments: { a: 'Alpha', b: 'Beta' } }],
+  });
+  check('formatMcpLlmsSection includes endpoint, headers, tools, resource template, and example queries',
+    /https:\/\/test\.example\/mcp/.test(llms)
+    && /Accept: application\/json, text\/event-stream/.test(llms)
+    && /entry:\/\/test\.example\/\{id\}/.test(llms)
+    && /Trace link: `connection\(\{"a":"Alpha","b":"Beta"\}\)`/.test(llms));
+
+  const tlSection = formatThroughLinesLlmsSection({ throughLines: tinyCfg.agents.throughLines, baseUrl: 'https://tiny-site.example/' });
+  check('formatThroughLinesLlmsSection renders titled arcs with absolute links',
+    tlSection.includes('## Key connections (through-lines)')
+    && tlSection.includes('**Harbor recordings to live software**')
+    && tlSection.includes('(https://tiny-site.example/notes/harbor-lights-ep)'));
 
   // Verify generated entries.json reloads cleanly with zero warnings and no nested fields.
   const reCfg = { ...loadConfig(path.join(TINY, 'site.config.json')), entries: { file: path.join(tmp1, 'entries.json'), module: null } };

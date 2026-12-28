@@ -33,11 +33,17 @@ Every `url` an agent gets back is absolute and canonical: the address of the ori
 
 `server/agent-surfaces.mjs` is pure and deterministic (zero wall-clock timestamps). Copy it into a site's build or run `--build-surfaces <dir>` to generate:
 
-- `api.json` (served at `/api`): static JSON discovery document pointing to `/mcp`, `/index.md`, `/sitemap.md`, `/sitemap.xml`, `/llms.txt`, `/skills.md`, `/rss.xml`, sections, data, and skills.
-- `sitemap.md`: compact Markdown index of discovery URLs, sections, and entries.
+- `api.json` (served at `/api`): static JSON discovery document pointing to `/mcp`, `/index.md`, `/sitemap.md`, `/sitemap.xml`, `/llms.txt`, `/skills.md`, `/rss.xml`, optional `/connections.md` and `/data/connections-summary.json`, plus optional `throughLines`, `themes`, `mcp.examples`, sections, data, and skills.
+- `sitemap.md`: compact Markdown index of discovery URLs, optional through-lines, sections, optional themes, and entries (with optional inline theme labels, short outcome summaries, and related links).
 - `skills.md`: YAML frontmatter + curated catalog of reusable guides and components.
 - `rss.xml`: valid RSS 2.0 XML with stable GUIDs and genuine publication dates only (omitting undated entries and year ranges).
 - `entries.json`: deterministic entry snapshot for hosted `--http` mode (no `built` timestamp).
+- `connections.md` and `data/connections-summary.json` (optional, emitted when graph data is provided and `agents.connectionsSummary !== false`): compact, deterministic summaries of clusters, top hubs, verified proof-URL cross-cluster bridges, and notable connections (excluding raw layout coordinates, quotes, and build timestamps).
+
+Helper exports for `llms.txt` generators:
+
+- `formatThroughLinesLlmsSection({ throughLines, baseUrl })`: renders the `## Key connections (through-lines)` block from `agents.throughLines`.
+- `formatMcpLlmsSection({ baseUrl, hasGraph, exampleQueries })`: renders the `## How to access this site via MCP` block with optional `agents.mcpExamples`.
 
 Pair these outputs with `web/generated-files/check-generated.mjs` (passing `inPlace` only for rewritten templates like `index.html`) so stale or skipped outputs block release.
 
@@ -45,7 +51,7 @@ Pair these outputs with `web/generated-files/check-generated.mjs` (passing `inPl
 
 1. **Find the site's content.** A JSON or JS file, Markdown with front matter, a CMS export. Find out how the site addresses one entry (a path, a hash, an anchor). That address is the canonical url.
 2. **Write the entries.** Either a JSON index file, or a module that exports `entries()`. Use the shape below. For hosted `--http` mode, emit a deterministic `entries.json` snapshot during the site build (HTTP mode refuses JS modules).
-3. **Write `site.config.json`** in the site's repo. Shape below. Include optional `agents` metadata (`sections`, `data`, `skills`, `rssKinds`) to populate `/api`, `/sitemap.md`, `/skills.md`, and `/rss.xml`.
+3. **Write `site.config.json`** in the site's repo. Shape below. Include optional `agents` metadata (`sections`, `data`, `skills`, `rssKinds`, `throughLines`, `themes`, `entryAnnotations`, `mcpExamples`, `connectionsSummary`) to populate `/api`, `/sitemap.md`, `/skills.md`, `/rss.xml`, `/connections.md`, and `/data/connections-summary.json`.
 4. **If the site has a WIP Computer Network Graph,** point `graph.file` at its `graph.json`. Nothing to convert: the kit reads WIP Computer Network Graph's nodes and edges as published. If there's no graph, leave `graph` out.
 5. **Check it:** `node <kit>/server/wip-web-mcp.mjs --config site.config.json --check`. It prints the entry count, the kinds, how many graph nodes found their entry, and any warnings. Fix the warnings.
 6. **Ask it the test question** without an MCP client:

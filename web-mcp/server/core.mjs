@@ -224,7 +224,40 @@ function buildGraph(site, data) {
       if (PEOPLE_KINDS.has(other.kind) && !names.has(norm(other.label))) { names.add(norm(other.label)); ent.graphPeople.push(other.label); }
     }
   }
-  return { nodes, edges, adj, entryNode, warnings, about: data.about || null, missing: !!data.missing };
+  const clusters = Array.isArray(data.clusters)
+    ? data.clusters.filter((c) => c && c.id != null).map((c) => ({ id: String(c.id), label: String(c.label || c.id) }))
+    : [];
+  return { nodes, edges, adj, entryNode, warnings, about: data.about || null, clusters, missing: !!data.missing };
+}
+
+export function plainGraphForSurfaces(site) {
+  const G = site?.graph;
+  if (!G || G.missing) return null;
+  const nodes = [...G.nodes.values()].map((n) => ({
+    id: n.id,
+    label: n.label,
+    kind: n.kind,
+    ...(n.raw?.cluster ? { cluster: String(n.raw.cluster) } : {}),
+    ...(n.entry ? { entry_id: n.entry.id, url: n.entry.url } : n.extUrl ? { url: n.extUrl } : {}),
+  }));
+  const edges = G.edges.map((e) => {
+    const p = edgeProof(site, e);
+    const proof = p && p.url ? {
+      ...(p.entry_id ? { entry_id: p.entry_id } : {}),
+      ...(p.title ? { title: p.title } : {}),
+      url: p.url,
+      ...(p.original_url ? { original_url: p.original_url } : {}),
+      ...(p.external ? { external: true } : {}),
+    } : null;
+    return {
+      s: e.s,
+      t: e.t,
+      verb: e.verb,
+      ...(e.kind ? { kind: e.kind } : {}),
+      proof,
+    };
+  });
+  return { preResolved: true, about: G.about, clusters: G.clusters, nodes, edges };
 }
 
 // ---------------------------------------------------------------------------
