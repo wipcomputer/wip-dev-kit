@@ -67,8 +67,7 @@ const distB = path.join(tmpBase, 'b');
 let server;
 let browser;
 try {
-  // 1. Safe --out guard: exercise pure guard directly for repo paths (never passing real checkout into rmSync)
-  // and test disposable fixtures for unrecognized directories, nested .git, and dangling/valid symlinks.
+  // 1. Safe --out guard: exercise pure guard directly for repo paths and disposable fixtures
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   assert.throws(() => assertSafeOutDir(repoRoot), /overlapping repository/);
   assert.throws(() => assertSafeOutDir(path.join(repoRoot, 'site')), /overlapping repository/);
@@ -113,7 +112,7 @@ try {
     );
   }
 
-  // 2. Static-only agent discovery validation (zero false /mcp claims)
+  // 3. Static-only agent discovery validation (zero false /mcp claims)
   const apiJson = JSON.parse(fs.readFileSync(path.join(distA, 'api.json'), 'utf8'));
   assert.equal(apiJson.discovery.api, '/api.json');
   assert.equal('mcp' in apiJson.discovery, false, 'static showcase must not advertise /mcp in discovery');
@@ -123,7 +122,7 @@ try {
   assert.ok(fs.existsSync(path.join(distA, 'data/connections-summary.json')), 'connections-summary.json must be generated');
   assert.ok(fs.readFileSync(path.join(distA, 'llms.txt'), 'utf8').includes('/catalog.json'));
 
-  // 3. Static AI disclosure verification on every HTML file in the built showcase
+  // 4. Static AI disclosure verification on every HTML file in the built showcase
   checkAiDisclosures({
     root: distA,
     html: 'index.html',
@@ -138,7 +137,7 @@ try {
     checkAiDisclosures({ root: distA, html });
   }
 
-  // 4. Browser tests over loopback HTTP on desktop and phone
+  // 5. Browser tests over loopback HTTP on desktop and phone
   const started = await startStaticServer(distA);
   server = started.server;
   const origin = started.origin;
@@ -151,25 +150,37 @@ try {
       for (let i = 0; i < 40 && !(await page.ev('!!window.__kitShowcaseReady')); i++) await sleep(50);
       assert.equal(await page.ev('!!window.__kitShowcaseReady'), true, 'showcase must initialize cleanly');
 
-      // Initial state: 16 features, 5 recipes, zero mounted prompts, every trigger collapsed
+      // Verify 5-act section order: intro -> three-websites -> features -> recipes -> for-developers
+      const sectionOrder = await page.ev(`[...document.querySelectorAll('main > section')].map(s => s.id)`);
+      assert.deepEqual(sectionOrder, ['intro', 'three-websites', 'features', 'recipes', 'for-developers']);
+
+      // Initial state: 16 features in DOM (1 visible at a time), 6 goal tabs, 5 recipes, 16 developer rows, zero mounted prompts
       const init = await page.ev(`(() => ({
-        features: document.querySelectorAll('.feature-card').length,
+        features: document.querySelectorAll('.feature-stage').length,
+        visibleFeatures: [...document.querySelectorAll('.feature-stage')].filter(c => !c.hidden && getComputedStyle(c).display !== 'none').length,
+        goalTabs: document.querySelectorAll('.goal-tab').length,
         recipes: document.querySelectorAll('.recipe-card').length,
+        devRows: document.querySelectorAll('.dev-row').length,
         triggers: document.querySelectorAll('[data-ai-fold] .fold-toggle').length,
         expanded: [...document.querySelectorAll('[data-ai-fold] .fold-toggle')].filter(b => b.getAttribute('aria-expanded') === 'true').length,
         mounted: document.querySelectorAll('[data-ai-mounted], .ai-prompt, .ai-explain').length,
         badges: document.querySelectorAll('.gallery-badge svg').length,
+        aptikTracks: document.querySelectorAll('#showcase-aptik-albums .ce-tracks li').length,
       }))()`);
       assert.deepEqual(init, {
         features: 16,
+        visibleFeatures: 1,
+        goalTabs: 6,
         recipes: 5,
+        devRows: 16,
         triggers: 22, // 1 hero + 16 features + 5 recipes
         expanded: 0,
         mounted: 0,
-        badges: 2, // 1 SVG icon x 2 badge covers
+        badges: 3, // 3 plates in gallery-badge panel
+        aptikTracks: 4, // Live Aptik player mounted directly on showcase
       });
 
-      // Open per-feature prompt for Highlight to Share, verify content + clipboard copy
+      // Open explicit "Copy AI prompt" button for Highlight to Share, verify content + clipboard copy
       await page.ev(`document.querySelector('[data-ai-fold="feature-highlight-to-share"] .fold-toggle').click()`);
       const htsPrompt = await page.ev(`(async () => {
         const copied = [];
@@ -188,18 +199,75 @@ try {
       assert.equal(htsPrompt.copied.length, 1);
       assert.equal(htsPrompt.copied[0], htsPrompt.promptText);
 
+      // Switching goal tab + keyboard navigation: focus stays on tabs/pills, ARIA linkage valid
+      const kbdGoal = await page.ev(`(() => {
+        const first = document.querySelector('.goal-tab[data-goal-tab="reading-sharing"]');
+        first.focus();
+        first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        const active = document.activeElement;
+        const panelId = active?.getAttribute('aria-controls');
+        const panel = panelId ? document.getElementById(panelId) : null;
+        return {
+          focusedGoal: active?.dataset?.goalTab,
+          panelVisible: !!panel && !panel.hidden,
+          panelLabelledBy: panel?.getAttribute('aria-labelledby'),
+        };
+      })()`);
+      assert.deepEqual(kbdGoal, {
+        focusedGoal: 'photos-galleries',
+        panelVisible: true,
+        panelLabelledBy: 'pill-photo-viewer',
+      });
+
+      const kbdPill = await page.ev(`(() => {
+        const p = document.querySelector('.feature-pill[data-feature-pill="photo-viewer"]');
+        p.focus();
+        p.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        const next = document.activeElement;
+        return {
+          focusedPill: next?.dataset?.featurePill,
+          selected: next?.getAttribute('aria-selected'),
+          notBody: document.activeElement !== document.body,
+        };
+      })()`);
+      assert.deepEqual(kbdPill, {
+        focusedPill: 'gallery-badge',
+        selected: 'true',
+        notBody: true,
+      });
+
+      // Clicking a feature pill preserves focus (never drops to BODY)
+      const clickPillFocus = await page.ev(`(() => {
+        const p = document.querySelector('.feature-pill[data-feature-pill="photo-viewer"]');
+        p.focus();
+        p.click();
+        return document.activeElement === p;
+      })()`);
+      assert.equal(clickPillFocus, true, 'clicking a feature pill must retain focus');
+
+      // Open Connections goal tab -> mounts inline 8-node Network Graph and unmounts open AI prompts
+      await page.ev(`document.querySelector('.goal-tab[data-goal-tab="connections"]').click()`);
+      await sleep(120);
+      const afterGoal = await page.ev(`({
+        mounted: document.querySelectorAll('[data-ai-mounted]').length,
+        activeId: [...document.querySelectorAll('.feature-stage')].find(s => !s.hidden)?.dataset.featureId,
+        graphNodes: document.querySelectorAll('#showcase-network-graph .cxo-n').length,
+      })`);
+      assert.equal(afterGoal.mounted, 0);
+      assert.equal(afterGoal.activeId, 'network-graph');
+      assert.equal(afterGoal.graphNodes, 8, 'inline Network Graph must mount with 8 nodes when Connections opens');
+
       // Viewport overflow check on both desktop and phone (no horizontal overflow)
       const overflow = await page.ev(`({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth })`);
       assert.ok(overflow.scrollWidth <= overflow.clientWidth, `horizontal overflow on ${phone ? 'phone' : 'desktop'}: ${JSON.stringify(overflow)}`);
 
-      // Filtering by readiness unmounts any open prompts and actually hides non-matching cards visually
+      // Developer catalog readiness filter hides non-matching rows cleanly
       await page.ev(`document.querySelector('.filter-btn[data-filter="requires-server"]').click()`);
       const filtered = await page.ev(`({
-        mounted: document.querySelectorAll('[data-ai-mounted]').length,
-        visibleAttr: [...document.querySelectorAll('.feature-card')].filter(c => !c.hidden).length,
-        visibleRendered: [...document.querySelectorAll('.feature-card')].filter(c => getComputedStyle(c).display !== 'none' && c.getBoundingClientRect().height > 0).length,
+        visibleAttr: [...document.querySelectorAll('.dev-row')].filter(r => !r.hidden).length,
+        visibleRendered: [...document.querySelectorAll('.dev-row')].filter(r => getComputedStyle(r).display !== 'none' && r.getBoundingClientRect().height > 0).length,
       })`);
-      assert.deepEqual(filtered, { mounted: 0, visibleAttr: 3, visibleRendered: 3 });
+      assert.deepEqual(filtered, { visibleAttr: 3, visibleRendered: 3 });
       await page.ev(`document.querySelector('.filter-btn[data-filter="all"]').click()`);
 
       // Keyboard open + close on a recipe prompt
@@ -211,7 +279,7 @@ try {
       await page.ev(`document.querySelector('[data-ai-fold="recipe-reader-corrections"] .fold-toggle').click()`);
       assert.equal(await page.ev(`document.querySelectorAll('[data-ai-mounted]').length`), 0);
 
-      // Header CTA reveal threshold: synchronized inert, pointer-events, and full opacity when interactive
+      // Header CTA reveal threshold: synchronized inert, pointer-events, and synchronous opacity: 1
       const ctaTop = await page.ev(`(() => {
         window.scrollTo({ top: 0, behavior: 'instant' });
         window.dispatchEvent(new Event('scroll'));
@@ -234,7 +302,7 @@ try {
       assert.deepEqual(ctaScrolled, { hasCta: true, inert: false, pe: 'auto', opacity: '1' });
       await page.ev(`window.scrollTo({ top: 0, behavior: 'instant' }); window.dispatchEvent(new Event('scroll'));`);
 
-      // Highlight to Share selection on hero passage (with Lesa orb off by default) + cobalt #0033FF circle mark
+      // Highlight to Share selection on hero passage + exact WIP header + fonts + cobalt mark
       await page.ev(`getSelection().selectAllChildren(document.getElementById('hero-passage'))`);
       await sleep(450);
       const htsState = await page.ev(`(() => {
@@ -267,7 +335,9 @@ try {
       });
       await page.ev(`getSelection().removeAllRanges()`);
 
-      // Toggle Lesa Web Orb on, select text, tap orb -> action card opens, then toggle off
+      // Toggle Lesa Web Orb inside Navigation -> Lēsa Web Orb, select text, tap orb -> action card opens
+      await page.ev(`document.querySelector('.goal-tab[data-goal-tab="navigation"]').click()`);
+      await page.ev(`document.querySelector('.feature-pill[data-feature-pill="lesa-web-orb"]').click()`);
       await page.ev(`document.querySelector('.lesa-toggle').click()`);
       await sleep(200);
       assert.equal(await page.ev(`document.documentElement.classList.contains('has-lesa-bucky')`), true);
@@ -281,7 +351,8 @@ try {
       await sleep(120);
       assert.equal(await page.ev(`document.documentElement.classList.contains('has-lesa-bucky')`), false);
 
-      // Photo Viewer open & Escape close
+      // Photo Viewer open & Escape close inside Photos & galleries
+      await page.ev(`document.querySelector('.goal-tab[data-goal-tab="photos-galleries"]').click()`);
       await page.ev(`document.querySelector('#feature-photo-viewer .pic-link').click()`);
       await sleep(250);
       assert.equal(await page.ev(`!!document.querySelector('.pic-view.is-on')`), true);
@@ -289,7 +360,9 @@ try {
       await sleep(120);
       assert.equal(await page.ev(`!!document.querySelector('.pic-view.is-on')`), false);
 
-      // Type Size interactive control
+      // Type Size interactive control inside Reading & sharing -> Type Size
+      await page.ev(`document.querySelector('.goal-tab[data-goal-tab="reading-sharing"]').click()`);
+      await page.ev(`document.querySelector('.feature-pill[data-feature-pill="type-size"]').click()`);
       await page.ev(`document.querySelector('[data-demo-ts="1.22"]').click()`);
       assert.equal(await page.ev(`document.getElementById('type-size-sample').style.getPropertyValue('--demo-ts')`), '1.22');
 
@@ -309,6 +382,38 @@ try {
       await sleep(80);
       assert.equal(await page.ev(`document.querySelectorAll('[data-ai-mounted]').length`), 0);
 
+      // Deep-link to a feature hash reveals it and scrolls it into view
+      await page.nav(`${origin}/#feature-aptik-music-player`, 450);
+      for (let i = 0; i < 40 && !(await page.ev('!!window.__kitShowcaseReady')); i++) await sleep(50);
+      await sleep(300);
+      const deepAptik = await page.ev(`(() => {
+        const el = document.getElementById('feature-aptik-music-player');
+        const r = el.getBoundingClientRect();
+        return { hidden: el.hidden, inView: r.top < window.innerHeight && r.bottom > 0 };
+      })()`);
+      assert.deepEqual(deepAptik, { hidden: false, inView: true }, 'deep link #feature-aptik-music-player must reveal and scroll into view');
+
+      // Shared highlight link to a nested passage (#demo-lesa-passage) reveals its panel and marks the quote
+      await page.nav(`${origin}/?hl=shortest+crossing#demo-lesa-passage`, 450);
+      for (let i = 0; i < 40 && !(await page.ev('!!window.__kitShowcaseReady')); i++) await sleep(50);
+      await sleep(450);
+      const sharedLesa = await page.ev(`(() => {
+        const stage = document.getElementById('feature-lesa-web-orb');
+        const passage = document.getElementById('demo-lesa-passage');
+        const mark = passage?.querySelector('mark.hts-hl');
+        const r = passage.getBoundingClientRect();
+        return {
+          stageHidden: stage.hidden,
+          markedText: mark?.textContent?.trim(),
+          inView: r.top < window.innerHeight && r.bottom > 0,
+        };
+      })()`);
+      assert.deepEqual(sharedLesa, {
+        stageHidden: false,
+        markedText: 'shortest crossing',
+        inView: true,
+      }, 'shared highlight link to nested #demo-lesa-passage must reveal panel, scroll into view, and highlight words');
+
       assert.deepEqual(page.errors, [], `unexpected browser errors (${phone ? 'phone' : 'desktop'})`);
       console.log('PASS site showcase', phone ? 'phone' : 'desktop');
     } finally {
@@ -316,7 +421,7 @@ try {
     }
   }
 
-  // 5. Verify all 3 standalone themed websites and 3 isolated demos directly
+  // 6. Verify all 3 standalone themed websites and 3 isolated demos directly
   for (const [route, expr, expected] of [
     ['/themes/photographer.html', `document.querySelectorAll('.gallery-badge svg').length === 3 && !!window.PhotoViewer && !!window.HighlightToShare`, true],
     ['/themes/musician.html', `document.querySelectorAll('.ce-tracks li').length === 4 && !!window.AptikPlayback && !!window.HighlightToShare`, true],

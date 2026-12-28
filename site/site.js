@@ -5,6 +5,20 @@
   const catalog = await res.json();
   const byId = new Map(catalog.features.map(f => [f.id, f]));
 
+  const GOAL_CATEGORIES = [
+    { id: 'reading-sharing', label: 'Reading & sharing', features: ['highlight-to-share', 'type-size'] },
+    { id: 'photos-galleries', label: 'Photos & galleries', features: ['photo-viewer', 'gallery-badge'] },
+    { id: 'music', label: 'Music', features: ['aptik-music-player', 'player-handoff', 'playlist-insights'] },
+    { id: 'navigation', label: 'Navigation', features: ['page-gestures', 'lesa-web-orb'] },
+    { id: 'connections', label: 'Connections', features: ['network-graph', 'ask'] },
+    { id: 'ai-developer-tools', label: 'AI & developer tools', features: ['web-mcp', 'connect-mcp', 'ai-disclosure', 'generated-files', 'page-dictate'] },
+  ];
+
+  const FEATURE_TO_GOAL = new Map();
+  for (const cat of GOAL_CATEGORIES) {
+    for (const fid of cat.features) FEATURE_TO_GOAL.set(fid, cat.id);
+  }
+
   const READINESS_CLASS = {
     'ready-to-use': 'pill-ready',
     'requires-integration': 'pill-integration',
@@ -36,41 +50,6 @@
 
   function blobUrl(relPath) {
     return `${catalog.kit.repoUrl}/blob/main/${relPath}`;
-  }
-
-  function buildFeaturePrompt(feature) {
-    const files = feature.sourceFiles.join(', ');
-    const criteria = feature.acceptanceCriteria.map((c, i) => `${i + 1}. ${c}`).join('\n');
-    const exampleLine = feature.liveExample
-      ? `Live implementation: ${feature.liveExample}`
-      : 'Local-only owner tool (never deploy publicly).';
-    return [
-      `Add ${feature.name} to my website using WIP Computer Dev Kit (MIT).`,
-      `Read the feature guide first: ${rawUrl(feature.agentGuide)}`,
-      `Master catalog: ${rawUrl('catalog.json')} (guide: ${rawUrl(catalog.kit.agentGuide)})`,
-      `Source files to copy with ${feature.licenseFile}: ${files}`,
-      exampleLine,
-      'Preserve my existing visual design, ask before editing or deploying, and verify:',
-      criteria,
-    ].join('\n');
-  }
-
-  function buildRecipePrompt(recipe) {
-    const names = recipe.features.map(id => byId.get(id)?.name || id).join(' + ');
-    const guides = recipe.features.map(id => {
-      const f = byId.get(id);
-      return f ? `- ${f.name}: ${rawUrl(f.agentGuide)}` : null;
-    }).filter(Boolean).join('\n');
-    return [
-      `Implement the "${recipe.title}" recipe from WIP Computer Dev Kit (MIT): ${names}.`,
-      `Read the recipe guide: ${rawUrl(catalog.kit.recipesFile)}#${recipe.guideAnchor}`,
-      `Machine-readable catalog: ${rawUrl('catalog.json')}`,
-      'Component guides:',
-      guides,
-      `Goal: ${recipe.goal}`,
-      `Verification: ${recipe.verification}`,
-      'Keep my site design and content, copy MIT license notices, and show me a working preview before any deployment.',
-    ].join('\n');
   }
 
   function el(tag, attrs = {}, children = []) {
@@ -112,6 +91,41 @@
     bg: '#0033FF',
   };
 
+  function buildFeaturePrompt(feature) {
+    const files = feature.sourceFiles.join(', ');
+    const criteria = feature.acceptanceCriteria.map((c, i) => `${i + 1}. ${c}`).join('\n');
+    const exampleLine = feature.liveExample
+      ? `Live implementation: ${feature.liveExample}`
+      : 'Local-only owner tool (never deploy publicly).';
+    return [
+      `Add ${feature.name} to my website using WIP Computer Dev Kit (MIT).`,
+      `Read the feature guide first: ${rawUrl(feature.agentGuide)}`,
+      `Master catalog: ${rawUrl('catalog.json')} (guide: ${rawUrl(catalog.kit.agentGuide)})`,
+      `Source files to copy with ${feature.licenseFile}: ${files}`,
+      exampleLine,
+      'Preserve my existing visual design, ask before editing or deploying, and verify:',
+      criteria,
+    ].join('\n');
+  }
+
+  function buildRecipePrompt(recipe) {
+    const names = recipe.features.map(id => byId.get(id)?.name || id).join(' + ');
+    const guides = recipe.features.map(id => {
+      const f = byId.get(id);
+      return f ? `- ${f.name}: ${rawUrl(f.agentGuide)}` : null;
+    }).filter(Boolean).join('\n');
+    return [
+      `Implement the "${recipe.title}" recipe from WIP Computer Dev Kit (MIT): ${names}.`,
+      `Read the recipe guide: ${rawUrl(catalog.kit.recipesFile)}#${recipe.guideAnchor}`,
+      `Machine-readable catalog: ${rawUrl('catalog.json')}`,
+      'Component guides:',
+      guides,
+      `Goal: ${recipe.goal}`,
+      `Verification: ${recipe.verification}`,
+      'Keep my site design and content, copy MIT license notices, and show me a working preview before any deployment.',
+    ].join('\n');
+  }
+
   const aiPrompts = new Map();
   aiPrompts.set('whole-kit', {
     text: [
@@ -121,131 +135,10 @@
     ].join('\n'),
     guideHref: 'SKILL.md',
     guideLabel: 'Read SKILL.md',
+    copyLabel: 'Copy AI prompt',
   });
 
-  function renderDemoArea(feature) {
-    const box = el('div', { class: 'demo-box' });
-    if (feature.id === 'highlight-to-share') {
-      box.appendChild(el('span', { class: 'demo-box-label', text: 'Live interactive demo · Select any sentence' }));
-      box.appendChild(el('blockquote', {
-        id: 'demo-hts-passage',
-        class: 'passage',
-        'data-hts-passage': '1',
-        'data-hts-label': 'Highlight to Share Demo',
-        text: 'At low tide, the sand holds a line of tiny footprints all the way to the pier.',
-      }));
-      box.appendChild(el('p', { class: 'demo-note', text: 'Highlight words above to trigger the real frosted share pill.' }));
-      return box;
-    }
-
-    if (feature.id === 'lesa-web-orb') {
-      box.appendChild(el('span', { class: 'demo-box-label', text: 'Live interactive demo · 3D Canvas orb' }));
-      const row = el('div', { class: 'orb-controls' });
-      const slot = el('div', { class: 'lesa-demo-slot' });
-      row.appendChild(slot);
-      row.appendChild(el('span', { class: 'demo-note', text: 'Turn the orb on, then highlight text below and tap the floating crystal (or tap twice with nothing selected for guide bubbles).' }));
-      box.appendChild(row);
-      box.appendChild(el('blockquote', {
-        id: 'demo-lesa-passage',
-        class: 'passage',
-        'data-hts-passage': '1',
-        'data-hts-label': 'Mist Atlas Excerpt',
-        text: 'In the fog, even the shortest crossing takes a whole morning.',
-      }));
-      return box;
-    }
-
-    if (feature.id === 'photo-viewer' || feature.id === 'gallery-badge') {
-      const galleryId = feature.id === 'photo-viewer' ? 'ferry-viewer' : 'ferry-badge';
-      box.appendChild(el('span', {
-        class: 'demo-box-label',
-        text: feature.id === 'photo-viewer'
-          ? 'Live interactive demo · Click a cover to open Photo Viewer'
-          : 'Live interactive demo · Morphing corner badge + Photo Viewer',
-      }));
-      const covers = el('div', { class: 'demo-covers' });
-      const items = [
-        { title: 'Salt Almanac', src: COVER_ONE, alt: 'Salt Almanac cover illustration' },
-        { title: 'Mist Atlas', src: COVER_TWO, alt: 'Mist Atlas cover illustration' },
-      ];
-      for (const item of items) {
-        const a = el('a', {
-          href: item.src,
-          class: 'pic-link',
-          'data-gallery': galleryId,
-          'data-gallery-badge': feature.id === 'gallery-badge' ? '1' : undefined,
-          'data-caption': `${item.title} · Ferry Press Demo`,
-          'data-alt': item.alt,
-        }, [el('img', { src: item.src, alt: item.alt })]);
-        covers.appendChild(a);
-      }
-      box.appendChild(covers);
-      box.appendChild(el('p', { class: 'demo-note', text: 'Use arrow keys or swipe inside the full-screen viewer; Escape closes it.' }));
-      return box;
-    }
-
-    if (feature.id === 'type-size') {
-      box.appendChild(el('span', { class: 'demo-box-label', text: 'Live interactive demo · Adjust --ts scale' }));
-      const sample = el('p', {
-        class: 'ts-sample',
-        id: 'type-size-sample',
-        text: 'One CSS variable (--ts) scales every font size across your site proportionally: 1.0x on desktop, 1.06x on phones and tablets.',
-      });
-      const ctrls = el('div', { class: 'ts-controls', role: 'group', 'aria-label': 'Preview type scale' });
-      for (const [val, label] of [['0.92', '0.92x Compact'], ['1', '1.0x Desktop'], ['1.06', '1.06x Phone'], ['1.22', '1.22x Large']]) {
-        const b = el('button', { type: 'button', class: 'btn btn-secondary btn-sm', 'data-demo-ts': val, 'aria-pressed': val === '1' ? 'true' : 'false', text: label });
-        b.addEventListener('click', () => {
-          sample.style.setProperty('--demo-ts', val);
-          for (const sib of ctrls.querySelectorAll('button')) sib.setAttribute('aria-pressed', String(sib === b));
-        });
-        ctrls.appendChild(b);
-      }
-      box.appendChild(ctrls);
-      box.appendChild(sample);
-      return box;
-    }
-
-    if (feature.id === 'connect-mcp') {
-      box.appendChild(el('span', { class: 'demo-box-label', text: 'Live interactive demo · Fictional Ferry Press endpoints (illustrative)' }));
-      box.appendChild(el('div', { id: 'showcase-connect-root' }));
-      return box;
-    }
-
-    if (feature.id === 'ai-disclosure') {
-      box.appendChild(el('span', { class: 'demo-box-label', text: 'Live on every card · Click-to-mount prompt discipline' }));
-      box.appendChild(el('p', {
-        class: 'demo-note',
-        text: 'Every "Use this on my website" button on this page is powered by ai-disclosure.js. Zero prompt text exists in the initial HTML; prompts mount only when you click and unmount when you close or filter.',
-      }));
-      return box;
-    }
-
-    if (feature.showcaseDemo?.mode === 'iframe' && feature.showcaseDemo.path) {
-      box.appendChild(el('span', { class: 'demo-box-label', text: 'Isolated live demo (same-origin document)' }));
-      box.appendChild(el('iframe', {
-        class: feature.id === 'network-graph' ? 'demo-iframe demo-iframe-tall' : 'demo-iframe',
-        src: feature.showcaseDemo.path,
-        title: `${feature.name} interactive demo`,
-        loading: 'lazy',
-      }));
-      box.appendChild(el('a', {
-        class: 'btn btn-ghost btn-sm',
-        href: feature.showcaseDemo.path,
-        target: '_blank',
-        rel: 'noopener',
-      }, ['Open demo in full page', svgIcon('arrow-up-right')]));
-      return box;
-    }
-
-    // Honest walkthrough for server, CLI, build-time, or design-spec modules.
-    box.appendChild(el('span', { class: 'demo-box-label', text: `Honest runtime note · ${feature.runtimeRequirement}` }));
-    box.appendChild(el('p', { class: 'demo-note', text: feature.compatibility.notes || feature.hostRequirements }));
-    box.appendChild(el('pre', { class: 'demo-cmd' }, [el('code', { text: feature.verification.command })]));
-    box.appendChild(el('p', { class: 'demo-note', text: `Expected: ${feature.verification.expected}` }));
-    return box;
-  }
-
-  // Exact WIP Computer brand sprite (24 frames in 8x3 grid) + header CTA scroll handoff
+  // Exact WIP Computer brand sprite (24 frames in 8x3 grid) + synchronous header CTA reveal
   const brandSprite = document.getElementById('brandIcon');
   if (brandSprite) {
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -280,76 +173,382 @@
     syncHeader();
   }
 
-  // Render feature cards
-  const grid = document.getElementById('feature-grid');
-  const cardNodes = [];
+  // Interactive demo builders (making this page itself the living demonstration)
+  let networkGraphMounted = false;
+  let networkGraphRoot = null;
+
+  function ensureNetworkGraph() {
+    if (networkGraphMounted || !networkGraphRoot || !window.NetworkGraph) return;
+    networkGraphMounted = true;
+    const records = [
+      { id: 'parker', label: 'Parker Todd Brooks', kind: 'person', links: [{ to: 'wip', label: 'founded' }, { to: 'les-blanks', label: 'bass' }, { to: 'apple-music', label: 'DJ Mixes' }, { to: 'topspin', label: 'direct-to-fan' }] },
+      { id: 'wip', label: 'WIP Computer', kind: 'company', links: [{ to: 'kaleidoscope', label: 'builds' }, { to: 'memory-crystal', label: 'builds' }, { to: 'wip-music', label: 'proposed' }] },
+      { id: 'apple-music', label: 'Apple Music', kind: 'company', links: [{ to: 'wip-music', label: 'inspired settlement layer' }] },
+      { id: 'topspin', label: 'Topspin Media', kind: 'company', links: [{ to: 'wip-music', label: 'rights & fan tools' }] },
+      { id: 'les-blanks', label: 'Les Blanks', kind: 'work', year: 2005 },
+      { id: 'wip-music', label: 'Work in Progress Music', kind: 'work', year: 2026 },
+      { id: 'kaleidoscope', label: 'Kaleidoscope', kind: 'work', year: 2026 },
+      { id: 'memory-crystal', label: 'Memory Crystal', kind: 'work', year: 2026, links: [{ to: 'kaleidoscope', label: 'memory layer' }] },
+    ];
+    window.NetworkGraph.install({ container: networkGraphRoot, records });
+  }
+
+  function renderDemoArea(feature) {
+    const box = el('div', { class: 'demo-box' });
+
+    if (feature.id === 'highlight-to-share') {
+      box.appendChild(el('span', { class: 'demo-box-label', text: 'Try it · Select any words below (or anywhere on this page)' }));
+      box.appendChild(el('blockquote', {
+        id: 'demo-hts-passage',
+        class: 'passage',
+        'data-hts-passage': '1',
+        'data-hts-label': 'Highlight to Share',
+        text: 'At low tide, the sand holds a line of tiny footprints all the way to the pier.',
+      }));
+      box.appendChild(el('p', { class: 'demo-note', text: 'Selecting any passage pops up the frosted link pill with the cobalt icon. Opening the copied URL lands right back on those words.' }));
+      return box;
+    }
+
+    if (feature.id === 'type-size') {
+      box.appendChild(el('span', { class: 'demo-box-label', text: 'Try it · Scale typography proportionally with --ts' }));
+      const sample = el('p', {
+        class: 'ts-sample',
+        id: 'type-size-sample',
+        text: 'One CSS variable (--ts) scales every font size across your site proportionally: 1.0x on desktop, 1.06x on phones and tablets.',
+      });
+      const ctrls = el('div', { class: 'ts-controls', role: 'group', 'aria-label': 'Preview type scale' });
+      for (const [val, label] of [['0.92', '0.92x Compact'], ['1', '1.0x Desktop'], ['1.06', '1.06x Phone'], ['1.22', '1.22x Large']]) {
+        const b = el('button', { type: 'button', class: 'btn btn-secondary btn-sm', 'data-demo-ts': val, 'aria-pressed': val === '1' ? 'true' : 'false', text: label });
+        b.addEventListener('click', () => {
+          sample.style.setProperty('--demo-ts', val);
+          for (const sib of ctrls.querySelectorAll('button')) sib.setAttribute('aria-pressed', String(sib === b));
+        });
+        ctrls.appendChild(b);
+      }
+      box.appendChild(ctrls);
+      box.appendChild(sample);
+      return box;
+    }
+
+    if (feature.id === 'photo-viewer' || feature.id === 'gallery-badge') {
+      const galleryId = feature.id === 'photo-viewer' ? 'showcase-viewer' : 'showcase-badge';
+      box.appendChild(el('span', {
+        class: 'demo-box-label',
+        text: feature.id === 'photo-viewer'
+          ? 'Try it · Click any plate to open the full-screen viewer (music keeps playing)'
+          : 'Try it · Morphing corner badge signals a full gallery',
+      }));
+      const covers = el('div', { class: 'demo-covers' });
+      const items = [
+        { title: 'First Light Cover', src: 'media/covers/cover-1.jpg', alt: 'First Light studio cover photograph' },
+        { title: 'Salt Almanac', src: COVER_ONE, alt: 'Salt Almanac cover plate' },
+        { title: 'Mist Atlas', src: COVER_TWO, alt: 'Mist Atlas cover plate' },
+      ];
+      for (const item of items) {
+        const a = el('a', {
+          href: item.src,
+          class: 'pic-link',
+          'data-gallery': galleryId,
+          'data-gallery-badge': feature.id === 'gallery-badge' ? '1' : undefined,
+          'data-caption': `${item.title} · Press arrows or swipe to step through`,
+          'data-alt': item.alt,
+        }, [el('img', { src: item.src, alt: item.alt })]);
+        covers.appendChild(a);
+      }
+      box.appendChild(covers);
+      box.appendChild(el('p', { class: 'demo-note', text: 'Press arrow keys or swipe inside the viewer; toggle light/dark mode or ∞ cross-gallery browsing; Escape closes it.' }));
+      return box;
+    }
+
+    if (feature.id === 'aptik-music-player') {
+      box.appendChild(el('span', { class: 'demo-box-label', text: 'Try it live on this page · Audio keeps playing as you browse photos & tabs' }));
+      const wrap = el('div', { class: 'aptik-stage', id: 'showcase-aptik-albums' });
+      box.appendChild(wrap);
+      box.appendChild(el('p', { class: 'demo-note', text: 'Click any track above. The mini bar docks at the bottom and stays active when you switch to Photos & galleries or Connections.' }));
+      return box;
+    }
+
+    if (feature.id === 'lesa-web-orb') {
+      box.appendChild(el('span', { class: 'demo-box-label', text: 'Try it · Toggle the floating 3D crystal orb' }));
+      const row = el('div', { class: 'orb-controls' });
+      const slot = el('div', { class: 'lesa-demo-slot' });
+      row.appendChild(slot);
+      row.appendChild(el('span', { class: 'demo-note', text: 'Turn the orb on, then highlight text below and tap the floating crystal (or tap twice for guide bubbles).' }));
+      box.appendChild(row);
+      box.appendChild(el('blockquote', {
+        id: 'demo-lesa-passage',
+        class: 'passage',
+        'data-hts-passage': '1',
+        'data-hts-label': 'Lēsa Web Orb Demo',
+        text: 'In the fog, even the shortest crossing takes a whole morning.',
+      }));
+      return box;
+    }
+
+    if (feature.id === 'network-graph') {
+      box.appendChild(el('span', { class: 'demo-box-label', text: 'Try it live · Click any node or search by name (Parker, WIP, Kaleidoscope, Apple Music)' }));
+      networkGraphRoot = el('div', { class: 'graph-stage', id: 'showcase-network-graph' });
+      box.appendChild(networkGraphRoot);
+      return box;
+    }
+
+    if (feature.id === 'connect-mcp') {
+      box.appendChild(el('span', { class: 'demo-box-label', text: 'Try it live · Parker’s real public Web MCP and Ask endpoints side by side' }));
+      box.appendChild(el('div', { id: 'showcase-connect-root' }));
+      return box;
+    }
+
+    if (feature.id === 'ask') {
+      box.appendChild(el('span', { class: 'demo-box-label', text: 'Live on parkertoddbrooks.com/ask · No accounts, shareable reply links' }));
+      box.appendChild(el('p', { class: 'demo-note', text: 'Visitors and AI agents send a question, correction, or memory and get back a private shareable link. Your owner inbox stays on a separate private port.' }));
+      box.appendChild(el('div', { class: 'stage-actions' }, [
+        el('a', { class: 'btn btn-secondary btn-sm', href: 'https://parkertoddbrooks.com/ask', target: '_blank', rel: 'noopener' }, ['Try Ask live on parkertoddbrooks.com', svgIcon('arrow-up-right')]),
+      ]));
+      return box;
+    }
+
+    if (feature.id === 'ai-disclosure') {
+      box.appendChild(el('span', { class: 'demo-box-label', text: 'Running on every "Copy AI prompt" button on this site' }));
+      box.appendChild(el('p', { class: 'demo-note', text: 'Zero prompt instructions exist in the initial HTML. Clicking any "Copy AI prompt" button mounts that single prompt on demand, and closing or switching tabs unmounts it cleanly.' }));
+      return box;
+    }
+
+    if (feature.showcaseDemo?.mode === 'iframe' && feature.showcaseDemo.path) {
+      box.appendChild(el('span', { class: 'demo-box-label', text: 'Try it · Scroll past the bottom or top edge to turn pages' }));
+      box.appendChild(el('iframe', {
+        class: 'demo-iframe',
+        src: feature.showcaseDemo.path,
+        title: `${feature.name} interactive demo`,
+        loading: 'lazy',
+      }));
+      box.appendChild(el('a', {
+        class: 'btn btn-ghost btn-sm',
+        href: feature.showcaseDemo.path,
+        target: '_blank',
+        rel: 'noopener',
+      }, ['Open demo in full page', svgIcon('arrow-up-right')]));
+      return box;
+    }
+
+    // Concise walkthrough for build-time / server / specification components
+    box.appendChild(el('span', { class: 'demo-box-label', text: feature.runtimeRequirement }));
+    box.appendChild(el('p', { class: 'demo-note', text: feature.compatibility.notes || feature.hostRequirements }));
+    box.appendChild(el('pre', { class: 'demo-cmd' }, [el('code', { text: feature.verification.command })]));
+    return box;
+  }
+
+  function renderTechnicalDetails(feature) {
+    const details = el('details', { class: 'tech-details' });
+    details.appendChild(el('summary', {}, [
+      'Technical details',
+      el('span', { class: `pill ${READINESS_CLASS[feature.readiness] || ''}`, text: catalog.readinessLevels[feature.readiness] }),
+    ]));
+
+    const body = el('div', { class: 'tech-details-body' });
+    body.appendChild(el('div', { class: 'tech-meta' }, [
+      el('span', { text: `v${feature.version}` }),
+      el('span', { text: `Dependencies: ${feature.dependencies}` }),
+      el('span', { text: 'MIT' }),
+    ]));
+
+    const compatRow = el('div', { class: 'card-compat', 'aria-label': 'Compatibility' });
+    for (const [k, label] of Object.entries(COMPAT_LABELS)) {
+      compatRow.appendChild(el('span', { class: 'compat-chip', text: `${label}: ${feature.compatibility[k]}` }));
+    }
+    body.appendChild(compatRow);
+
+    body.appendChild(el('p', { class: 'demo-note', text: `Requires: ${feature.hostRequirements}` }));
+    body.appendChild(el('pre', { class: 'demo-cmd' }, [el('code', { text: feature.verification.command })]));
+
+    const links = el('div', { class: 'tech-links' });
+    links.appendChild(el('a', { class: 'link', href: blobUrl(feature.sourceFiles[0]), target: '_blank', rel: 'noopener' }, ['View source', svgIcon('arrow-up-right')]));
+    links.appendChild(el('a', { class: 'link', href: blobUrl(feature.agentGuide), target: '_blank', rel: 'noopener' }, [`Read ${feature.agentGuide}`, svgIcon('arrow-up-right')]));
+    body.appendChild(links);
+
+    details.appendChild(body);
+    return details;
+  }
+
+  const scrollBehavior = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+
+  function bindTablistKeys(tablistEl, getTabs, onActivate) {
+    tablistEl.addEventListener('keydown', (e) => {
+      if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+      const tabs = getTabs().filter(t => !t.hidden);
+      const idx = tabs.indexOf(document.activeElement);
+      if (idx < 0 || !tabs.length) return;
+      e.preventDefault();
+      let next = idx;
+      if (e.key === 'ArrowRight') next = (idx + 1) % tabs.length;
+      else if (e.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = tabs.length - 1;
+      tabs[next].focus();
+      onActivate(tabs[next]);
+    });
+  }
+
+  // Render Section 03: Goal tabs, persistent feature pills (never recreated on click), and one panel per feature
+  const goalTabsEl = document.getElementById('goal-tabs');
+  const featurePillsEl = document.getElementById('feature-pills');
+  const stageWrap = document.getElementById('feature-stage-wrap');
+  const stageById = new Map();
+  const pillById = new Map();
+
   for (const feature of catalog.features) {
     const promptKey = `feature-${feature.id}`;
     aiPrompts.set(promptKey, {
       text: buildFeaturePrompt(feature),
       guideHref: blobUrl(feature.agentGuide),
       guideLabel: `Read ${feature.agentGuide}`,
-      copyLabel: 'Copy prompt to send to your AI',
+      copyLabel: 'Copy AI prompt',
     });
 
-    const isWide = ['connect-mcp', 'aptik-music-player', 'network-graph', 'page-gestures'].includes(feature.id);
-    const card = el('article', {
-      class: `feature-card${isWide ? ' is-wide' : ''}`,
-      id: feature.showcaseDemo?.anchor || `feature-${feature.id}`,
-      'data-readiness': feature.readiness,
+    const goalId = FEATURE_TO_GOAL.get(feature.id) || 'ai-developer-tools';
+    const stageId = feature.showcaseDemo?.anchor || `feature-${feature.id}`;
+    const pillId = `pill-${feature.id}`;
+
+    const pill = el('button', {
+      type: 'button',
+      role: 'tab',
+      class: 'feature-pill',
+      id: pillId,
+      'data-feature-pill': feature.id,
+      'data-goal-id': goalId,
+      'aria-selected': 'false',
+      'aria-controls': stageId,
+      tabindex: '-1',
+      hidden: 'true',
+      text: feature.name.replace(/^∞ Infinite UI:\s*/, ''),
+    });
+    pill.addEventListener('click', () => selectFeature(feature.id));
+    featurePillsEl.appendChild(pill);
+    pillById.set(feature.id, pill);
+
+    const stage = el('article', {
+      class: 'feature-stage',
+      id: stageId,
       'data-feature-id': feature.id,
+      'data-goal-id': goalId,
+      'data-hts-section': feature.name,
+      role: 'tabpanel',
+      'aria-labelledby': pillId,
+      hidden: 'true',
     });
 
-    card.appendChild(el('div', { class: 'card-top' }, [
-      el('h3', { class: 'card-title', text: feature.name }),
-      el('span', { class: `pill ${READINESS_CLASS[feature.readiness] || ''}`, text: catalog.readinessLevels[feature.readiness] }),
-    ]));
-    card.appendChild(el('p', { class: 'card-intent', text: feature.intent }));
-    card.appendChild(el('div', { class: 'card-meta' }, [
-      el('span', { text: `v${feature.version}` }),
-      el('span', { text: `Deps: ${feature.dependencies}` }),
-      el('span', { text: 'MIT' }),
+    stage.appendChild(el('div', { class: 'stage-head' }, [
+      el('h3', { class: 'stage-title', text: feature.name }),
+      el('p', { class: 'stage-intent', text: feature.intent }),
     ]));
 
-    card.appendChild(renderDemoArea(feature));
+    stage.appendChild(renderDemoArea(feature));
 
-    const compatRow = el('div', { class: 'card-compat', 'aria-label': 'Compatibility' });
-    for (const [k, label] of Object.entries(COMPAT_LABELS)) {
-      compatRow.appendChild(el('span', { class: 'compat-chip', text: `${label}: ${feature.compatibility[k]}` }));
-    }
-    card.appendChild(compatRow);
-
-    const actions = el('div', { class: 'card-actions' });
-    const fold = el('div', { class: 'ai-use', 'data-ai-fold': promptKey }, [
+    const actions = el('div', { class: 'stage-actions' });
+    actions.appendChild(el('div', { class: 'ai-use', 'data-ai-fold': promptKey }, [
       el('button', { type: 'button', class: 'btn btn-primary btn-sm fold-toggle', 'aria-expanded': 'false' }, [
-        'Use this on my website',
+        'Copy AI prompt',
         svgIcon('sparkles'),
       ]),
-    ]);
-    actions.appendChild(fold);
-    actions.appendChild(el('a', {
-      class: 'link',
-      href: blobUrl(feature.sourceFiles[0]),
-      target: '_blank',
-      rel: 'noopener',
-    }, ['View source', svgIcon('arrow-up-right')]));
+    ]));
     if (feature.liveExample) {
       actions.appendChild(el('a', {
         class: 'link',
         href: feature.liveExample,
         target: '_blank',
         rel: 'noopener',
-      }, ["See Parker's implementation", svgIcon('arrow-up-right')]));
+      }, ['See it live on parkertoddbrooks.com', svgIcon('arrow-up-right')]));
     } else {
       actions.appendChild(el('span', { class: 'pill pill-spec', text: 'Local owner tool only' }));
     }
-    card.appendChild(actions);
+    stage.appendChild(actions);
+    stage.appendChild(renderTechnicalDetails(feature));
 
-    grid.appendChild(card);
-    cardNodes.push(card);
+    stageWrap.appendChild(stage);
+    stageById.set(feature.id, stage);
   }
 
-  // Render recipes
+  let aiCtrl = null;
+  let activeGoalId = GOAL_CATEGORIES[0].id;
+  let activeFeatureId = GOAL_CATEGORIES[0].features[0];
+
+  function selectFeature(fid, { scroll = false } = {}) {
+    const goalId = FEATURE_TO_GOAL.get(fid);
+    if (!goalId || !stageById.has(fid)) return;
+    if (aiCtrl) aiCtrl.unmountAll();
+    activeGoalId = goalId;
+    activeFeatureId = fid;
+
+    const activeStageId = stageById.get(fid).id;
+    for (const btn of goalTabsEl.querySelectorAll('.goal-tab')) {
+      const isActive = btn.dataset.goalTab === goalId;
+      btn.setAttribute('aria-selected', String(isActive));
+      btn.setAttribute('tabindex', isActive ? '0' : '-1');
+      if (isActive) btn.setAttribute('aria-controls', activeStageId);
+    }
+    for (const [id, pill] of pillById.entries()) {
+      const inGoal = pill.dataset.goalId === goalId;
+      const isSelected = id === fid;
+      pill.hidden = !inGoal;
+      pill.setAttribute('aria-selected', String(isSelected));
+      pill.setAttribute('tabindex', isSelected ? '0' : '-1');
+    }
+    for (const [id, node] of stageById.entries()) {
+      node.hidden = id !== fid;
+    }
+    if (fid === 'network-graph') ensureNetworkGraph();
+    if (scroll) {
+      const target = stageById.get(fid);
+      if (target) {
+        requestAnimationFrame(() => target.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }));
+      }
+    }
+  }
+
+  for (const cat of GOAL_CATEGORIES) {
+    const firstStageId = stageById.get(cat.features[0])?.id || 'feature-stage-wrap';
+    const tab = el('button', {
+      type: 'button',
+      role: 'tab',
+      class: 'goal-tab',
+      id: `goal-tab-${cat.id}`,
+      'data-goal-tab': cat.id,
+      'aria-selected': String(cat.id === activeGoalId),
+      'aria-controls': firstStageId,
+      tabindex: cat.id === activeGoalId ? '0' : '-1',
+      text: cat.label,
+    });
+    tab.addEventListener('click', () => selectFeature(cat.features[0]));
+    goalTabsEl.appendChild(tab);
+  }
+  bindTablistKeys(goalTabsEl, () => [...goalTabsEl.querySelectorAll('.goal-tab')], (t) => selectFeature(GOAL_CATEGORIES.find(c => c.id === t.dataset.goalTab).features[0]));
+  bindTablistKeys(featurePillsEl, () => [...featurePillsEl.querySelectorAll('.feature-pill')], (p) => selectFeature(p.dataset.featurePill));
+  selectFeature(activeFeatureId);
+
+  // Deep-link & shared-highlight support for #feature-<id> and nested elements inside any feature panel
+  function syncFromHash({ instant = false } = {}) {
+    const raw = location.hash.replace(/^#/, '');
+    if (!raw) return;
+    let decoded = raw;
+    try { decoded = decodeURIComponent(raw); } catch (_) {}
+    let targetEl = document.getElementById(decoded);
+    let fid = null;
+    if (decoded.startsWith('feature-') && stageById.has(decoded.slice('feature-'.length))) {
+      fid = decoded.slice('feature-'.length);
+    } else if (targetEl) {
+      fid = targetEl.closest('.feature-stage')?.dataset.featureId || null;
+    }
+    if (fid) {
+      selectFeature(fid);
+      const scrollTarget = targetEl || stageById.get(fid);
+      if (scrollTarget) {
+        requestAnimationFrame(() => scrollTarget.scrollIntoView({ behavior: instant ? 'auto' : scrollBehavior(), block: 'start' }));
+      }
+    }
+  }
+  window.addEventListener('hashchange', () => syncFromHash());
+  syncFromHash({ instant: true });
+
+  // Render Section 04: Combine features (Recipes)
   const recipeGrid = document.getElementById('recipe-grid');
   for (const recipe of catalog.recipes) {
     const promptKey = `recipe-${recipe.id}`;
@@ -357,22 +556,28 @@
       text: buildRecipePrompt(recipe),
       guideHref: `RECIPES.md#${recipe.guideAnchor}`,
       guideLabel: 'Read recipe in RECIPES.md',
+      copyLabel: 'Copy AI prompt',
     });
 
-    const card = el('article', { class: 'recipe-card', id: `recipe-${recipe.id}` }, [
-      el('div', { class: 'card-top' }, [
-        el('h3', { text: recipe.title }),
-        el('span', { class: `pill ${READINESS_CLASS[recipe.readiness] || ''}`, text: catalog.readinessLevels[recipe.readiness] }),
-      ]),
-      el('p', { class: 'card-intent', text: recipe.goal }),
+    const card = el('article', {
+      class: 'recipe-card',
+      id: `recipe-${recipe.id}`,
+      'data-hts-section': recipe.title,
+    }, [
+      el('h3', { text: recipe.title }),
+      el('p', { class: 'recipe-goal', text: recipe.goal }),
       el('div', { class: 'recipe-chips' }, recipe.features.map(fid => {
         const f = byId.get(fid);
-        return el('a', { class: 'recipe-chip', href: `#${f?.showcaseDemo?.anchor || 'feature-' + fid}`, text: f ? f.name : fid });
+        const a = el('a', { class: 'recipe-chip', href: `#${f?.showcaseDemo?.anchor || 'feature-' + fid}`, text: f ? f.name.replace(/^∞ Infinite UI:\s*/, '') : fid });
+        a.addEventListener('click', (e) => {
+          e.preventDefault();
+          selectFeature(fid, { scroll: true });
+        });
+        return a;
       })),
-      el('p', { class: 'demo-note', text: recipe.notes }),
       el('div', { class: 'ai-use', 'data-ai-fold': promptKey }, [
         el('button', { type: 'button', class: 'btn btn-primary btn-sm fold-toggle', 'aria-expanded': 'false' }, [
-          'Use this recipe with your AI',
+          'Copy AI prompt for this recipe',
           svgIcon('sparkles'),
         ]),
       ]),
@@ -380,21 +585,34 @@
     recipeGrid.appendChild(card);
   }
 
-  // Install Dev Kit components on the showcase itself
-  const aiCtrl = window.AiDisclosure ? window.AiDisclosure.install({
-    disclosures: {
-      'agent-index': [[
-        'Point your coding agent at ',
-        { label: 'catalog.json', href: 'catalog.json' },
-        ' and ',
-        { label: 'SKILL.md', href: 'SKILL.md' },
-        ' to inspect all 16 features, compatibility statuses, and 5 recipes in one read.',
-      ]],
-    },
-    prompts: aiPrompts,
-  }) : null;
+  // Render Section 05: Filterable Technical Catalog for Developers
+  const devList = document.getElementById('dev-catalog-list');
+  const devRows = [];
+  for (const feature of catalog.features) {
+    const tryLink = el('a', { href: `#${feature.showcaseDemo?.anchor || 'feature-' + feature.id}`, text: feature.name });
+    tryLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      selectFeature(feature.id, { scroll: true });
+    });
 
-  // Readiness filter bar (unmounts open AI prompts on filter switch)
+    const row = el('div', { class: 'dev-row', 'data-readiness': feature.readiness, 'data-dev-feature': feature.id }, [
+      el('div', { class: 'dev-row__name' }, [
+        tryLink,
+        el('span', { class: 'dev-row__sub', text: `v${feature.version} · Deps: ${feature.dependencies}` }),
+      ]),
+      el('span', { class: `pill ${READINESS_CLASS[feature.readiness] || ''}`, text: catalog.readinessLevels[feature.readiness] }),
+      el('div', { class: 'dev-row__verify' }, [
+        el('code', { text: feature.verification.command }),
+      ]),
+      el('div', { class: 'dev-row__links' }, [
+        el('a', { class: 'link', href: blobUrl(feature.sourceFiles[0]), target: '_blank', rel: 'noopener' }, ['Source', svgIcon('arrow-up-right')]),
+        el('a', { class: 'link', href: blobUrl(feature.agentGuide), target: '_blank', rel: 'noopener' }, ['Guide', svgIcon('arrow-up-right')]),
+      ]),
+    ]);
+    devList.appendChild(row);
+    devRows.push(row);
+  }
+
   const filterBar = document.getElementById('readiness-filters');
   const filterDefs = [
     ['all', `All (${catalog.features.length})`],
@@ -408,31 +626,47 @@
     btn.addEventListener('click', () => {
       if (aiCtrl) aiCtrl.unmountAll();
       for (const b of filterBar.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === btn));
-      for (const card of cardNodes) {
-        card.hidden = key !== 'all' && card.dataset.readiness !== key;
+      for (const row of devRows) {
+        row.hidden = key !== 'all' && row.dataset.readiness !== key;
       }
     });
     filterBar.appendChild(btn);
   }
 
-  // Scoped Highlight to Share + coordinated Lēsa Web Orb
-  const resolvePassage = (node) => {
+  // Install Dev Kit components directly on the showcase itself
+  aiCtrl = window.AiDisclosure ? window.AiDisclosure.install({
+    disclosures: {
+      'agent-index': [[
+        'Point your coding agent at ',
+        { label: 'catalog.json', href: 'catalog.json' },
+        ' and ',
+        { label: 'SKILL.md', href: 'SKILL.md' },
+        ' to inspect all 16 features, compatibility statuses, and 5 recipes in one read.',
+      ]],
+    },
+    prompts: aiPrompts,
+  }) : null;
+
+  // Whole-page Highlight to Share + coordinated Lēsa Web Orb
+  const resolveSelection = (node) => {
     const target = node && node.nodeType === 1 ? node : node?.parentElement;
     if (!target) return null;
-    if (target.closest('button, a, input, textarea, .fold-body, .ai-prompt, summary')) return null;
+    if (target.closest('button, a, input, textarea, .fold-body, .ai-prompt, summary, pre, code')) return null;
     const passage = target.closest('[data-hts-passage]');
-    if (!passage) return null;
-    return {
-      page: 'showcase',
-      id: passage.id || 'hero-passage',
-      label: passage.dataset.htsLabel || 'Ferry Press',
-    };
+    if (passage) {
+      return { page: 'showcase', id: passage.id || 'hero-passage', label: passage.dataset.htsLabel || 'Highlight to Share' };
+    }
+    const sec = target.closest('[data-hts-section]');
+    if (sec) {
+      return { page: 'showcase', id: sec.id || 'top', label: sec.dataset.htsSection || 'WIP Dev Kit' };
+    }
+    return null;
   };
 
   if (window.HighlightToShare) {
     window.HighlightToShare.install({
       mark: HTS_MARK,
-      resolve: resolvePassage,
+      resolve: resolveSelection,
       url(target) { return new URL('#' + target.id, location.href).href; },
     });
   }
@@ -444,16 +678,47 @@
       defaultOn: false,
       toggleLabel: 'Lēsa Web Orb',
       toggleMount: lesaSlot ? [lesaSlot] : [],
-      voiceName: 'Ferry Guide',
-      resolve: resolvePassage,
+      voiceName: 'Lēsa',
+      resolve: resolveSelection,
       getGuideLines: () => [
-        ['Ferry Guide', 'Try switching between the Photographer, Musician, and Newspaper themes below.', '#three-websites', 'See three websites'],
-        ['Ferry Guide', 'Every "Use this on my website" button mounts a prompt tailored to that exact feature.', '#features', 'Explore features'],
+        ['Lēsa', 'Start a track in Music, then open a photo in Photos & galleries to hear it keep playing.', '#feature-aptik-music-player', 'Try Music'],
+        ['Lēsa', 'Compare the Photographer, Musician, and Newspaper websites right above.', '#three-websites', 'See three websites'],
       ],
       onNoteSubmit: async () => ({
         ok: true,
-        message: 'Demo note captured locally (on your own site, wire onNoteSubmit to Ask /ask/api/submissions for shareable reply links).',
+        message: 'Demo note captured locally (on your own site, connect onNoteSubmit to Ask /ask/api/submissions for shareable reply links).',
       }),
+    });
+  }
+
+  // Live Aptik Music Player right on the showcase (persists across tabs & photo viewer!)
+  const aptikAlbums = document.getElementById('showcase-aptik-albums');
+  if (aptikAlbums && window.AptikLists && window.AptikPlayer) {
+    const aptikData = {
+      owner: 'WIP Dev Kit Audio Demo',
+      albums: [{
+        id: 'first-light',
+        title: 'First Light',
+        artist: 'Harbor Ensemble',
+        year: 2026,
+        cover: 'media/covers/cover-1.jpg',
+        released: '2026-03-06',
+        copyright: 'WIP Computer Dev Kit (MIT)',
+        tracks: [
+          { title: 'Morning', src: 'media/audio/tone-1.m4a', duration: 14 },
+          { title: 'Low Sun', src: 'media/audio/tone-2.m4a', duration: 14 },
+          { title: 'Window Light', artist: 'Mara Quill', src: 'media/audio/tone-3.m4a', duration: 14 },
+          { title: 'Blue Hour', src: 'media/audio/tone-4.m4a', duration: 14 },
+        ],
+      }],
+    };
+    window.AptikLists.render(aptikAlbums, aptikData.albums);
+    window.AptikPlayer.mount({
+      data: aptikData,
+      owner: aptikData.owner,
+      previews: window.AptikLists.previews(aptikData),
+      wordmark: 'WIP Dev Kit',
+      storagePrefix: 'kit-showcase-aptik-',
     });
   }
 
@@ -466,20 +731,20 @@
       capabilities: [
         {
           id: 'explore',
-          title: 'Explore the archive (Example)',
-          summary: 'Fictional read-only Web MCP endpoint searching Ferry Press entries and graph connections.',
-          note: 'Example endpoint · Read-only · No sign-in required',
-          endpoint: 'https://ferry-press.example/mcp',
-          mcpName: 'ferry-press',
+          title: 'Explore parkertoddbrooks.com',
+          summary: 'Live read-only Web MCP server searching Parker’s archive, writing, discography, and connection graph.',
+          note: 'Live endpoint · Read-only · No sign-in required',
+          endpoint: 'https://parkertoddbrooks.com/mcp',
+          mcpName: 'parkertoddbrooks',
           tools: ['search', 'get_entry', 'list_entries', 'related', 'connection'],
         },
         {
           id: 'ask',
-          title: 'Ask the editor (Example)',
-          summary: 'Fictional separate Ask MCP server for reader questions and shareable reply links.',
-          note: 'Example endpoint · Separate server from Web MCP · Requires confirmation',
-          endpoint: 'https://ferry-press.example/ask/mcp',
-          mcpName: 'ask-ferry-press',
+          title: 'Ask Parker',
+          summary: 'Live separate Ask MCP server for questions, corrections, and shareable reply links.',
+          note: 'Live endpoint · Separate server from Web MCP · Requires confirmation',
+          endpoint: 'https://parkertoddbrooks.com/ask/mcp',
+          mcpName: 'ask-parker',
           tools: ['about', 'ask', 'check_answer'],
           toolsNote: 'Web MCP and Ask stay separate servers by design; Connect MCP displays both side by side.',
         },
@@ -496,22 +761,28 @@
   const themeFrame = document.getElementById('theme-frame');
   const stageCaption = document.getElementById('stage-caption');
   const stageOpen = document.getElementById('stage-open');
-  const themeStage = document.getElementById('theme-stage');
+  const themeTabsEl = document.querySelector('.theme-tabs');
+  const activateThemeTab = (tab) => {
+    const key = tab.dataset.theme;
+    const spec = THEMES[key];
+    if (!spec) return;
+    for (const t of document.querySelectorAll('.theme-tab')) {
+      const active = t === tab;
+      t.setAttribute('aria-selected', String(active));
+      t.setAttribute('tabindex', active ? '0' : '-1');
+    }
+    document.getElementById('theme-stage').setAttribute('aria-labelledby', tab.id);
+    stageCaption.textContent = spec.title;
+    stageOpen.href = spec.src;
+    themeFrame.src = 'about:blank';
+    requestAnimationFrame(() => { themeFrame.src = spec.src; });
+  };
   for (const tab of document.querySelectorAll('.theme-tab')) {
-    tab.addEventListener('click', () => {
-      const key = tab.dataset.theme;
-      const spec = THEMES[key];
-      if (!spec) return;
-      for (const t of document.querySelectorAll('.theme-tab')) {
-        t.setAttribute('aria-selected', String(t === tab));
-      }
-      themeStage.setAttribute('aria-labelledby', tab.id);
-      stageCaption.textContent = spec.title;
-      stageOpen.href = spec.src;
-      // Unload previous document before switching so hidden audio/listeners stop immediately.
-      themeFrame.src = 'about:blank';
-      requestAnimationFrame(() => { themeFrame.src = spec.src; });
-    });
+    tab.setAttribute('tabindex', tab.getAttribute('aria-selected') === 'true' ? '0' : '-1');
+    tab.addEventListener('click', () => activateThemeTab(tab));
+  }
+  if (themeTabsEl) {
+    bindTablistKeys(themeTabsEl, () => [...themeTabsEl.querySelectorAll('.theme-tab')], activateThemeTab);
   }
 
   window.__kitShowcaseReady = true;
