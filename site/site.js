@@ -222,6 +222,14 @@
     return box;
   }
 
+  // Frosted fixed header on scroll (matching wip.computer + sky.html)
+  const siteHeader = document.getElementById('site-header');
+  if (siteHeader) {
+    const syncHeader = () => siteHeader.classList.toggle('is-scrolled', window.scrollY > 12);
+    window.addEventListener('scroll', syncHeader, { passive: true });
+    syncHeader();
+  }
+
   // Render feature cards
   const grid = document.getElementById('feature-grid');
   const cardNodes = [];
@@ -267,22 +275,22 @@
     ]);
     actions.appendChild(fold);
     actions.appendChild(el('a', {
-      class: 'btn btn-secondary btn-sm',
+      class: 'link',
       href: blobUrl(feature.sourceFiles[0]),
       target: '_blank',
       rel: 'noopener',
-      text: 'View source',
+      text: 'View source ↗',
     }));
     if (feature.liveExample) {
       actions.appendChild(el('a', {
-        class: 'btn btn-ghost btn-sm',
+        class: 'link',
         href: feature.liveExample,
         target: '_blank',
         rel: 'noopener',
-        text: "See Parker's implementation",
+        text: "See Parker's implementation ↗",
       }));
     } else {
-      actions.appendChild(el('span', { class: 'pill', text: 'Local owner tool only' }));
+      actions.appendChild(el('span', { class: 'pill pill-spec', text: 'Local owner tool only' }));
     }
     card.appendChild(actions);
 
