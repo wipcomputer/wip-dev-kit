@@ -384,7 +384,7 @@ function buildConnectionsSummary({ name, root, graph, entries, agents }) {
     escMdText(G.about || `Compact summary of the network graph for ${name}.`), '',
     `- Nodes: ${allNodes.length} | Edges: ${G.edges.length} (${verifiedEdges.length} with verified proof URLs: ${verifiedByEvidence.published} published site credits, ${verifiedByEvidence.public} public-source links, ${verifiedByEvidence.firsthand} firsthand accounts linked to site entries; plus ${G.edges.length - verifiedEdges.length} without proof URLs: ${unlinkedParts.join(', ')}).`,
     `- Compact JSON: [\`/data/connections-summary.json\`](${escMdUrl(`${root}/data/connections-summary.json`)})${fullGraphUrl ? ` | Full graph JSON: [\`${escMd(fullGraphUrl)}\`](${escMdUrl(resolveAbsUrl(fullGraphUrl, root))})` : ''}`,
-    `- Query deeper via MCP at [\`/mcp\`](${escMdUrl(`${root}/mcp`)}) using \`related\` and \`connection\`.`,
+    ...(agents.mcp !== false ? [`- Query deeper via MCP at [\`/mcp\`](${escMdUrl(`${root}/mcp`)}) using \`related\` and \`connection\`.`] : []),
   ];
   if (clusters.length) {
     md.push('', '## Clusters', '');
@@ -413,21 +413,27 @@ function buildConnectionsSummary({ name, root, graph, entries, agents }) {
 }
 
 function buildApiJson({ name, description, root, host, hasGraph, agents, includeIndexMd, throughLines, themes, hasConnectionsSummary }) {
-  const discovery = { api: '/api', mcp: '/mcp', sitemapMarkdown: '/sitemap.md', sitemap: '/sitemap.xml', llms: '/llms.txt', skills: '/skills.md', rss: '/rss.xml' };
+  const includeMcp = agents.mcp !== false;
+  const apiPath = typeof agents.apiPath === 'string' && agents.apiPath.startsWith('/') ? agents.apiPath : '/api';
+  const discovery = { api: apiPath };
+  if (includeMcp) discovery.mcp = '/mcp';
+  Object.assign(discovery, { sitemapMarkdown: '/sitemap.md', sitemap: '/sitemap.xml', llms: '/llms.txt', skills: '/skills.md', rss: '/rss.xml' });
   if (includeIndexMd) discovery.markdownArchive = '/index.md';
   if (hasConnectionsSummary) { discovery.connectionsMarkdown = '/connections.md'; discovery.connectionsSummary = '/data/connections-summary.json'; }
   if (agents.colophon !== false && agents.colophonUrl) discovery.colophon = agents.colophonUrl;
 
-  const mcpExamples = normalizeExamples(agents.mcpExamples);
+  const mcpExamples = includeMcp ? normalizeExamples(agents.mcpExamples) : [];
   const doc = {
     version: 1, name, description: description || `${name} public discovery document.`, baseUrl: root,
     formats: { html: 'text/html', markdown: 'text/markdown', json: 'application/json', rss: 'application/rss+xml' },
     discovery,
-    mcp: {
-      endpoint: `${root}/mcp`, transport: 'streamable-http', auth: 'none', readOnly: true,
-      protocolVersions: PROTOCOL_VERSIONS, tools: toolList(hasGraph), resourceTemplate: `entry://${host}/{id}`,
-      ...(mcpExamples.length ? { examples: mcpExamples } : {}),
-    },
+    ...(includeMcp ? {
+      mcp: {
+        endpoint: `${root}/mcp`, transport: 'streamable-http', auth: 'none', readOnly: true,
+        protocolVersions: PROTOCOL_VERSIONS, tools: toolList(hasGraph), resourceTemplate: `entry://${host}/{id}`,
+        ...(mcpExamples.length ? { examples: mcpExamples } : {}),
+      },
+    } : {}),
   };
   if (throughLines.length) {
     doc.throughLines = throughLines.map(({ entries: refs, ...rest }) => ({ ...rest, ...(refs?.length ? { entries: refs.map(({ label, url }) => ({ label, url })) } : {}) }));
@@ -448,12 +454,14 @@ function buildApiJson({ name, description, root, host, hasGraph, agents, include
 }
 
 function buildSitemapMd({ name, description, root, entries, includeIndexMd, agents, throughLines, themes, hasConnectionsSummary }) {
+  const includeMcp = agents.mcp !== false;
+  const apiPath = typeof agents.apiPath === 'string' && agents.apiPath.startsWith('/') ? agents.apiPath : '/api';
   const lines = [
     `# ${escMdText(name)}: Discovery Index`, '', 'Version: 1', '', escMdText(description || `Public discovery index for ${name}.`), '',
     '## Discovery surfaces', '',
-    `- [\`/api\`](${escMdUrl(`${root}/api`)}) - public JSON discovery document`,
-    `- [\`/mcp\`](${escMdUrl(`${root}/mcp`)}) - read-only Streamable HTTP MCP server`,
+    `- [\`${apiPath}\`](${escMdUrl(`${root}${apiPath}`)}) - public JSON discovery document`,
   ];
+  if (includeMcp) lines.push(`- [\`/mcp\`](${escMdUrl(`${root}/mcp`)}) - read-only Streamable HTTP MCP server`);
   if (includeIndexMd) lines.push(`- [\`/index.md\`](${escMdUrl(`${root}/index.md`)}) - full archive in Markdown`);
   if (hasConnectionsSummary) {
     lines.push(
@@ -505,11 +513,13 @@ function buildSitemapMd({ name, description, root, entries, includeIndexMd, agen
 }
 
 function buildSkillsMd({ name, root, agents, hasConnectionsSummary }) {
+  const includeMcp = agents.mcp !== false;
+  const apiPath = typeof agents.apiPath === 'string' && agents.apiPath.startsWith('/') ? agents.apiPath : '/api';
   const title = agents.skillsTitle || `${name}: Skills and Guides`;
   const desc = agents.skillsDescription || `Reusable guides, references, and components published by ${name}.`;
   const lines = [
     '---', `title: ${yamlStr(title)}`, `description: ${yamlStr(desc)}`, `url: ${yamlStr(`${root}/skills.md`)}`,
-    `mcp: ${yamlStr(`${root}/mcp`)}`, `api: ${yamlStr(`${root}/api`)}`, `rss: ${yamlStr(`${root}/rss.xml`)}`, '---', '',
+    ...(includeMcp ? [`mcp: ${yamlStr(`${root}/mcp`)}`] : []), `api: ${yamlStr(`${root}${apiPath}`)}`, `rss: ${yamlStr(`${root}/rss.xml`)}`, '---', '',
     `# ${escMdText(title)}`, '', escMdText(desc), '',
     '> **Human approval first.** These guides and references are plain text. Reading them installs nothing and runs nothing automatically. Ask the owner before adopting code, installing tools, or deploying changes.', '',
   ];

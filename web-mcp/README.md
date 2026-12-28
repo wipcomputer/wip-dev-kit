@@ -28,6 +28,10 @@ A small MCP server. Your coding agent sets it up from one config file in your si
 
 Only start a separate local stdio process with `--owner` for a trusted client. Any client connected to that process can queue proposed links and request an archive and reset of the graph. The server checks a token and phrase that it supplies to the client. It cannot verify who typed the phrase. Keep this process out of shared agent configurations. HTTP mode never imports or exposes owner tools.
 
+## Pairing with Ask (separate servers by design)
+
+Keep Web MCP (`/mcp`) and [Ask](../ask/SKILL.md) (`/ask/mcp`) as separate services instead of merging them into one server. Hosted Web MCP enforces a strict read-only boundary and refuses extra or owner tools at startup, while Ask owns its own SQLite database, rate limits, and isolated owner inbox. Use [Connect MCP](../web/connect-mcp/SKILL.md) to show both endpoints side by side on your site.
+
 ## Hosted read-only HTTP
 
 Pin `web-mcp/server/` as a root-owned runtime (for example `/opt/wip-web-mcp/<kit-sha>/`) and run one unprivileged loopback service per site and environment:

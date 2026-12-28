@@ -1276,5 +1276,58 @@ try {
   }
 }
 
+// 10. File-backed SQLite database enforces owner-only 0600 permissions on POSIX (including existing 0755 dir + 0022 umask)
+if (process.platform !== 'win32') {
+  const permDir = path.join(tmpDir, 'perm-check');
+  const permDb = path.join(permDir, 'ask.db');
+  const permSvc = await startAskService({
+    host: '127.0.0.1',
+    publicPort: 0,
+    inboxPort: 0,
+    dbPath: permDb,
+    publicBase: 'https://tiny-site.example',
+    inboxBase: 'https://inbox.tiny-site.example',
+  });
+  try {
+    assert.equal(fs.statSync(permDir).mode & 0o777, 0o700, 'new ask DB parent dir must be owner-only 0700');
+    assert.equal(fs.statSync(permDb).mode & 0o777, 0o600, 'ask DB file must be owner-only 0600');
+    for (const suffix of ['-wal', '-shm']) {
+      if (fs.existsSync(permDb + suffix)) {
+        assert.equal(fs.statSync(permDb + suffix).mode & 0o777, 0o600, `ask DB${suffix} must be owner-only 0600`);
+      }
+    }
+  } finally {
+    await permSvc.close();
+  }
+
+  // Existing 0755 dir under 0022 umask must still create DB + WAL + SHM as 0600 immediately
+  const openDir = path.join(tmpDir, 'existing-0755');
+  fs.mkdirSync(openDir, { mode: 0o755 });
+  fs.chmodSync(openDir, 0o755);
+  const openDb = path.join(openDir, 'ask.db');
+  const origUmask = process.umask(0o022);
+  let openSvc;
+  try {
+    openSvc = await startAskService({
+      host: '127.0.0.1',
+      publicPort: 0,
+      inboxPort: 0,
+      dbPath: openDb,
+      publicBase: 'https://tiny-site.example',
+      inboxBase: 'https://inbox.tiny-site.example',
+    });
+    assert.equal(process.umask(0o022), 0o022, 'openAskStore must restore caller umask');
+    assert.equal(fs.statSync(openDb).mode & 0o777, 0o600, 'existing-dir ask DB must be 0600');
+    for (const suffix of ['-wal', '-shm']) {
+      if (fs.existsSync(openDb + suffix)) {
+        assert.equal(fs.statSync(openDb + suffix).mode & 0o777, 0o600, `existing-dir ask DB${suffix} must be 0600`);
+      }
+    }
+  } finally {
+    if (openSvc) await openSvc.close();
+    process.umask(origUmask);
+  }
+}
+
 fs.rmSync(tmpDir, { recursive: true, force: true });
 console.log('PASS ask/tests/run.mjs (all assertions passed)');

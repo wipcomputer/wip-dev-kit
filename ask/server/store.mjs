@@ -49,44 +49,67 @@ function buildAllowedOrigins(publicBase, extraOrigins = null) {
   return origins;
 }
 
-export function openAskStore(dbPath, { eventSchema = 'wip.ask.alert.v1' } = {}) {
-  if (dbPath !== ':memory:') {
-    fs.mkdirSync(path.dirname(path.resolve(dbPath)), { recursive: true });
+function tightenDbPermissions(resolvedPath) {
+  if (process.platform === 'win32') return;
+  for (const suffix of ['', '-wal', '-shm']) {
+    try {
+      fs.chmodSync(resolvedPath + suffix, 0o600);
+    } catch (err) {
+      if (err && err.code !== 'ENOENT') throw err;
+    }
   }
-  const db = new DatabaseSync(dbPath);
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA busy_timeout = 5000;
-    PRAGMA foreign_keys = ON;
+}
 
-    CREATE TABLE IF NOT EXISTS submissions (
-      id TEXT PRIMARY KEY,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      source TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'pending',
-      prior_status TEXT,
-      sender_name TEXT,
-      section TEXT,
-      url TEXT,
-      quote TEXT,
-      message TEXT NOT NULL,
-      follow_up_of TEXT,
-      reply_text TEXT,
-      replied_at TEXT
-    );
+export function openAskStore(dbPath, { eventSchema = 'wip.ask.alert.v1' } = {}) {
+  const resolvedDbPath = dbPath !== ':memory:' ? path.resolve(dbPath) : null;
+  if (resolvedDbPath) {
+    fs.mkdirSync(path.dirname(resolvedDbPath), { recursive: true, mode: 0o700 });
+    if (process.platform !== 'win32' && !fs.existsSync(resolvedDbPath)) {
+      const fd = fs.openSync(resolvedDbPath, 'a', 0o600);
+      fs.closeSync(fd);
+    }
+  }
+  const prevUmask = resolvedDbPath && process.platform !== 'win32' ? process.umask(0o077) : null;
+  let db;
+  try {
+    db = new DatabaseSync(dbPath);
+    db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA busy_timeout = 5000;
+      PRAGMA foreign_keys = ON;
 
-    CREATE INDEX IF NOT EXISTS idx_submissions_status_created
-      ON submissions (status, created_at DESC);
+      CREATE TABLE IF NOT EXISTS submissions (
+        id TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        source TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        prior_status TEXT,
+        sender_name TEXT,
+        section TEXT,
+        url TEXT,
+        quote TEXT,
+        message TEXT NOT NULL,
+        follow_up_of TEXT,
+        reply_text TEXT,
+        replied_at TEXT
+      );
 
-    CREATE TABLE IF NOT EXISTS events (
-      seq INTEGER PRIMARY KEY AUTOINCREMENT,
-      event_type TEXT NOT NULL,
-      submission_id TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      payload_json TEXT NOT NULL
-    );
-  `);
+      CREATE INDEX IF NOT EXISTS idx_submissions_status_created
+        ON submissions (status, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS events (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_type TEXT NOT NULL,
+        submission_id TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        payload_json TEXT NOT NULL
+      );
+    `);
+  } finally {
+    if (prevUmask !== null) process.umask(prevUmask);
+  }
+  if (resolvedDbPath) tightenDbPermissions(resolvedDbPath);
 
   const cols = new Set(db.prepare('PRAGMA table_info(submissions)').all().map((c) => c.name));
   if (!cols.has('prior_status')) {

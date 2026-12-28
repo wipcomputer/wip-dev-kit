@@ -10,8 +10,10 @@ function walkMarkdown(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.name.startsWith('.') || entry.name === 'node_modules' || (dir === root && entry.name === 'experiments')) continue;
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) walkMarkdown(full, out);
-    else if (entry.isFile() && entry.name.endsWith('.md')) out.push(full);
+    if (entry.isDirectory()) {
+      if (dir === join(root, 'site') && entry.name === 'dist') continue;
+      walkMarkdown(full, out);
+    } else if (entry.isFile() && entry.name.endsWith('.md')) out.push(full);
   }
   return out;
 }

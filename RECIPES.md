@@ -1,0 +1,102 @@
+# WIP Computer Dev Kit: Recipes
+
+Each component in [WIP Computer Dev Kit](README.md) works on its own, and the machine-readable [catalog.json](catalog.json) lists all 16 supported features individually. Some of the most useful website experiences happen when two or three components are combined.
+
+These five recipes show tested, concrete ways to wire components together without adopting a full framework. Keep your own visual design, routes, and content.
+
+---
+
+## Let readers correct something I wrote
+
+**Components:** [Highlight to Share](web/highlight-to-share/SKILL.md) + [Lēsa Web Orb](lesa/SKILL.md) + [Ask](ask/SKILL.md)  
+**Readiness:** Requires a server (Node 24+ for Ask; browser-only fallback if you only copy formatted notes)
+
+### How they fit together
+
+1. **Highlight to Share** runs on by default so any visitor who selects a sentence gets a lightweight pill to copy a deep link (`?hl=...`) to that passage.
+2. **Lēsa Web Orb** installs on the same document. When a visitor toggles the orb on, it automatically suppresses Highlight to Share's separate pill so two pop-ups never fight over the same selection.
+3. Pass an `onNoteSubmit(payload)` callback into `LesaWebKit.install(...)` that `POST`s `{ source: 'orb', section, url, quote, message }` to your **Ask** public listener (`/ask/api/submissions`) and returns `{ replyUrl }`.
+4. Ask stores the quoted passage in its owner-only SQLite database (`0600`), returns a shareable `/ask/<uuid>` link to the visitor immediately, and surfaces the note in your isolated owner inbox (`/ask/inbox`).
+
+### Verification
+
+- Select a passage with the orb off: Highlight to Share's pill appears and copies a `?hl=...` deep link.
+- Toggle the orb on and select a passage: only the orb responds, the action card quotes the passage, and submitting returns a live `/ask/<uuid>` link (or copies a formatted fallback note if Ask is omitted).
+- Run `node web/tests/run.mjs`, `node lesa/tests/run.mjs`, and `node ask/tests/run.mjs`.
+
+---
+
+## Let people listen while browsing photographs
+
+**Components:** [Aptik Music Player](apple/tools/web-player/SKILL.md) + [Photo Viewer](web/infinite-ui/photo-viewer/SKILL.md) + [Page Gestures](web/infinite-ui/gestures/SKILL.md) + [Gallery Badge](web/gallery-badge/SKILL.md) + [Player Handoff (Design Spec)](web/infinite-ui/player-handoff/SKILL.md)  
+**Readiness:** Requires integration
+
+> **Note:** Player Handoff is a written design specification, not separate JavaScript. Its continuity and touch-ownership rules are implemented directly by Aptik Music Player and Page Gestures.
+
+### How they fit together
+
+1. Mark cover thumbnails with `class="pic-link" data-gallery="..."` and `data-gallery-badge`, then call `GalleryBadge.install()` and `PhotoViewer.install()`.
+2. Render your track lists with `AptikLists.render(...)` and mount one persistent `AptikPlayer.mount({ data, owner, previews, storagePrefix })` on the document.
+3. Wrap your top-level sections in `<section data-page="...">` and call `PageGestures.install()`. Page Gestures automatically yields touch events when a finger starts inside the player (`nearPlayer`) or while the Photo Viewer overlay is open.
+4. Keep one audio element alive across section turns and photo swipes; on desktop, `?popout` hands off playback cleanly to a pop-out window.
+
+### Verification
+
+- Start playback on track 1, open a cover in Photo Viewer, swipe through photos, close the viewer, and scroll past the bottom runway into the next page: playback continues without restarting.
+- Run `node apple/tests/run.mjs` and `node web/tests/run.mjs`.
+
+---
+
+## Let AI answer questions about my work
+
+**Components:** [Web MCP](web-mcp/SKILL.md) + [Network Graph](network-graph/SKILL.md) + [Generated Files Freshness Checker](web/generated-files/README.md) + [Connect MCP](web/connect-mcp/SKILL.md) + optional [Ask](ask/SKILL.md)  
+**Readiness:** Requires a server (or static-only if you skip live `/mcp` and pass `agents.mcp = false`)
+
+### How they fit together
+
+1. Export your published entries (`entries.json`) and optional sourced relationships (`graph.json`), then run `web-mcp/server/agent-surfaces.mjs` (or `wip-web-mcp.mjs --build-surfaces`) in your build script to emit deterministic `api.json`, `sitemap.md`, `skills.md`, `rss.xml`, `entries.json`, and optional `connections.md` + `data/connections-summary.json`.
+2. Add `checkGenerated(...)` from [check-generated.mjs](web/generated-files/check-generated.mjs) to CI so committed static surfaces can never drift from a fresh build.
+3. Run `wip-web-mcp.mjs --http` on a loopback port behind nginx at `/mcp` for strictly read-only archive and graph queries (`search`, `get_entry`, `list_entries`, `related`, `connection`).
+4. **Keep Web MCP and Ask as separate servers by design.** Hosted Web MCP enforces read-only boundaries and refuses extra or owner tools at startup, while Ask owns SQLite writes and its isolated owner inbox. Mount [Connect MCP](web/connect-mcp/SKILL.md) with both capabilities so visitors and agents see **Explore the archive (`/mcp`)** and **Ask a question (`/ask/mcp`)** side by side.
+
+### Verification
+
+- Run `node web-mcp/server/wip-web-mcp.mjs --config site.config.json --check` and confirm zero warnings.
+- Run `node web-mcp/tests/run.mjs`, `node tests/generated.mjs`, and `node network-graph/tests/run.mjs`.
+
+---
+
+## Let me edit my website by walking through it on my phone
+
+**Components:** [Page Dictate](web/page-dictate/SKILL.md) + [Generated Files Freshness Checker](web/generated-files/README.md) + your AI coding agent  
+**Readiness:** Requires a server (strictly local owner-only tool; never deployed publicly)
+
+### How they fit together
+
+1. Write a tiny Python adapter returning your site's editable items (photos, captions, paragraphs, or entries).
+2. Start `python3 web/page-dictate/serve.py --adapter adapter.py --data /path/outside/git --lan` on your laptop, open the token-protected URL on your phone over local Wi-Fi, and dictate edits item by item into `changes.jsonl`.
+3. Ask your coding agent to read pending notes (`--pending`), apply each edit in a feature branch, rebuild and verify with `checkGenerated(...)`, and mark completed notes with `--done`.
+
+### Verification
+
+- Confirm `changes.jsonl` is outside Git and `serve.py` is never included in public deployment archives.
+- Confirm requests without the per-run token or from cross-origin pages are rejected.
+
+---
+
+## Let visitors take features from my website
+
+**Components:** [AI Disclosure](web/ai-disclosure/SKILL.md) + [catalog.json](catalog.json) + [SKILL.md](SKILL.md)  
+**Readiness:** Ready to use
+
+### How they fit together
+
+1. Place a collapsed `<div data-ai-fold="feature-id"><button type="button" class="fold-toggle" aria-expanded="false">Use this on my website</button></div>` beside each open-source feature on your site (never put prompt text in the initial HTML).
+2. At runtime, pass a per-feature prompt map into `AiDisclosure.install({ prompts })` generated from `catalog.json` (naming the exact source files, raw `SKILL.md` guide, live example, and acceptance criteria for that single feature).
+3. Keep a separate collection-level prompt for visitors who want to browse the whole kit.
+4. Run `checkAiDisclosures(...)` in CI so no static `.ai-prompt` markup or vendor-locked AI URLs can ever sneak into HTML.
+
+### Verification
+
+- Run `node tests/ai-disclosure.mjs` and confirm zero prompt nodes exist in initial HTML before a human clicks.
+- Click a feature trigger, verify only that feature's prompt mounts and copies cleanly, and verify closing or changing routes removes the mounted DOM nodes.

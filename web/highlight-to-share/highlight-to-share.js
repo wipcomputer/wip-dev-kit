@@ -1,4 +1,4 @@
-/* highlight-to-share v1.1.0 (wip-wip-kit@72b4e87). MIT License. Copyright (c) 2026 WIP Computer, Inc. */
+/* highlight-to-share v1.1.0 (wip-dev-kit). MIT License. Copyright (c) 2026 WIP Computer, Inc. */
 /* Highlight to Share: select text on a page and get a link to the place it came from.
  *
  * A footer switch, "Highlight to share", on by default (green dot), off (red dot), remembered

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>WIP Computer Dev Kit · Things we wanted websites to do</title>
+  <link rel="icon" href="data:,">
+  <meta name="description" content="Open-source (MIT) web features built at WIP Computer for parkertoddbrooks.com, packaged so you or your AI can drop any single feature into your own website.">
+  <link rel="describedby" type="application/json" href="api.json" title="Discovery API">
+  <link rel="stylesheet" href="kit/type-size.css">
+  <link rel="stylesheet" href="kit/photo-viewer.css">
+  <link rel="stylesheet" href="kit/gallery-badge.css">
+  <link rel="stylesheet" href="kit/lesa-orb.css">
+  <link rel="stylesheet" href="kit/connect-mcp.css">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top">WIP Computer Dev Kit</a>
+      <nav class="topnav" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#three-websites">Three Websites</a>
+        <a href="#recipes">Recipes</a>
+        <a href="#for-agents">For Agents</a>
+        <a href="https://github.com/wipcomputer/wip-dev-kit" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Open source · MIT License · Zero-dependency modules</p>
+          <h1>Things we wanted websites to do. Yours can do them too.</h1>
+          <p class="lede">Play a record while you browse photographs. Share a link to the exact sentence you highlighted. Explore the connections between people and their work. Ask a website a question.</p>
+          <p class="sublede">We built these features for <a href="https://parkertoddbrooks.com/" target="_blank" rel="noopener">parkertoddbrooks.com</a>. We are sharing the code, working examples, and agent guides so you can add any single feature to your own website with your own design and content.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#features">Explore the features</a>
+            <div class="ai-use hero-ai" data-ai-fold="whole-kit">
+              <button type="button" class="btn btn-secondary fold-toggle" aria-expanded="false">Give this to your AI</button>
+            </div>
+            <a class="btn btn-ghost" href="SKILL.md">Developer documentation</a>
+          </div>
+        </div>
+
+        <aside class="hero-trial" aria-label="Try Highlight to Share right now">
+          <div class="trial-head">
+            <span class="trial-label">Try it right now · Highlight to Share</span>
+            <span class="pill pill-ready">Ready to use</span>
+          </div>
+          <p class="trial-hint">Select any sentence below. Then copy the link that appears.</p>
+          <blockquote id="hero-passage" class="passage" data-hts-passage data-hts-label="Ferry Press Opening">
+            The tide has covered the steps. Only the top rail is visible.
+          </blockquote>
+          <p class="trial-foot">No dependencies · MIT · Running the real <code>highlight-to-share.js</code> right here.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">16 Supported Features</p>
+            <h2>Try each feature. Take only what you want.</h2>
+            <p class="section-desc">Every card below answers five questions: what it does, how to try it, how to take it, how your AI can implement it, and how you will know it works.</p>
+          </div>
+          <div class="filter-bar" role="group" aria-label="Filter features by readiness" id="readiness-filters"></div>
+        </div>
+        <div id="feature-grid" class="feature-grid" aria-live="polite">
+          <noscript><p>Enable JavaScript for the interactive feature gallery, or inspect <a href="catalog.json">catalog.json</a> and <a href="index.md">index.md</a> directly.</p></noscript>
+        </div>
+      </div>
+    </section>
+
+    <section id="three-websites" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Portability Proof</p>
+            <h2>Same features, three radically different websites.</h2>
+            <p class="section-desc">You never inherit our visual identity when you adopt a feature. Switch between a dark monochrome photographer portfolio, a warm vinyl musician page, and a cream broadsheet newspaper running the exact same Dev Kit modules.</p>
+          </div>
+        </div>
+        <div class="theme-switcher">
+          <div class="theme-tabs" role="tablist" aria-label="Choose a sample website">
+            <button type="button" role="tab" class="theme-tab" id="tab-photographer" aria-selected="true" aria-controls="theme-stage" data-theme="photographer">
+              <strong>Photographer</strong>
+              <span>Darkroom monochrome · Photo Viewer + Gallery Badge + Highlight to Share</span>
+            </button>
+            <button type="button" role="tab" class="theme-tab" id="tab-musician" aria-selected="false" aria-controls="theme-stage" data-theme="musician">
+              <strong>Musician</strong>
+              <span>Warm vinyl editorial · Aptik Music Player + Highlight to Share + Type Size</span>
+            </button>
+            <button type="button" role="tab" class="theme-tab" id="tab-newspaper" aria-selected="false" aria-controls="theme-stage" data-theme="newspaper">
+              <strong>Newspaper</strong>
+              <span>Cream broadsheet · Highlight to Share + Network Graph + Type Size</span>
+            </button>
+          </div>
+          <div id="theme-stage" class="theme-stage" role="tabpanel" aria-labelledby="tab-photographer">
+            <div class="stage-bar">
+              <span id="stage-caption">Nora Vance · Monochrome Field Studies</span>
+              <a id="stage-open" href="themes/photographer.html" target="_blank" rel="noopener">Open full page</a>
+            </div>
+            <iframe id="theme-frame" title="Themed website example" src="themes/photographer.html" loading="lazy"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="recipes" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Cross-Feature Combinations</p>
+            <h2>Recipes: how components work together.</h2>
+            <p class="section-desc">Each module works alone, and several combine cleanly without adopting a monolithic framework. Open any recipe prompt to send the full multi-component plan to your AI.</p>
+          </div>
+          <a class="btn btn-ghost" href="RECIPES.md">Read RECIPES.md</a>
+        </div>
+        <div id="recipe-grid" class="recipe-grid"></div>
+      </div>
+    </section>
+
+    <section id="for-agents" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Built for Agents and Crawlers</p>
+            <h2>Machine-readable in one read.</h2>
+            <p class="section-desc">This showcase site publishes its own static discovery files generated with the kit's own <code>agent-surfaces.mjs</code> (static-only mode, zero false MCP claims).</p>
+          </div>
+        </div>
+        <div class="agent-links">
+          <a href="catalog.json"><strong>catalog.json</strong><span>All 16 features, readiness tiers, compatibility matrix, verification, and 5 recipes</span></a>
+          <a href="SKILL.md"><strong>SKILL.md</strong><span>Master agent instructions and compatibility assumptions</span></a>
+          <a href="RECIPES.md"><strong>RECIPES.md</strong><span>Five tested multi-component recipes</span></a>
+          <a href="llms.txt"><strong>llms.txt</strong><span>Short agent guide to the kit showcase</span></a>
+          <a href="api.json"><strong>api.json</strong><span>Static discovery JSON document</span></a>
+          <a href="sitemap.md"><strong>sitemap.md</strong><span>Markdown discovery index with themes and through-lines</span></a>
+          <a href="connections.md"><strong>connections.md</strong><span>Feature-to-recipe connection graph summary</span></a>
+          <a href="index.md"><strong>index.md</strong><span>Complete kit showcase in one Markdown document</span></a>
+        </div>
+        <details class="footnote-ai" data-ai-disclosure="agent-index">
+          <summary>Use this catalog with your AI</summary>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <p class="footer-brand">WIP Computer Dev Kit</p>
+        <p class="footer-note">Code and docs are MIT licensed (<a href="LICENSE">LICENSE</a>). Keep your own branding per <a href="TRADEMARK.md">TRADEMARK.md</a>. Unfinished experiments (<a href="https://github.com/wipcomputer/wip-dev-kit/blob/main/experiments/anthropic/SKILL.md" target="_blank" rel="noopener">Anthropic experiments</a>) remain separate from the 16 supported features.</p>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/wipcomputer/wip-dev-kit" target="_blank" rel="noopener">GitHub Repo</a>
+        <a href="https://parkertoddbrooks.com/#tech/sec-on-this-site" target="_blank" rel="noopener">Live on parkertoddbrooks.com</a>
+        <a href="https://wip.computer" target="_blank" rel="noopener">wip.computer</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="kit/highlight-to-share.js"></script>
+  <script src="kit/gallery-badge.js"></script>
+  <script src="kit/photo-viewer.js"></script>
+  <script src="kit/lesa-orb.js"></script>
+  <script src="kit/connect-mcp.js"></script>
+  <script src="kit/ai-disclosure.js"></script>
+  <script src="site.js"></script>
+</body>
+</html>

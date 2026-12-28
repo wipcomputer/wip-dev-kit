@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Aptik Music Player Demo · Ferry Press</title>
+  <link rel="icon" href="data:,">
+  <script>if (/[?&]popout(&|=|$)/.test(location.search)) document.documentElement.classList.add('is-popout');</script>
+  <link rel="stylesheet" href="../kit/type-size.css">
+  <link rel="stylesheet" href="../kit/aptik-player.css">
+  <style>
+    :root {
+      --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, Menlo, monospace;
+      --font-serif: Georgia, serif;
+      --bg: #faf9f5; --surface: #ffffff; --fg: #262624; --fg-heading: #141413;
+      --fg-muted: #585852; --fg-faint: #84847c; --border: #e2e0d8;
+      --ink: #141413; --ink-2: rgba(20,20,19,0.55); --ink-3: rgba(20,20,19,0.18);
+      --ease: cubic-bezier(.2,.7,.2,1);
+    }
+    html, body { margin: 0; background: var(--bg); color: var(--fg); font: calc(15px * var(--ts, 1))/1.55 var(--font-sans); }
+    .shell { max-width: 720px; margin: 0 auto; padding: 24px 18px 136px; }
+    .kicker { font: 600 11px/1.2 var(--font-mono); letter-spacing: 0.09em; text-transform: uppercase; color: var(--fg-faint); margin: 0 0 6px; }
+    h1 { font: 400 calc(26px * var(--ts, 1))/1.15 var(--font-serif); margin: 0 0 6px; color: var(--fg-heading); }
+    .sub { margin: 0 0 20px; color: var(--fg-muted); font-size: 14px; }
+    .credit-entry { display: grid; grid-template-columns: 152px 1fr; gap: 20px; align-items: start; }
+    .ce-cover img { width: 100%; aspect-ratio: 1; border-radius: 8px; display: block; border: 1px solid var(--border); }
+    .ce-title { margin: 0; font-size: 20px; color: var(--fg-heading); }
+    .ce-meta { margin: 2px 0 12px; color: var(--fg-muted); font-size: 13px; }
+    .ce-tracks { list-style: none; margin: 0; padding: 0; }
+    .ce-tracks li { display: flex; align-items: center; gap: 6px; padding: 7px 0; border-top: 1px solid var(--border); cursor: pointer; }
+    .ce-tracks .n { font: 12px var(--font-mono); color: var(--fg-faint); min-width: 20px; }
+    .ce-tracks .tp-name { flex: 1; }
+    .ce-tracks .tp-artist { color: var(--fg-faint); font-size: 13px; }
+    .ce-tracks .tp-len { font: 12px var(--font-mono); color: var(--fg-faint); }
+    .ce-tracks li.is-playing .tp-name { color: var(--fg-heading); font-weight: 600; }
+    @media (max-width: 560px) { .credit-entry { grid-template-columns: 1fr; } .ce-cover img { max-width: 180px; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <p class="kicker">Ferry Press Audio · Offline Generated Tones</p>
+    <h1>Aptik Music Player</h1>
+    <p class="sub">Click any track below to start playback in your own site design. The mini bar docks at the bottom and stays playable as you browse.</p>
+    <section id="albums"></section>
+  </div>
+  <script src="../kit/aptik-player.js"></script>
+  <script src="../kit/aptik-lists.js"></script>
+  <script>
+    const data = {
+      owner: 'Ferry Press Recordings',
+      albums: [{
+        id: 'first-light',
+        title: 'First Light',
+        artist: 'Harbor Ensemble',
+        year: 2026,
+        cover: '../media/covers/cover-1.jpg',
+        released: '2026-03-06',
+        copyright: 'Ferry Press Demo (MIT)',
+        tracks: [
+          { title: 'Morning', src: '../media/audio/tone-1.m4a', duration: 14 },
+          { title: 'Low Sun', src: '../media/audio/tone-2.m4a', duration: 14 },
+          { title: 'Window Light', artist: 'Mara Quill', src: '../media/audio/tone-3.m4a', duration: 14 },
+          { title: 'Blue Hour', src: '../media/audio/tone-4.m4a', duration: 14 },
+        ],
+      }],
+    };
+    AptikLists.render(document.getElementById('albums'), data.albums);
+    AptikPlayer.mount({
+      data,
+      owner: data.owner,
+      previews: AptikLists.previews(data),
+      wordmark: 'Ferry Press',
+      storagePrefix: 'kit-demo-aptik-',
+    });
+  </script>
+</body>
+</html>

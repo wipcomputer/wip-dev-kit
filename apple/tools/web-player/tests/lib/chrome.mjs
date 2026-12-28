@@ -15,10 +15,34 @@ import os from 'node:os';
 import path from 'node:path';
 
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
-export const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+
+function findChrome() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  const candidates = [
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/snap/bin/chromium',
+  ];
+  for (const candidate of candidates) {
+    try { if (fs.existsSync(candidate)) return candidate; } catch {}
+  }
+  const pathDirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+  for (const name of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']) {
+    for (const dir of pathDirs) {
+      const full = path.join(dir, name);
+      try { if (fs.existsSync(full)) return full; } catch {}
+    }
+  }
+  return candidates[0];
+}
+
+export const CHROME = findChrome();
 
 const cloneDir = (() => { try { return path.join(execFileSync('getconf', ['DARWIN_USER_TEMP_DIR']).toString().trim(), '..', 'X', 'com.google.Chrome.code_sign_clone'); } catch { return ''; } })();
-const listClones = () => { try { return fs.readdirSync(cloneDir).filter(n => n.startsWith('code_sign_clone')); } catch { return []; } };
+const listClones = () => { try { return cloneDir ? fs.readdirSync(cloneDir).filter(n => n.startsWith('code_sign_clone')) : []; } catch { return []; } };
 // Every running Chrome main process (headless or not), by pid
 export const chromePids = () => { try { return execFileSync('pgrep', ['-f', 'Google Chrome.app/Contents/MacOS/Google Chrome']).toString().trim().split('\n').filter(Boolean).map(Number); } catch { return []; } };
 
@@ -38,13 +62,15 @@ export async function launch({ log = () => {} } = {}) {
   }
   if (!wsPath) { try { chrome.kill('SIGKILL'); } catch {} throw new Error('Chrome did not start'); }
 
-  // Which clone is ours: the one that appeared while Chrome started (it takes ~200 ms, longer on a busy Mac), if no
-  // other Chrome started meanwhile
-  let newClones = [];
-  for (let i = 0; i < 50 && !newClones.length; i++) { newClones = listClones().filter(c => !clonesBefore.has(c)); if (!newClones.length) await sleep(100); }
-  await sleep(200); newClones = listClones().filter(c => !clonesBefore.has(c));
-  const othersStarted = chromePids().filter(p => p !== chrome.pid && !pidsBefore.has(p));
-  const ownClone = newClones.length === 1 && !othersStarted.length ? newClones[0] : null;
+  // Which clone is ours: macOS Chrome creates a ~2 GB code-sign clone while starting; skip on non-macOS.
+  let ownClone = null;
+  if (cloneDir) {
+    let newClones = [];
+    for (let i = 0; i < 50 && !newClones.length; i++) { newClones = listClones().filter(c => !clonesBefore.has(c)); if (!newClones.length) await sleep(100); }
+    await sleep(200); newClones = listClones().filter(c => !clonesBefore.has(c));
+    const othersStarted = chromePids().filter(p => p !== chrome.pid && !pidsBefore.has(p));
+    ownClone = newClones.length === 1 && !othersStarted.length ? newClones[0] : null;
+  }
 
   const ws = new WebSocket(wsPath);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });

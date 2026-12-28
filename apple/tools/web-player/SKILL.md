@@ -6,7 +6,7 @@ license: MIT
 
 # web-player (Aptik Music Player)
 
-Status: standalone preview playback. MusicKit sign-in remains unverified. The player is now one module, `player/aptik-player.js` with `player/aptik-player.css`, the same two files the working site it came from loads. Start there (next section). The older `integrations/` is the hand-synced copy from before the module; it is kept until the examples cover everything it shows (player cards, playlists, hosted tracks, sign-in), then retired.
+Status: standalone preview playback. MusicKit sign-in remains unverified. The player is one module, `player/aptik-player.js` with `player/aptik-player.css`, the same two files the working site it came from loads. Start there (next section). Optional catalog preview and MusicKit token helper scripts live in `integrations/`.
 
 Check first: if an Apple Music embed (`embed.music.apple.com`) is enough, use Apple's player.
 
