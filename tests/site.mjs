@@ -211,10 +211,60 @@ try {
       await page.ev(`document.querySelector('[data-ai-fold="recipe-reader-corrections"] .fold-toggle').click()`);
       assert.equal(await page.ev(`document.querySelectorAll('[data-ai-mounted]').length`), 0);
 
-      // Highlight to Share selection on hero passage (with Lesa orb off by default)
+      // Header CTA reveal threshold: synchronized inert, pointer-events, and full opacity when interactive
+      const ctaTop = await page.ev(`(() => {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        window.dispatchEvent(new Event('scroll'));
+        const h = document.getElementById('site-header');
+        const c = h.querySelector('.site-header__cta');
+        const cs = getComputedStyle(c);
+        return { hasCta: h.classList.contains('has-cta'), inert: c.inert, pe: cs.pointerEvents, opacity: cs.opacity };
+      })()`);
+      assert.deepEqual(ctaTop, { hasCta: false, inert: true, pe: 'none', opacity: '0' });
+      const ctaScrolled = await page.ev(`(() => {
+        const heroBtn = document.querySelector('.hero__ctas .btn-primary');
+        const y = heroBtn.getBoundingClientRect().bottom + window.scrollY - 60;
+        window.scrollTo({ top: Math.max(y, 400), behavior: 'instant' });
+        window.dispatchEvent(new Event('scroll'));
+        const h = document.getElementById('site-header');
+        const c = h.querySelector('.site-header__cta');
+        const cs = getComputedStyle(c);
+        return { hasCta: h.classList.contains('has-cta'), inert: c.inert, pe: cs.pointerEvents, opacity: cs.opacity };
+      })()`);
+      assert.deepEqual(ctaScrolled, { hasCta: true, inert: false, pe: 'auto', opacity: '1' });
+      await page.ev(`window.scrollTo({ top: 0, behavior: 'instant' }); window.dispatchEvent(new Event('scroll'));`);
+
+      // Highlight to Share selection on hero passage (with Lesa orb off by default) + cobalt #0033FF circle mark
       await page.ev(`getSelection().selectAllChildren(document.getElementById('hero-passage'))`);
       await sleep(450);
-      assert.equal(await page.ev(`!!document.querySelector('.hts-pop.is-shown')`), true);
+      const htsState = await page.ev(`(() => {
+        const pop = document.querySelector('.hts-pop.is-shown');
+        const markBg = pop ? getComputedStyle(pop.querySelector('.hts-mark')).backgroundColor : '';
+        const spriteBg = getComputedStyle(document.getElementById('brandIcon')).backgroundImage;
+        const rootStyle = getComputedStyle(document.documentElement);
+        return {
+          shown: !!pop,
+          hasMark: !!pop?.classList.contains('has-mark'),
+          markBg,
+          wordmark: document.querySelector('.site-header__wordmark')?.textContent?.trim(),
+          hasSprite: spriteBg.includes('wip.computer/assets/sprites.png'),
+          noCustomMark: !document.querySelector('.brand-mark') && !document.querySelector('.site-header__sub'),
+          serif: rootStyle.getPropertyValue('--font-serif').includes('Instrument Serif'),
+          sans: rootStyle.getPropertyValue('--font-sans').includes('Inter Tight'),
+          mono: rootStyle.getPropertyValue('--font-mono').includes('JetBrains Mono'),
+        };
+      })()`);
+      assert.deepEqual(htsState, {
+        shown: true,
+        hasMark: true,
+        markBg: 'rgb(0, 51, 255)',
+        wordmark: 'WORK IN PROGRESS',
+        hasSprite: true,
+        noCustomMark: true,
+        serif: true,
+        sans: true,
+        mono: true,
+      });
       await page.ev(`getSelection().removeAllRanges()`);
 
       // Toggle Lesa Web Orb on, select text, tap orb -> action card opens, then toggle off

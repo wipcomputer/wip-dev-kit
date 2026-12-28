@@ -24,20 +24,21 @@
   --content: 680px;
   --content-wide: 1040px;
   --bar-height: 55px;
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  --font-serif: Georgia, "Times New Roman", serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  --font-sans: "Inter Tight", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Instrument Serif", "Libre Baskerville", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { scroll-behavior: smooth; scroll-padding-top: calc(var(--bar-height) + 16px); }
+html { scroll-behavior: smooth; scroll-padding-top: calc(var(--bar-height) + 16px); font-synthesis-weight: none; }
+::selection { background: #111111; color: #ffffff; }
 body {
   margin: 0;
   padding: 0;
   background: var(--bg);
   color: var(--fg);
-  font: calc(16px * var(--ts, 1))/1.6 var(--font-sans);
+  font: calc(16.5px * var(--ts, 1))/1.62 var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -46,6 +47,18 @@ body {
 a { color: inherit; text-decoration: none; transition: opacity 180ms ease, color 180ms ease; }
 a:hover { opacity: 0.68; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.ico {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -2px;
+}
 code {
   font-family: var(--font-mono);
   font-size: 0.87em;
@@ -57,7 +70,7 @@ code {
 .shell { max-width: var(--content); margin: 0 auto; padding: 0 24px; }
 .shell--wide { max-width: var(--content-wide); margin: 0 auto; padding: 0 24px; }
 
-/* ---------- Fixed Frosted Header (wip.computer + sky.html) ---------- */
+/* ---------- Exact WIP Computer Header (wip.computer + sky.html) ---------- */
 .site-header {
   position: fixed;
   top: 0; left: 0; right: 0;
@@ -67,57 +80,59 @@ code {
   transition: background 220ms ease, backdrop-filter 220ms ease, border-color 220ms ease;
 }
 .site-header.is-scrolled {
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-bottom-color: rgba(0, 0, 0, 0.06);
 }
 .site-header__inner {
+  margin: 0;
   height: var(--bar-height);
   padding: 0 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 24px;
 }
 .site-header__brand {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   flex: 0 0 auto;
   color: #1a1a1a;
+  text-decoration: none;
 }
-.site-header__brand:hover { opacity: 0.72; }
-.brand-mark { width: 22px; height: 22px; color: #1a1a1a; flex: none; }
+.site-header__brand:hover { opacity: 0.68; }
+.site-header__sprite {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  background: url("https://wip.computer/assets/sprites.png") 0 0 / 800% 300% no-repeat;
+  image-rendering: auto;
+}
 .site-header__wordmark {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
   line-height: 1;
-  text-transform: uppercase;
   color: #1a1a1a;
+  text-transform: uppercase;
+  margin-left: -2px;
 }
-.site-header__sub {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--fg-muted);
-  padding-left: 7px;
-  border-left: 1px solid var(--border-strong);
-  line-height: 1;
+.site-header__cta {
+  flex: 0 0 auto;
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
 }
-.topnav {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  margin-left: auto;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--fg-muted);
+.site-header.has-cta .site-header__cta {
+  opacity: 1;
+  pointer-events: auto;
 }
-.topnav a:hover { color: var(--fg); opacity: 1; }
-@media (max-width: 780px) {
-  .site-header__inner { padding: 0 16px; gap: 10px; }
-  .topnav { display: none; }
+@media (max-width: 720px) {
+  .site-header__inner { padding: 0 16px; gap: 16px; height: var(--bar-height); }
 }
 
 /* ---------- Buttons & Links (wip.computer cobalt pills) ---------- */
@@ -217,10 +232,10 @@ code {
 }
 .hero__title {
   font-family: var(--font-serif);
-  font-size: clamp(2.45rem, 6.2vw, 4.65rem);
+  font-size: clamp(3.15rem, 7.4vw, 5.75rem);
   font-weight: 400;
-  line-height: 1.04;
-  letter-spacing: -0.032em;
+  line-height: 0.98;
+  letter-spacing: -0.025em;
   color: var(--fg);
   margin: 0 0 24px;
   text-wrap: balance;
@@ -286,7 +301,7 @@ code {
   background: var(--surface-subtle);
   border-left: 2px solid var(--accent);
   border-radius: 0 8px 8px 0;
-  font: 400 calc(20px * var(--ts, 1))/1.48 var(--font-serif);
+  font: 400 calc(23px * var(--ts, 1))/1.42 var(--font-serif);
   color: var(--fg);
   user-select: text;
 }
@@ -366,10 +381,10 @@ code {
 .section-head__copy { max-width: 640px; min-width: 0; }
 .section h2 {
   font-family: var(--font-serif);
-  font-size: clamp(2rem, 3.8vw, 2.9rem);
+  font-size: clamp(2.3rem, 4.2vw, 3.25rem);
   font-weight: 400;
-  line-height: 1.1;
-  letter-spacing: -0.028em;
+  line-height: 1.04;
+  letter-spacing: -0.022em;
   color: var(--fg);
   margin: 0 0 12px;
   text-wrap: balance;
@@ -626,7 +641,7 @@ code {
   font: 500 12px/1.2 var(--font-mono);
   color: var(--fg-muted);
 }
-.stage-bar a { color: var(--accent); }
+.stage-bar a { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); }
 #theme-frame { display: block; width: 100%; height: 560px; border: 0; background: #111111; }
 
 /* ---------- Recipes (wip.computer products grid rhythm) ---------- */

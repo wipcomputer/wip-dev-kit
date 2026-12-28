@@ -7,35 +7,30 @@
   <link rel="icon" href="data:,">
   <meta name="description" content="Open-source (MIT) web features built at WIP Computer for parkertoddbrooks.com, packaged so you or your AI can drop any single feature into your own website.">
   <link rel="describedby" type="application/json" href="api.json" title="Discovery API">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="kit/type-size.css">
   <link rel="stylesheet" href="kit/photo-viewer.css">
   <link rel="stylesheet" href="kit/gallery-badge.css">
   <link rel="stylesheet" href="kit/lesa-orb.css">
   <link rel="stylesheet" href="kit/connect-mcp.css">
   <link rel="stylesheet" href="site.css">
+  <noscript><style>.site-header__cta { opacity: 1 !important; pointer-events: auto !important; }</style></noscript>
 </head>
 <body>
   <header class="site-header" id="site-header">
     <div class="site-header__inner">
-      <a class="site-header__brand" href="#top" aria-label="WIP Computer Dev Kit home">
-        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polygon points="12,2 20.66,7 20.66,17 12,22 3.34,17 3.34,7"/>
-          <polygon points="12,6.4 16.85,14.8 7.15,14.8"/>
-          <path d="M12 2v4.4M20.66 7 12 6.4M20.66 7l-3.81 7.8M20.66 17l-3.81-2.2M12 22l4.85-7.2M12 22l-4.85-7.2M3.34 17l3.81-2.2M3.34 7l3.81 7.8M3.34 7 12 6.4"/>
-        </svg>
+      <a class="site-header__brand" href="https://wip.computer/" aria-label="WIP Computer home">
+        <span class="site-header__sprite" id="brandIcon" aria-hidden="true"></span>
         <span class="site-header__wordmark">WORK IN PROGRESS</span>
-        <span class="site-header__sub">Dev Kit</span>
       </a>
-      <nav class="topnav" aria-label="Primary">
-        <a href="#features">Features</a>
-        <a href="#three-websites">Three Websites</a>
-        <a href="#recipes">Recipes</a>
-        <a href="#for-agents">For Agents</a>
-      </nav>
-      <a class="btn btn-primary btn--sm header-cta" href="https://github.com/wipcomputer/wip-dev-kit" target="_blank" rel="noopener">
-        GitHub
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
-      </a>
+      <div class="site-header__cta">
+        <a class="btn btn-primary btn--sm" href="https://github.com/wipcomputer/wip-dev-kit" target="_blank" rel="noopener">
+          GitHub
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
+        </a>
+      </div>
     </div>
   </header>
 
@@ -55,11 +50,20 @@
           Built at WIP Computer for <a class="inline-accent" href="https://parkertoddbrooks.com/" target="_blank" rel="noopener">parkertoddbrooks.com</a>. Try any feature below, then copy its prompt for your AI or take the MIT source directly into your own design.
         </p>
         <div class="hero__ctas">
-          <a class="btn btn-primary" href="#features">Explore the features</a>
+          <a class="btn btn-primary" href="#features">
+            Explore the features
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path></svg>
+          </a>
           <div class="ai-use hero-ai" data-ai-fold="whole-kit">
-            <button type="button" class="link-btn fold-toggle" aria-expanded="false">Give this to your AI</button>
+            <button type="button" class="link-btn fold-toggle" aria-expanded="false">
+              Give this to your AI
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path></svg>
+            </button>
           </div>
-          <a class="link" href="SKILL.md">Developer documentation →</a>
+          <a class="link" href="SKILL.md">
+            Developer documentation
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+          </a>
         </div>
 
         <aside class="hero-trial" aria-label="Try Highlight to Share right now">
@@ -119,7 +123,7 @@
           <div id="theme-stage" class="theme-stage" role="tabpanel" aria-labelledby="tab-photographer">
             <div class="stage-bar">
               <span id="stage-caption">Nora Vance · Monochrome Field Studies</span>
-              <a id="stage-open" href="themes/photographer.html" target="_blank" rel="noopener">Open full page ↗</a>
+              <a id="stage-open" href="themes/photographer.html" target="_blank" rel="noopener">Open full page <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg></a>
             </div>
             <iframe id="theme-frame" title="Themed website example" src="themes/photographer.html" loading="lazy"></iframe>
           </div>
@@ -135,7 +139,7 @@
             <h2>Recipes: how components work together.</h2>
             <p class="section-desc">Each module works on its own, and several combine cleanly without adopting a framework. Open any recipe prompt to send the multi-component plan to your AI.</p>
           </div>
-          <a class="link" href="RECIPES.md">Read RECIPES.md →</a>
+          <a class="link" href="RECIPES.md">Read RECIPES.md <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></a>
         </div>
         <div id="recipe-grid" class="recipe-grid"></div>
       </div>

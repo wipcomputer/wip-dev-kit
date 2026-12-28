@@ -88,6 +88,30 @@
     return node;
   }
 
+  function svgIcon(kind) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'ico');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const paths = kind === 'arrow-up-right'
+      ? [['line', { x1: 7, y1: 17, x2: 17, y2: 7 }], ['polyline', { points: '7 7 17 7 17 17' }]]
+      : kind === 'sparkles'
+        ? [['path', { d: 'M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z' }]]
+        : [['path', { d: 'M5 12h14' }], ['path', { d: 'm12 5 7 7-7 7' }]];
+    for (const [t, a] of paths) {
+      const p = document.createElementNS(NS, t);
+      for (const [k, v] of Object.entries(a)) p.setAttribute(k, String(v));
+      svg.appendChild(p);
+    }
+    return svg;
+  }
+
+  const HTS_MARK = {
+    src: "data:image/svg+xml;utf8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='2.4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M10%2013a5%205%200%200%200%207.54.54l3-3a5%205%200%200%200-7.07-7.07l-1.72%201.71'/%3E%3Cpath%20d='M14%2011a5%205%200%200%200-7.54-.54l-3%203a5%205%200%200%200%207.07%207.07l1.71-1.71'/%3E%3C/svg%3E",
+    bg: '#0033FF',
+  };
+
   const aiPrompts = new Map();
   aiPrompts.set('whole-kit', {
     text: [
@@ -209,8 +233,7 @@
         href: feature.showcaseDemo.path,
         target: '_blank',
         rel: 'noopener',
-        text: 'Open demo in full page',
-      }));
+      }, ['Open demo in full page', svgIcon('arrow-up-right')]));
       return box;
     }
 
@@ -222,11 +245,38 @@
     return box;
   }
 
-  // Frosted fixed header on scroll (matching wip.computer + sky.html)
+  // Exact WIP Computer brand sprite (24 frames in 8x3 grid) + header CTA scroll handoff
+  const brandSprite = document.getElementById('brandIcon');
+  if (brandSprite) {
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let frame = Math.floor(Math.random() * 24);
+    const paintSprite = () => {
+      const col = frame % 8;
+      const row = Math.floor(frame / 8);
+      brandSprite.style.backgroundPosition = `${(col * 100) / 7}% ${row * 50}%`;
+    };
+    paintSprite();
+    window.setInterval(() => {
+      if (reduceMotion.matches || document.hidden) return;
+      frame = (frame + 1) % 24;
+      paintSprite();
+    }, 6000);
+  }
+
   const siteHeader = document.getElementById('site-header');
+  const headerCta = siteHeader?.querySelector('.site-header__cta');
+  const heroCta = document.querySelector('.hero__ctas .btn-primary');
   if (siteHeader) {
-    const syncHeader = () => siteHeader.classList.toggle('is-scrolled', window.scrollY > 12);
+    const syncHeader = () => {
+      siteHeader.classList.toggle('is-scrolled', window.scrollY > 8);
+      if (headerCta && heroCta) {
+        const showCta = heroCta.getBoundingClientRect().bottom <= 70;
+        siteHeader.classList.toggle('has-cta', showCta);
+        headerCta.inert = !showCta;
+      }
+    };
     window.addEventListener('scroll', syncHeader, { passive: true });
+    window.addEventListener('resize', syncHeader);
     syncHeader();
   }
 
@@ -271,7 +321,10 @@
 
     const actions = el('div', { class: 'card-actions' });
     const fold = el('div', { class: 'ai-use', 'data-ai-fold': promptKey }, [
-      el('button', { type: 'button', class: 'btn btn-primary btn-sm fold-toggle', 'aria-expanded': 'false', text: 'Use this on my website' }),
+      el('button', { type: 'button', class: 'btn btn-primary btn-sm fold-toggle', 'aria-expanded': 'false' }, [
+        'Use this on my website',
+        svgIcon('sparkles'),
+      ]),
     ]);
     actions.appendChild(fold);
     actions.appendChild(el('a', {
@@ -279,16 +332,14 @@
       href: blobUrl(feature.sourceFiles[0]),
       target: '_blank',
       rel: 'noopener',
-      text: 'View source ↗',
-    }));
+    }, ['View source', svgIcon('arrow-up-right')]));
     if (feature.liveExample) {
       actions.appendChild(el('a', {
         class: 'link',
         href: feature.liveExample,
         target: '_blank',
         rel: 'noopener',
-        text: "See Parker's implementation ↗",
-      }));
+      }, ["See Parker's implementation", svgIcon('arrow-up-right')]));
     } else {
       actions.appendChild(el('span', { class: 'pill pill-spec', text: 'Local owner tool only' }));
     }
@@ -320,7 +371,10 @@
       })),
       el('p', { class: 'demo-note', text: recipe.notes }),
       el('div', { class: 'ai-use', 'data-ai-fold': promptKey }, [
-        el('button', { type: 'button', class: 'btn btn-primary btn-sm fold-toggle', 'aria-expanded': 'false', text: 'Use this recipe with your AI' }),
+        el('button', { type: 'button', class: 'btn btn-primary btn-sm fold-toggle', 'aria-expanded': 'false' }, [
+          'Use this recipe with your AI',
+          svgIcon('sparkles'),
+        ]),
       ]),
     ]);
     recipeGrid.appendChild(card);
@@ -377,6 +431,7 @@
 
   if (window.HighlightToShare) {
     window.HighlightToShare.install({
+      mark: HTS_MARK,
       resolve: resolvePassage,
       url(target) { return new URL('#' + target.id, location.href).href; },
     });
