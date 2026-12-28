@@ -247,6 +247,36 @@ function defaultFooter(siteName) {
   </footer>`;
 }
 
+function resolveInboxShellLinks(html, publicBase) {
+  const base = publicBase ? publicBase.replace(/\/$/, '') : '';
+  if (!base || !html) return html;
+  const safeBase = esc(base);
+  return html.replace(/<!--[\s\S]*?-->|<a(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>/gi, (match) => {
+    if (match.startsWith('<!--')) return match;
+    const head = match.slice(0, 2);
+    const rest = match.slice(2);
+    return head + rest.replace(
+      /(\s*)([^\s"'=<>`/]+)(?:(\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g,
+      (attrMatch, ws, name, eq, dq, sq, uq) => {
+        if (!eq || name.toLowerCase() !== 'href') return attrMatch;
+        const rawVal = dq ?? sq ?? uq ?? '';
+        const trimmed = rawVal.trim();
+        if (
+          !trimmed.startsWith('/') ||
+          trimmed.startsWith('//') ||
+          trimmed.startsWith('/\\') ||
+          /^\/(?:ask\/inbox|media|css|js)(?:$|[/?#])/i.test(trimmed)
+        ) {
+          return attrMatch;
+        }
+        if (dq !== undefined) return `${ws}${name}${eq}"${safeBase}${trimmed}"`;
+        if (sq !== undefined) return `${ws}${name}${eq}'${safeBase}${trimmed}'`;
+        return `${ws}${name}${eq}${safeBase}${trimmed}`;
+      }
+    );
+  });
+}
+
 export function renderShell(title, heading, headNote, body, {
   noindex = true,
   isInbox = false,
@@ -265,8 +295,12 @@ export function renderShell(title, heading, headNote, body, {
   const allJs = [...(hasExternalShell ? siteShell.assets.js : []), ...(extraJs || [])];
   const cssLinks = allCss.map((href) => `  <link rel="stylesheet" href="${esc(href)}">`).join('\n');
   const jsTags = allJs.map((src) => `  <script src="${esc(src)}"></script>`).join('\n');
-  const headerHtml = hasExternalShell ? siteShell.header : defaultHeader(siteName, publicBase, { isInbox });
-  const footerHtml = hasExternalShell ? siteShell.footer : defaultFooter(siteName);
+  const headerHtml = hasExternalShell
+    ? (isInbox && publicBase ? resolveInboxShellLinks(siteShell.header, publicBase) : siteShell.header)
+    : defaultHeader(siteName, publicBase, { isInbox });
+  const footerHtml = hasExternalShell
+    ? (isInbox && publicBase ? resolveInboxShellLinks(siteShell.footer, publicBase) : siteShell.footer)
+    : defaultFooter(siteName);
 
   return `<!doctype html>
 <html lang="en">
