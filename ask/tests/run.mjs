@@ -872,8 +872,8 @@ try {
 
   const connectShell = path.join(tmpDir, 'connect-shell.json');
   fs.writeFileSync(connectShell, JSON.stringify({
-    header: '<header data-custom-shell="1"/>',
-    footer: '<footer data-custom-shell="1"/>',
+    header: `<header data-custom-shell="1"><a href="/#home" data-href="/#home">Home</a><a title='see href="/text"' href="/#works">Works</a><a href="/it's">Apos</a><a href=/mcp>Unquoted</a><a href=" /#spaced ">Spaced</a><a href="/ask">Ask</a><a href="/ask/inbox">Inbox</a><a href="/ask/inbox ">InboxTrail</a><a href=" /ask/inbox?tab=pending ">InboxQuery</a><a href="/ask/inbox/sub">Inbox sub</a><a href="/ask/inbox-guide">Guide</a><a-card href="/ask">CustomEl</a-card><a href="//cdn.tiny-site.example/x">ProtoRel</a><a href=" //cdn.tiny-site.example/y ">ProtoRelSpaced</a><a href="/\\evil.example/x">Backslash</a><!-- <a href="/#commented">Comment</a> --></header>`,
+    footer: `<footer data-custom-shell="1"><a href="/index.md">Markdown</a><a href="/mcp">MCP</a><a href="/#privacy">Privacy</a><a href="/media/guide.pdf">Media</a><a href="/css/tokens.css">CSS</a><a href="/js/site-shell.js">JS</a><a href="https://external.example/docs">External</a><svg><use href="/media/icons.svg#a"></use></svg><span>href="/#text"</span></footer>`,
     assets: { css: ['/css/tokens.css?v=1234abcd'], js: ['/js/site-shell.js?v=5678ef01'] },
     connect: { css: ['/css/connect-mcp.css?v=aabbccdd'], js: ['/js/connect-mcp.js?v=eeff0011'] },
   }));
@@ -940,6 +940,40 @@ try {
     assert.ok(!askHtml.includes('data-owner-only'), 'public /ask must not include inbox-only bodyEnd');
     const inbHtml = await (await fetch(`${adapterSvc.inboxUrl}/ask/inbox`)).text();
     assert.ok(inbHtml.includes('data-owner-only'), 'inbox page receives inbox bodyEnd');
+
+    // Regression (#642): external shell nav/footer links resolve against publicBase on inbox pages,
+    // while /ask/inbox, /media, /css, /js, protocol-relative, backslash, data-href, SVG <use>,
+    // HTML comments, plain text, and public pages stay untouched.
+    assert.ok(inbHtml.includes('href="https://staging.tiny-site.example/#home"'), 'inbox header /#home resolves to publicBase');
+    assert.ok(inbHtml.includes('data-href="/#home"'), 'data-href attribute must stay untouched');
+    assert.ok(inbHtml.includes(`title='see href="/text"' href="https://staging.tiny-site.example/#works"`), 'href inside another attribute value stays untouched while real href resolves');
+    assert.ok(inbHtml.includes(`href="https://staging.tiny-site.example/it's"`), 'double-quoted href containing apostrophe resolves to publicBase');
+    assert.ok(inbHtml.includes('href=https://staging.tiny-site.example/mcp>Unquoted'), 'unquoted href=/mcp resolves to publicBase');
+    assert.ok(inbHtml.includes('href="https://staging.tiny-site.example/#spaced"'), 'whitespace-padded site href resolves to publicBase');
+    assert.ok(inbHtml.includes('<a-card href="/ask">CustomEl</a-card>'), 'custom <a-card> element must stay untouched');
+    assert.ok(inbHtml.includes('href="https://staging.tiny-site.example/ask"'), 'inbox header /ask resolves to publicBase');
+    assert.ok(inbHtml.includes('href="https://staging.tiny-site.example/ask/inbox-guide"'), 'non-/ask/inbox sibling path resolves to publicBase');
+    assert.ok(inbHtml.includes('href="https://staging.tiny-site.example/index.md"'), 'inbox footer /index.md resolves to publicBase');
+    assert.ok(inbHtml.includes('href="https://staging.tiny-site.example/mcp"'), 'inbox footer /mcp resolves to publicBase');
+    assert.ok(inbHtml.includes('href="https://staging.tiny-site.example/#privacy"'), 'inbox footer /#privacy resolves to publicBase');
+    assert.ok(inbHtml.includes('href="/ask/inbox"'), '/ask/inbox link stays same-origin');
+    assert.ok(inbHtml.includes('href="/ask/inbox "'), 'trailing-space /ask/inbox link stays same-origin');
+    assert.ok(inbHtml.includes('href=" /ask/inbox?tab=pending "'), 'whitespace-padded /ask/inbox?query link stays same-origin');
+    assert.ok(inbHtml.includes('href="/ask/inbox/sub"'), '/ask/inbox/* link stays same-origin');
+    assert.ok(inbHtml.includes('href="/media/guide.pdf"'), '/media link stays same-origin');
+    assert.ok(inbHtml.includes('href="/css/tokens.css"'), '/css link stays same-origin');
+    assert.ok(inbHtml.includes('href="/js/site-shell.js"'), '/js link stays same-origin');
+    assert.ok(inbHtml.includes('href="//cdn.tiny-site.example/x"'), 'protocol-relative href stays untouched');
+    assert.ok(inbHtml.includes('href=" //cdn.tiny-site.example/y "'), 'whitespace-padded protocol-relative href stays untouched');
+    assert.ok(inbHtml.includes('href="/\\evil.example/x"'), 'backslash-prefixed href stays untouched');
+    assert.ok(inbHtml.includes('href="https://external.example/docs"'), 'absolute external link stays untouched');
+    assert.ok(inbHtml.includes('<use href="/media/icons.svg#a">'), 'SVG <use href> stays same-origin');
+    assert.ok(inbHtml.includes('<!-- <a href="/#commented">Comment</a> -->'), 'HTML comment stays untouched');
+    assert.ok(inbHtml.includes('<span>href="/#text"</span>'), 'text content stays untouched');
+    assert.ok(inbHtml.includes('<link rel="stylesheet" href="/css/tokens.css?v=1234abcd">'), 'shell CSS stays same-origin');
+    assert.ok(inbHtml.includes('<script src="/js/site-shell.js?v=5678ef01"></script>'), 'shell JS stays same-origin');
+    assert.ok(askHtml.includes('href="/#home"'), 'public /ask keeps root-relative shell links');
+    assert.ok(!askHtml.includes('href="https://staging.tiny-site.example/#home"'), 'public /ask does not rewrite shell links');
 
     // onInboxRequest serves only on inbox listener, never on public listener; getCounts() returns aggregate counts
     assert.equal((await fetch(`${adapterSvc.inboxUrl}/ask/inbox/custom.js`)).status, 200);
