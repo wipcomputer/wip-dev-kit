@@ -29,9 +29,13 @@ In `--http` mode it supports both the `2026-07-28` stateless MCP spec (`server/d
 
 Every `url` an agent gets back is absolute and canonical: the address of the original on the site. Links to other places come back as `original_url`, or with `external: true`.
 
+## Pairing with Ask
+
+Web MCP (`/mcp`) and [Ask](../ask/SKILL.md) (`/ask/mcp`) are intentionally separate servers: hosted Web MCP stays strictly read-only and refuses extra or owner tools, while Ask owns SQLite storage and its isolated owner inbox. Use [Connect MCP](../web/connect-mcp/SKILL.md) to present both capabilities side by side on your site rather than combining the two processes.
+
 ## Static agent surfaces (`agent-surfaces.mjs`)
 
-`server/agent-surfaces.mjs` is pure and deterministic (zero wall-clock timestamps). Copy it into a site's build or run `--build-surfaces <dir>` to generate:
+`server/agent-surfaces.mjs` is pure and deterministic (zero wall-clock timestamps). Pass `agents.mcp = false` (and optionally `agents.apiPath = '/api.json'`) on static-only sites that do not host a live `/mcp` server so `api.json`, `sitemap.md`, and `skills.md` omit `/mcp`. Copy it into a site's build or run `--build-surfaces <dir>` to generate:
 
 - `api.json` (served at `/api`): static JSON discovery document pointing to `/mcp`, `/index.md`, `/sitemap.md`, `/sitemap.xml`, `/llms.txt`, `/skills.md`, `/rss.xml`, optional `/connections.md` and `/data/connections-summary.json`, plus optional `throughLines`, `themes`, `mcp.examples`, sections, data, and skills.
 - `sitemap.md`: compact Markdown index of discovery URLs, optional through-lines, sections, optional themes, and entries (with optional inline theme labels, short outcome summaries, and related links).

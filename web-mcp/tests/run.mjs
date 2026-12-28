@@ -897,6 +897,28 @@ section('Deterministic agent surfaces (agent-surfaces.mjs)');
   check('CLI --build-surfaces strips XML control chars, keeps exact dates, skips year ranges and undated entries', rCli.status === 0 && /Exact &amp; &lt;Date&gt;!/.test(cliRss) && /Body clean/.test(cliRss) && !cliRss.includes('\u000B') && !/Hyphen Range/.test(cliRss) && !/Endash Range/.test(cliRss) && !/No Date/.test(cliRss), rCli.stderr || cliRss);
   fs.rmSync(cliTmp, { recursive: true, force: true });
 
+  const staticOnly = buildAgentSurfaces({
+    name: 'Static Kit Site',
+    baseUrl: 'https://kit.example',
+    entries: [{ id: 'f1', title: 'Feature One', kind: 'feature', date: '2026-06-01', url: 'https://kit.example/#f1', text: 'Demo' }],
+    hasGraph: true,
+    graph: {
+      nodes: [{ id: 'n1', label: 'Node One', kind: 'feature', entry: 'f1' }, { id: 'n2', label: 'Node Two', kind: 'feature' }],
+      edges: [{ s: 'n1', t: 'n2', label: 'links', kind: 'published', src: { entry: 'f1' } }],
+    },
+    agents: { mcp: false, apiPath: '/api.json' },
+  });
+  const staticApi = JSON.parse(staticOnly['api.json']);
+  check('agents.mcp: false omits /mcp from api.json, sitemap.md, skills.md, and connections.md and honors agents.apiPath',
+    staticApi.discovery.api === '/api.json'
+    && !('mcp' in staticApi.discovery)
+    && !('mcp' in staticApi)
+    && !staticOnly['sitemap.md'].includes('/mcp')
+    && staticOnly['sitemap.md'].includes('/api.json')
+    && !staticOnly['skills.md'].includes('\nmcp:')
+    && staticOnly['skills.md'].includes('api: "https://kit.example/api.json"')
+    && !staticOnly['connections.md'].includes('/mcp'));
+
   const llms = formatMcpLlmsSection({
     baseUrl: 'https://test.example/',
     hasGraph: true,

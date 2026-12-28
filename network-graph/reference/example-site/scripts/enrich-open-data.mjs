@@ -21,7 +21,7 @@ const cache = fs.existsSync(cacheFile) ? JSON.parse(fs.readFileSync(cacheFile, '
 cache.deezerSongs ||= {}; cache.deezerArtists ||= {}; cache.mbArtists ||= {};
 const save = () => fs.writeFileSync(cacheFile, JSON.stringify(cache) + '\n');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const UA = 'playlist-insights/0.1 (personal listening stats)';
+const UA = process.env.MUSICBRAINZ_USER_AGENT || 'playlist-insights/0.1 (+https://github.com/wipcomputer/wip-dev-kit; set MUSICBRAINZ_USER_AGENT with your contact URL or email)';
 const norm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').trim();
 const cleanTitle = t => t.replace(/\s*[\(\[][^\)\]]*(mix|edit|remix|version|feat|with|remaster|mixed|rework|dub)[^\)\]]*[\)\]]/gi, '').replace(/\s*[\(\[]feat\.?[^\)\]]*[\)\]]/gi, '').trim();
 async function getJSON(url, headers = {}) {

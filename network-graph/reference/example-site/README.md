@@ -1,6 +1,6 @@
 # Example site files
 
-These files are adapted from the ones that run WIP Computer Network Graph and Playlist Insights on a working site, copied here so the setup guides in `docs/use/` can point to them. The site owner's name, data and examples are replaced with made-up ones: set `OWNER_NAME` in the graph build to your own name. They are wired into that site (its page shell, its styles, its photo viewer), so treat them as a model to adapt, not a package to install. Milestone M1 replaces them with the standalone viewer and build.
+These files are adapted from the ones that run WIP Computer Network Graph and Playlist Insights on a working site, copied here so the setup guides in `docs/use/` can point to them. The site owner's name, data and examples are replaced with made-up ones: set `OWNER_NAME` in the graph build to your own name. They are wired into that site (its page shell, its styles, its photo viewer), so treat them as a model to adapt, not a package to install. For a drop-in standalone viewer, start with [network-graph.js](../../network-graph.js) and [network-graph/SKILL.md](../../SKILL.md).
 
 | File | What it does |
 |---|---|

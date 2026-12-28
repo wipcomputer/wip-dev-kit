@@ -6,7 +6,7 @@
 // hooks: window.SITE_API.viewerShareTarget() (photo-viewer), and on arrival window.SITE_API.openTrack, openPicture, openShared.
 
 // ---- 1. install and resolve (index.html) ----
-    // Highlight to share (wip-wip-kit/highlight-to-share): a footer switch, on by default; while on,
+    // Highlight to share (wip-dev-kit/web/highlight-to-share): a footer switch, on by default; while on,
     // selecting text offers a link to the nearest entry, else its section, else the top of the page.
     if (window.HighlightToShare) window.HighlightToShare.install({
       mark: { src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><path d='M10 13.5a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.2 1.2'/><path d='M14 10.5a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.2-1.2'/></svg>", bg: '#0033FF' },   // a white link in a blue circle, first in the pill: plainly the site's, not the phone's own menu

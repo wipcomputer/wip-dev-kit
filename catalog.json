@@ -1,0 +1,955 @@
+{
+  "schemaVersion": 1,
+  "kit": {
+    "name": "WIP Computer Dev Kit",
+    "tagline": "Things we wanted websites to do. Yours can do them too.",
+    "repoUrl": "https://github.com/wipcomputer/wip-dev-kit",
+    "rawBaseUrl": "https://raw.githubusercontent.com/wipcomputer/wip-dev-kit/main",
+    "showcaseUrl": "https://kit.wip.computer",
+    "license": "MIT",
+    "licenseFile": "LICENSE",
+    "trademarkFile": "TRADEMARK.md",
+    "agentGuide": "SKILL.md",
+    "recipesFile": "RECIPES.md"
+  },
+  "readinessLevels": {
+    "ready-to-use": "Ready to use",
+    "requires-integration": "Requires integration",
+    "requires-server": "Requires a server",
+    "design-spec": "Design specification",
+    "experimental": "Experimental"
+  },
+  "compatibilityStatuses": [
+    "verified",
+    "requires-adaptation",
+    "unsupported",
+    "unknown"
+  ],
+  "features": [
+    {
+      "id": "highlight-to-share",
+      "name": "Highlight to Share",
+      "category": "highlighting-and-notes",
+      "intent": "Let readers select any passage and copy or share a deep link that opens straight to that highlighted text.",
+      "aliases": [
+        "share a quote",
+        "link to selected text",
+        "text fragment sharing",
+        "passage deep link"
+      ],
+      "readiness": "ready-to-use",
+      "runtimeRequirement": "Browser only (static HTML/JS)",
+      "dependencies": "None",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "requires-adaptation",
+        "ssgAstroNext": "requires-adaptation",
+        "wordpress": "requires-adaptation",
+        "routing": "Requires a host resolve(node) and url(target) callback; works with hash or path routes.",
+        "clientNav": "Survives client-side navigation when the host router calls highlight resolution on route changes.",
+        "notes": "Zero dependencies. Avoid passing interactive buttons or hidden prompt folds into resolve(node)."
+      },
+      "hostRequirements": "Section identifiers and a resolve(node) + url(target) function; router scrolls and highlights ?hl= on arrival.",
+      "sourceFiles": [
+        "web/highlight-to-share/highlight-to-share.js"
+      ],
+      "licenseFile": "LICENSE",
+      "agentGuide": "web/highlight-to-share/SKILL.md",
+      "demoPath": "web/highlight-to-share/example.html",
+      "showcaseDemo": {
+        "mode": "inline",
+        "anchor": "feature-highlight-to-share"
+      },
+      "liveExample": "https://parkertoddbrooks.com/#blog",
+      "verification": {
+        "command": "node web/tests/run.mjs",
+        "expected": "Selecting text shows the share pill; opening the generated ?hl= link jumps to and highlights the passage on desktop and mobile."
+      },
+      "related": [
+        "lesa-web-orb",
+        "ask",
+        "ai-disclosure"
+      ],
+      "version": "1.1.0",
+      "acceptanceCriteria": [
+        "Selecting a passage in a content section shows the share pill without covering native copy controls.",
+        "Clicking or tapping the pill copies a deep link (or invokes native share on mobile) carrying the selected words.",
+        "Opening the shared link lands on the section and highlights the exact passage.",
+        "MIT license notice is preserved alongside the copied script."
+      ]
+    },
+    {
+      "id": "lesa-web-orb",
+      "name": "Lēsa Web Orb",
+      "category": "highlighting-and-notes",
+      "intent": "Add a floating 3D crystal orb that turns highlighted passages into link/note/graph actions and offers playful site guide bubbles on tap.",
+      "aliases": [
+        "floating 3d orb",
+        "selection action card",
+        "send a note from selected text",
+        "interactive site guide"
+      ],
+      "readiness": "requires-integration",
+      "runtimeRequirement": "Browser only (optional Ask backend for live note delivery)",
+      "dependencies": "None",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "requires-adaptation",
+        "ssgAstroNext": "requires-adaptation",
+        "wordpress": "requires-adaptation",
+        "routing": "Host supplies resolve(), getGuideLines(), getMoves(), and optional onNoteSubmit() callbacks.",
+        "clientNav": "Survives client-side navigation once mounted on document.body; host updates guide/moves callbacks.",
+        "notes": "Automatically suppresses Highlight to Share's pill while toggled on; honors prefers-reduced-motion."
+      },
+      "hostRequirements": "Selection resolver, guide lines array, and optional onNoteSubmit callback (for Ask or mailto/copy fallback).",
+      "sourceFiles": [
+        "lesa/lesa-orb.js",
+        "lesa/lesa-orb.css"
+      ],
+      "licenseFile": "lesa/LICENSE",
+      "agentGuide": "lesa/SKILL.md",
+      "demoPath": "lesa/demo.html",
+      "showcaseDemo": {
+        "mode": "inline",
+        "anchor": "feature-lesa-web-orb"
+      },
+      "liveExample": "https://parkertoddbrooks.com/#home",
+      "verification": {
+        "command": "node lesa/tests/run.mjs",
+        "expected": "Canvas orb renders with non-zero dimensions; selecting text and tapping opens the frosted action card."
+      },
+      "related": [
+        "highlight-to-share",
+        "ask",
+        "network-graph"
+      ],
+      "version": "1.0.0",
+      "acceptanceCriteria": [
+        "Toggling the orb on renders the animated Canvas 2D crystal and suppresses any separate selection pill.",
+        "Highlighting text and tapping the orb opens the action card quoting the passage.",
+        "Tapping the orb without a selection opens guide bubbles.",
+        "Works on touch and desktop and respects prefers-reduced-motion."
+      ]
+    },
+    {
+      "id": "ask",
+      "name": "Ask (Reader and Agent Inbox)",
+      "category": "highlighting-and-notes",
+      "intent": "Let visitors and AI agents send questions, corrections, or memories with no accounts, returning shareable reply links and routing owner replies through an isolated private inbox.",
+      "aliases": [
+        "reader inbox",
+        "ask me anything",
+        "corrections inbox",
+        "shareable reply links",
+        "ask mcp server"
+      ],
+      "readiness": "requires-server",
+      "runtimeRequirement": "Node 24+ server with built-in node:sqlite and two isolated listeners (public + private owner inbox)",
+      "dependencies": "Node 24+ (zero npm dependencies)",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "requires-adaptation",
+        "ssgAstroNext": "requires-adaptation",
+        "wordpress": "requires-adaptation",
+        "routing": "Reverse proxy routes /ask, /ask/<uuid>, /ask/connect, /ask/mcp, and /ask/api/* to the public loopback listener; /ask/inbox stays strictly on a private listener.",
+        "clientNav": "Served as standalone HTML/JSON/MCP endpoints; optional site-shell.json wraps Ask pages in the host's header and footer.",
+        "notes": "Keep Ask separate from read-only Web MCP by design; pair both in UI using Connect MCP."
+      },
+      "hostRequirements": "Node 24+ runtime, writable owner-only SQLite path, reverse proxy TLS for public listener, and VPN/auth isolation for the owner inbox port.",
+      "sourceFiles": [
+        "ask/server/server.mjs",
+        "ask/server/store.mjs",
+        "ask/server/pages.mjs",
+        "ask/server/mcp.mjs",
+        "ask/server/notify.mjs"
+      ],
+      "licenseFile": "ask/LICENSE",
+      "agentGuide": "ask/SKILL.md",
+      "demoPath": null,
+      "showcaseDemo": {
+        "mode": "walkthrough",
+        "anchor": "feature-ask"
+      },
+      "liveExample": "https://parkertoddbrooks.com/ask",
+      "verification": {
+        "command": "node ask/tests/run.mjs",
+        "expected": "All public intake, shareable UUID reply, MCP tool, owner inbox isolation, and 0600 SQLite permission assertions pass."
+      },
+      "related": [
+        "lesa-web-orb",
+        "connect-mcp",
+        "web-mcp"
+      ],
+      "version": "1.0.0",
+      "acceptanceCriteria": [
+        "Public listener serves /ask, /ask/<uuid>, /ask/connect, and /ask/mcp while never exposing /ask/inbox.",
+        "Owner inbox runs on a separate loopback listener with status filters, reply, pass, unpass, pending, hide, and unhide actions.",
+        "SQLite database and sidecar files enforce 0600 owner-only permissions on POSIX.",
+        "Local invented-data demo runs cleanly via node ask/examples/tiny-site/run-demo.mjs."
+      ]
+    },
+    {
+      "id": "photo-viewer",
+      "name": "∞ Infinite UI: Photo Viewer",
+      "category": "infinite-ui",
+      "intent": "Turn ordinary image links into a full-screen photo and video viewer with single-gallery or whole-site ∞ browsing, captions, light/dark modes, and swipe navigation.",
+      "aliases": [
+        "lightbox",
+        "photo gallery",
+        "fullscreen image viewer",
+        "continuous gallery"
+      ],
+      "readiness": "ready-to-use",
+      "runtimeRequirement": "Browser only (static HTML/CSS/JS)",
+      "dependencies": "None",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "requires-adaptation",
+        "ssgAstroNext": "requires-adaptation",
+        "wordpress": "requires-adaptation",
+        "routing": "Listens for clicks on .pic-link elements and hash changes; pass scoped gallery selectors or storage keys if sharing a page.",
+        "clientNav": "Survives DOM updates via delegated click handling; close viewer on route changes.",
+        "notes": "Designed so an active audio player keeps playing while swiping through photos."
+      },
+      "hostRequirements": "Anchor tags with class=\"pic-link\" and data-gallery attributes pointing to full-size images or videos.",
+      "sourceFiles": [
+        "web/infinite-ui/photo-viewer/photo-viewer.js",
+        "web/infinite-ui/photo-viewer/photo-viewer.css"
+      ],
+      "licenseFile": "LICENSE",
+      "agentGuide": "web/infinite-ui/photo-viewer/SKILL.md",
+      "demoPath": "web/infinite-ui/photo-viewer/demo.html",
+      "showcaseDemo": {
+        "mode": "inline",
+        "anchor": "feature-photo-viewer"
+      },
+      "liveExample": "https://parkertoddbrooks.com/#profile/profile-years/1",
+      "verification": {
+        "command": "node web/tests/run.mjs",
+        "expected": "Clicking a cover opens the viewer, arrow keys step between captions, and Escape closes it on desktop and mobile."
+      },
+      "related": [
+        "gallery-badge",
+        "page-gestures",
+        "aptik-music-player",
+        "player-handoff"
+      ],
+      "version": "1.0.0",
+      "acceptanceCriteria": [
+        "Clicking any .pic-link opens the full-screen viewer showing the full-resolution image and caption.",
+        "Arrow keys and touch swipes step between items; Escape closes the overlay cleanly.",
+        "Light/dark background toggle and ∞ cross-gallery mode work without breaking host styles.",
+        "MIT license notice is preserved."
+      ]
+    },
+    {
+      "id": "page-gestures",
+      "name": "∞ Infinite UI: Page Gestures",
+      "category": "infinite-ui",
+      "intent": "Let readers scroll past the footer into the next page or above the header into the previous page, plus open a swipeable phone navigation menu.",
+      "aliases": [
+        "infinite page scroll",
+        "next page runway",
+        "swipe navigation menu",
+        "continuous reading"
+      ],
+      "readiness": "requires-integration",
+      "runtimeRequirement": "Browser only (multi-section page document)",
+      "dependencies": "None",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "requires-adaptation",
+        "ssgAstroNext": "requires-adaptation",
+        "wordpress": "unsupported",
+        "routing": "Requires multi-page <section data-page=\"...\"> layout and optional [data-gesture-menu] navigation drawer.",
+        "clientNav": "Controls section activation directly; isolate in its own document or coordinate with host router.",
+        "notes": "Yields touch gestures automatically when interacting with a music player or open photo viewer."
+      },
+      "hostRequirements": "Sections marked with data-page, a .nav-toggle button, and a [data-gesture-menu] nav container.",
+      "sourceFiles": [
+        "web/infinite-ui/gestures/gestures.js",
+        "web/infinite-ui/gestures/gestures.css"
+      ],
+      "licenseFile": "LICENSE",
+      "agentGuide": "web/infinite-ui/gestures/SKILL.md",
+      "demoPath": "web/infinite-ui/gestures/demo.html",
+      "showcaseDemo": {
+        "mode": "iframe",
+        "path": "demos/gestures.html",
+        "anchor": "feature-page-gestures"
+      },
+      "liveExample": "https://parkertoddbrooks.com/#home",
+      "verification": {
+        "command": "node web/tests/run.mjs",
+        "expected": "Next/Previous runways advance and return cleanly between data-page sections and toggle the nav menu on desktop and mobile."
+      },
+      "related": [
+        "photo-viewer",
+        "aptik-music-player",
+        "player-handoff"
+      ],
+      "version": "1.0.0",
+      "acceptanceCriteria": [
+        "Scrolling past the bottom runway slides smoothly into the next data-page section.",
+        "Scrolling above the top runway returns to the previous section without fighting pull-to-refresh.",
+        "Swipe menu and .nav-toggle open and close cleanly with Escape and touch gestures."
+      ]
+    },
+    {
+      "id": "player-handoff",
+      "name": "∞ Infinite UI: Player Handoff",
+      "category": "infinite-ui",
+      "intent": "Define the interaction contract keeping one audio element continuous across mini bar, phone pill, full sheet, pop-out window, page turns, and photo viewer.",
+      "aliases": [
+        "continuous audio spec",
+        "player state transitions",
+        "touch ownership contract"
+      ],
+      "readiness": "design-spec",
+      "runtimeRequirement": "Specification only (no standalone code; implemented inside Aptik Music Player)",
+      "dependencies": "None",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "requires-adaptation",
+        "ssgAstroNext": "requires-adaptation",
+        "wordpress": "unknown",
+        "routing": "Applies to any site keeping one audio element alive across views or handing off to a ?popout window.",
+        "clientNav": "Specifies how playback and Media Session controls survive client-side route changes.",
+        "notes": "Read this spec alongside Aptik Music Player when customizing gestures or player chrome."
+      },
+      "hostRequirements": "An audio player implementation (such as Aptik Music Player) and gesture handlers honoring nearPlayer/playerBusy.",
+      "sourceFiles": [
+        "web/infinite-ui/player-handoff/SKILL.md"
+      ],
+      "licenseFile": "LICENSE",
+      "agentGuide": "web/infinite-ui/player-handoff/SKILL.md",
+      "demoPath": null,
+      "showcaseDemo": {
+        "mode": "walkthrough",
+        "anchor": "feature-player-handoff"
+      },
+      "liveExample": "https://parkertoddbrooks.com/#works/works-in-country",
+      "verification": {
+        "command": "node apple/tests/run.mjs",
+        "expected": "Aptik Music Player passes continuous playback, sheet, pop-out, and touch-ownership checks."
+      },
+      "related": [
+        "aptik-music-player",
+        "page-gestures",
+        "photo-viewer"
+      ],
+      "version": "1.0.0",
+      "acceptanceCriteria": [
+        "Single audio element continues uninterrupted across page navigation and photo viewer opens.",
+        "Desktop mini bar, phone pill, full sheet, and ?popout window stay synchronized without restarting playback.",
+        "Swiping the player does not trigger underlying page or menu gestures."
+      ]
+    },
+    {
+      "id": "gallery-badge",
+      "name": "Gallery Badge",
+      "category": "infinite-ui",
+      "intent": "Place a quiet translucent corner badge on cover images that morphs between stacked photos and a play triangle to signal an interactive gallery.",
+      "aliases": [
+        "cover icon",
+        "gallery indicator",
+        "animated photo badge"
+      ],
+      "readiness": "ready-to-use",
+      "runtimeRequirement": "Browser only (static HTML/CSS/JS)",
+      "dependencies": "None",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "requires-adaptation",
+        "ssgAstroNext": "requires-adaptation",
+        "wordpress": "requires-adaptation",
+        "routing": "None; enhances any positioned link or container marked with data-gallery-badge.",
+        "clientNav": "Re-run GalleryBadge.install() after injecting new cover elements.",
+        "notes": "Stays still automatically under prefers-reduced-motion."
+      },
+      "hostRequirements": "Add data-gallery-badge to a relatively positioned cover link or container.",
+      "sourceFiles": [
+        "web/gallery-badge/gallery-badge.js",
+        "web/gallery-badge/gallery-badge.css"
+      ],
+      "licenseFile": "LICENSE",
+      "agentGuide": "web/gallery-badge/SKILL.md",
+      "demoPath": "web/gallery-badge/demo.html",
+      "showcaseDemo": {
+        "mode": "inline",
+        "anchor": "feature-gallery-badge"
+      },
+      "liveExample": "https://parkertoddbrooks.com/#works/works-emerge",
+      "verification": {
+        "command": "node web/tests/run.mjs",
+        "expected": "GalleryBadge.install() mounts the 34px corner badge with two SVG icons on every [data-gallery-badge] cover."
+      },
+      "related": [
+        "photo-viewer"
+      ],
+      "version": "1.0.0",
+      "acceptanceCriteria": [
+        "Each cover marked with data-gallery-badge renders a translucent corner badge without distorting image layout.",
+        "Animation pauses cleanly under prefers-reduced-motion.",
+        "Calling GalleryBadge.install() repeatedly is idempotent."
+      ]
+    },
+    {
+      "id": "type-size",
+      "name": "Type Size",
+      "category": "infinite-ui",
+      "intent": "Scale every font size on a site proportionally from one CSS custom property (--ts, defaulting to 1.06x below 834px).",
+      "aliases": [
+        "responsive typography variable",
+        "font scale slider",
+        "mobile text scaling"
+      ],
+      "readiness": "ready-to-use",
+      "runtimeRequirement": "Browser CSS only (zero JavaScript required)",
+      "dependencies": "None",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "verified",
+        "ssgAstroNext": "verified",
+        "wordpress": "verified",
+        "routing": "None; pure CSS custom property.",
+        "clientNav": "Always active across any navigation model.",
+        "notes": "Works in every web stack because it is plain CSS using calc(Npx * var(--ts, 1))."
+      },
+      "hostRequirements": "Include type-size.css and express font sizes with calc(Npx * var(--ts, 1)).",
+      "sourceFiles": [
+        "web/type-size/type-size.css"
+      ],
+      "licenseFile": "LICENSE",
+      "agentGuide": "web/type-size/SKILL.md",
+      "demoPath": "web/type-size/demo.html",
+      "showcaseDemo": {
+        "mode": "inline",
+        "anchor": "feature-type-size"
+      },
+      "liveExample": "https://parkertoddbrooks.com/",
+      "verification": {
+        "command": "node web/tests/run.mjs",
+        "expected": "Computed root font size resolves to 16px on desktop and 16.96px (1.06x) at mobile widths."
+      },
+      "related": [
+        "photo-viewer",
+        "page-gestures"
+      ],
+      "version": "1.0.0",
+      "acceptanceCriteria": [
+        "Desktop viewports default to --ts: 1 and narrow viewports (<834px) default to --ts: 1.06.",
+        "Changing --ts scales all participating typography proportionally without breaking layout.",
+        "Does not override user browser zoom."
+      ]
+    },
+    {
+      "id": "aptik-music-player",
+      "name": "Aptik Music Player",
+      "category": "music",
+      "intent": "Play albums, DJ mixes, playlists, and hosted audio inside your own website design with a desktop mini bar, phone pill, full sheet, pop-out window, and lock-screen controls.",
+      "aliases": [
+        "web audio player",
+        "album tracklist player",
+        "apple music preview player",
+        "persistent music bar"
+      ],
+      "readiness": "requires-integration",
+      "runtimeRequirement": "Browser only for local/preview tracks (optional MusicKit sign-in remains unverified)",
+      "dependencies": "None",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "requires-adaptation",
+        "ssgAstroNext": "requires-adaptation",
+        "wordpress": "requires-adaptation",
+        "routing": "Appends mini bar and sheet to document.body; pass a unique storagePrefix and optional popoutUrl (?popout).",
+        "clientNav": "Playback continues across hash or client-side page changes as long as the player mount stays alive.",
+        "notes": "Plays 30-second public previews or hosted audio with no account. Optional MusicKit sign-in for full tracks is wired in code but unverified."
+      },
+      "hostRequirements": "CSS theme tokens, album/track JSON data, and AptikLists.render() + AptikPlayer.mount() wiring.",
+      "sourceFiles": [
+        "apple/tools/web-player/player/aptik-player.js",
+        "apple/tools/web-player/player/aptik-player.css",
+        "apple/tools/web-player/player/aptik-lists.js"
+      ],
+      "licenseFile": "apple/LICENSE",
+      "agentGuide": "apple/tools/web-player/SKILL.md",
+      "demoPath": "apple/tools/web-player/examples/one-album/index.html",
+      "showcaseDemo": {
+        "mode": "iframe",
+        "path": "demos/aptik.html",
+        "anchor": "feature-aptik-music-player"
+      },
+      "liveExample": "https://parkertoddbrooks.com/#works/works-in-country",
+      "verification": {
+        "command": "node apple/tests/run.mjs",
+        "expected": "Track playback, mini bar, phone pill, full sheet, pop-out window, and multi-page handoff checks pass."
+      },
+      "related": [
+        "player-handoff",
+        "photo-viewer",
+        "page-gestures",
+        "playlist-insights"
+      ],
+      "version": "1.0.0",
+      "acceptanceCriteria": [
+        "Clicking any track row starts playback and opens the desktop mini bar or phone pill.",
+        "Advancing tracks, seeking, volume/mute, and Media Session metadata work without console errors.",
+        "Player styles inherit the host site's CSS variables and preserve apple/LICENSE."
+      ]
+    },
+    {
+      "id": "network-graph",
+      "name": "Network Graph",
+      "category": "data-and-connections",
+      "intent": "Render a searchable, interactive SVG map connecting people, works, companies, places, photos, and playlists with optional sourced connection proofs.",
+      "aliases": [
+        "connections map",
+        "relationship graph",
+        "credit graph",
+        "interactive knowledge graph"
+      ],
+      "readiness": "requires-integration",
+      "runtimeRequirement": "Browser only (plain JSON records array or prepared graph.json)",
+      "dependencies": "None",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "requires-adaptation",
+        "ssgAstroNext": "requires-adaptation",
+        "wordpress": "requires-adaptation",
+        "routing": "Mounts into a container element; installs keyboard search and resize listeners so isolate or tear down cleanly in SPAs.",
+        "clientNav": "Re-layout or isolate inside a dedicated view when switching routes.",
+        "notes": "Quick path takes a plain JSON array of records; prepared graph.json adds sourced proof links on every edge."
+      },
+      "hostRequirements": "A container element and either a JSON records array or a prepared graph.json dataset.",
+      "sourceFiles": [
+        "network-graph/network-graph.js"
+      ],
+      "licenseFile": "network-graph/LICENSE",
+      "agentGuide": "network-graph/SKILL.md",
+      "demoPath": "network-graph/demo.html",
+      "showcaseDemo": {
+        "mode": "iframe",
+        "path": "demos/network-graph.html",
+        "anchor": "feature-network-graph"
+      },
+      "liveExample": "https://parkertoddbrooks.com/#connections",
+      "verification": {
+        "command": "node network-graph/tests/run.mjs",
+        "expected": "Nodes render, clicking selects neighbors, live search filters nodes, and invalid graph inputs throw cleanly."
+      },
+      "related": [
+        "web-mcp",
+        "lesa-web-orb",
+        "playlist-insights"
+      ],
+      "version": "1.0.0",
+      "acceptanceCriteria": [
+        "Graph renders inside the host container with clickable nodes and live search filtering.",
+        "Invalid or dangling edge targets are rejected rather than silently fabricated.",
+        "Host styles control typography and surface colors; network-graph/LICENSE is preserved."
+      ]
+    },
+    {
+      "id": "playlist-insights",
+      "name": "Playlist Insights",
+      "category": "data-and-connections",
+      "intent": "Turn public Apple Music playlists into an enriched stats dataset (labels, eras, BPM, artist origins) with no API keys, keeping curated taste separate from Replay.",
+      "aliases": [
+        "music playlist stats",
+        "apple music enrichment",
+        "taste vs replay analytics"
+      ],
+      "readiness": "requires-integration",
+      "runtimeRequirement": "Build-time Node 18+ pipeline producing static JSON (tracklists.json and playlist-stats.json)",
+      "dependencies": "Node 18+ (zero npm dependencies; queries public Apple Music, Deezer, and MusicBrainz endpoints)",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "verified",
+        "ssgAstroNext": "verified",
+        "wordpress": "requires-adaptation",
+        "routing": "Build-time data scripts only; any frontend can read the resulting JSON files.",
+        "clientNav": "Not applicable (static JSON outputs).",
+        "notes": "Set MUSICBRAINZ_USER_AGENT with your own contact info before running Step 3."
+      },
+      "hostRequirements": "A list of public Apple Music playlist URLs (curated separated from Replay) and your own MusicBrainz contact User-Agent.",
+      "sourceFiles": [
+        "network-graph/reference/example-site/scripts/fetch-tracklists.mjs",
+        "network-graph/reference/example-site/scripts/enrich-tracklists.mjs",
+        "network-graph/reference/example-site/scripts/enrich-open-data.mjs",
+        "network-graph/reference/example-site/scripts/build-playlist-stats.mjs"
+      ],
+      "licenseFile": "network-graph/LICENSE",
+      "agentGuide": "network-graph/docs/use/playlist-insights.md",
+      "demoPath": null,
+      "showcaseDemo": {
+        "mode": "walkthrough",
+        "anchor": "feature-playlist-insights"
+      },
+      "liveExample": "https://parkertoddbrooks.com/#playlist-insights",
+      "verification": {
+        "command": "node network-graph/tests/run.mjs",
+        "expected": "Pipeline scripts parse and validate cleanly; running all four against your playlist URLs emits tracklists.json and playlist-stats.json."
+      },
+      "related": [
+        "network-graph",
+        "aptik-music-player",
+        "web-mcp"
+      ],
+      "version": "1.0.0",
+      "acceptanceCriteria": [
+        "Curated playlists and Replay playlists stay strictly separated in playlist-stats.json.",
+        "Incomplete public playlist fetches are marked partial rather than guessed.",
+        "MUSICBRAINZ_USER_AGENT uses the site owner's own contact details."
+      ]
+    },
+    {
+      "id": "web-mcp",
+      "name": "Web MCP and Machine-Readable Surfaces",
+      "category": "ai-and-machine-readability",
+      "intent": "Expose a site to AI assistants via a zero-dependency read-only MCP server (stdio or Streamable HTTP) and deterministic static discovery files (api.json, sitemap.md, skills.md, rss.xml, connections.md).",
+      "aliases": [
+        "site mcp server",
+        "agent discovery files",
+        "llms.txt and api.json",
+        "machine readable website"
+      ],
+      "readiness": "requires-server",
+      "runtimeRequirement": "Node 18+ (Node 24 LTS recommended) for live /mcp server; pure build-time script for static discovery surfaces",
+      "dependencies": "Node 18+ (zero npm dependencies)",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "verified",
+        "ssgAstroNext": "verified",
+        "wordpress": "requires-adaptation",
+        "routing": "Static surfaces serve as ordinary files (/api.json or /api, /sitemap.md, /skills.md, /rss.xml, /connections.md); live /mcp proxies to loopback --http.",
+        "clientNav": "Server and static files are independent of client-side routing.",
+        "notes": "Hosted --http mode is strictly read-only and refuses --owner. Keep Ask as a separate server and pair them with Connect MCP."
+      },
+      "hostRequirements": "site.config.json, entries.json (plus optional graph.json); set agents.mcp = false when deploying static surfaces without a live /mcp server.",
+      "sourceFiles": [
+        "web-mcp/server/wip-web-mcp.mjs",
+        "web-mcp/server/core.mjs",
+        "web-mcp/server/http.mjs",
+        "web-mcp/server/agent-surfaces.mjs"
+      ],
+      "licenseFile": "web-mcp/LICENSE",
+      "agentGuide": "web-mcp/SKILL.md",
+      "demoPath": null,
+      "showcaseDemo": {
+        "mode": "walkthrough",
+        "anchor": "feature-web-mcp"
+      },
+      "liveExample": "https://parkertoddbrooks.com/mcp",
+      "verification": {
+        "command": "node web-mcp/tests/run.mjs",
+        "expected": "All stdio, Streamable HTTP, read-only guard, reload, and deterministic static surface assertions pass."
+      },
+      "related": [
+        "connect-mcp",
+        "network-graph",
+        "generated-files",
+        "ask"
+      ],
+      "version": "1.1.0",
+      "acceptanceCriteria": [
+        "wip-web-mcp.mjs --config site.config.json --check passes with zero warnings.",
+        "Generated static surfaces are byte-identical across UTC and local timezones.",
+        "Hosted --http refuses owner tools and returns canonical site URLs on every tool response."
+      ]
+    },
+    {
+      "id": "connect-mcp",
+      "name": "Connect MCP Widget",
+      "category": "ai-and-machine-readability",
+      "intent": "Drop in a monochrome multi-client MCP setup widget with capability picker cards, tabs for seven AI clients, inline copy buttons, and full keyboard navigation.",
+      "aliases": [
+        "mcp connection guide",
+        "connect claude chatgpt gemini grok",
+        "mcp setup tabs"
+      ],
+      "readiness": "ready-to-use",
+      "runtimeRequirement": "Browser only (static HTML/CSS/JS)",
+      "dependencies": "None",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "requires-adaptation",
+        "ssgAstroNext": "requires-adaptation",
+        "wordpress": "requires-adaptation",
+        "routing": "Mounts inside a host container element; optional hash matching (#ask) selects a capability.",
+        "clientNav": "Returns ctrl.destroy() for clean teardown in SPA route transitions.",
+        "notes": "Recommended UI for presenting separate Web MCP (/mcp) and Ask (/ask/mcp) endpoints side by side."
+      },
+      "hostRequirements": "An empty container element and an array of live capabilities ({ id, title, endpoint, mcpName, tools }).",
+      "sourceFiles": [
+        "web/connect-mcp/connect-mcp.js",
+        "web/connect-mcp/connect-mcp.css"
+      ],
+      "licenseFile": "LICENSE",
+      "agentGuide": "web/connect-mcp/SKILL.md",
+      "demoPath": "web/connect-mcp/demo.html",
+      "showcaseDemo": {
+        "mode": "inline",
+        "anchor": "feature-connect-mcp"
+      },
+      "liveExample": "https://parkertoddbrooks.com/ask/connect",
+      "verification": {
+        "command": "node web/tests/run.mjs",
+        "expected": "All 7 client tabs, keyboard arrows, Home, and End, capability switches, copy feedback, and security checks pass on desktop and mobile."
+      },
+      "related": [
+        "web-mcp",
+        "ask",
+        "ai-disclosure"
+      ],
+      "version": "1.0.0",
+      "acceptanceCriteria": [
+        "Only endpoints actually live in the target environment are passed into capabilities.",
+        "Keyboard navigation (ArrowLeft, ArrowRight, Home, End) and inline copy buttons work with fallback prompts.",
+        "No vendor-locked chat deep links or hidden prompt text are rendered."
+      ]
+    },
+    {
+      "id": "ai-disclosure",
+      "name": "AI Disclosure (Click-to-Mount Prompts)",
+      "category": "ai-and-machine-readability",
+      "intent": "Offer copyable 'Use this with your AI' prompts that mount only after an explicit human click, unmount on close or navigation, and fail CI if hidden prompts leak into raw HTML.",
+      "aliases": [
+        "use this on my website button",
+        "click to mount ai prompt",
+        "prompt injection safe disclosure"
+      ],
+      "readiness": "ready-to-use",
+      "runtimeRequirement": "Browser JS for click-to-mount UI + Node CI checker",
+      "dependencies": "None",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "requires-adaptation",
+        "ssgAstroNext": "requires-adaptation",
+        "wordpress": "requires-adaptation",
+        "routing": "Unmounts automatically on hashchange and pagehide; call unmountAll() on SPA route transitions.",
+        "clientNav": "Safe across client-side routing when unmountAll() runs on route exit.",
+        "notes": "Powers every 'Use this on my website' button on kit.wip.computer itself."
+      },
+      "hostRequirements": "Empty <details data-ai-disclosure> or collapsed [data-ai-fold] elements and a prompts/disclosures map passed to AiDisclosure.install().",
+      "sourceFiles": [
+        "web/ai-disclosure/ai-disclosure.js",
+        "web/ai-disclosure/check-ai-disclosures.mjs"
+      ],
+      "licenseFile": "LICENSE",
+      "agentGuide": "web/ai-disclosure/SKILL.md",
+      "demoPath": "web/ai-disclosure/demo.html",
+      "showcaseDemo": {
+        "mode": "inline",
+        "anchor": "feature-ai-disclosure"
+      },
+      "liveExample": "https://parkertoddbrooks.com/#tech/sec-on-this-site",
+      "verification": {
+        "command": "node tests/ai-disclosure.mjs && node web/tests/run.mjs",
+        "expected": "Static HTML contains zero mounted prompt nodes; clicking mounts the prompt and copy button; closing or navigating unmounts cleanly."
+      },
+      "related": [
+        "connect-mcp",
+        "highlight-to-share",
+        "generated-files"
+      ],
+      "version": "1.0.0",
+      "acceptanceCriteria": [
+        "Initial raw HTML contains zero .ai-prompt, .ai-explain, or .fold-body nodes and zero vendor-locked chat URLs.",
+        "Opening a disclosure or fold by click/keyboard mounts only that item's prompt and copy button.",
+        "Closing or switching routes unmounts all mounted nodes cleanly.",
+        "checkAiDisclosures() passes in CI."
+      ]
+    },
+    {
+      "id": "generated-files",
+      "name": "Generated Files Freshness Checker",
+      "category": "ai-and-machine-readability",
+      "intent": "Verify before publishing that every committed generated file (index.md, llms.txt, api.json, sitemap.md, derived JSON) matches a fresh build in a clean temporary directory byte-for-byte.",
+      "aliases": [
+        "stale build check",
+        "deterministic output verifier",
+        "pre-deploy freshness gate"
+      ],
+      "readiness": "ready-to-use",
+      "runtimeRequirement": "Node 22+ build/CI test helper",
+      "dependencies": "Node 22+ (zero npm dependencies)",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "verified",
+        "ssgAstroNext": "verified",
+        "wordpress": "unknown",
+        "routing": "Build/CI script only.",
+        "clientNav": "Not applicable (build-time check).",
+        "notes": "Copies declared inputs into an isolated temp directory and runs your build script so stale generated artifacts fail CI immediately."
+      },
+      "hostRequirements": "A deterministic generator script and explicit lists of input and generated output paths.",
+      "sourceFiles": [
+        "web/generated-files/check-generated.mjs"
+      ],
+      "licenseFile": "LICENSE",
+      "agentGuide": "web/generated-files/README.md",
+      "demoPath": null,
+      "showcaseDemo": {
+        "mode": "walkthrough",
+        "anchor": "feature-generated-files"
+      },
+      "liveExample": "https://parkertoddbrooks.com/index.md",
+      "verification": {
+        "command": "node tests/generated.mjs",
+        "expected": "Matches fresh output byte-for-byte and rejects any drifted generated file."
+      },
+      "related": [
+        "web-mcp",
+        "ai-disclosure"
+      ],
+      "version": "1.0.0",
+      "acceptanceCriteria": [
+        "Freshly generated outputs pass byte-for-byte comparison.",
+        "Modifying any generated file without updating source fails the check.",
+        "Runs cleanly in a temporary directory without mutating tracked files."
+      ]
+    },
+    {
+      "id": "page-dictate",
+      "name": "Page Dictate (Owner-Only Local Tool)",
+      "category": "owner-tools",
+      "intent": "Step through your site's photos, captions, or paragraphs on desktop or phone over local Wi-Fi, dictate edit notes to a local queue, and have your coding agent apply and mark them done.",
+      "aliases": [
+        "voice edit queue",
+        "local review notes",
+        "walkthrough site editor"
+      ],
+      "readiness": "requires-server",
+      "runtimeRequirement": "Local-only Python 3 standard-library server (never deployed publicly)",
+      "dependencies": "Python 3 standard library",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "requires-adaptation",
+        "ssgAstroNext": "requires-adaptation",
+        "wordpress": "unknown",
+        "routing": "Local loopback or --lan owner tool protected by a per-run random token and same-origin checks.",
+        "clientNav": "Not applicable (local admin interface).",
+        "notes": "Never deploy Page Dictate publicly and keep its changes.jsonl queue out of Git."
+      },
+      "hostRequirements": "A small Python adapter returning your site's reviewable items and a gitignored local data directory.",
+      "sourceFiles": [
+        "web/page-dictate/serve.py",
+        "web/page-dictate/page-dictate.html",
+        "web/page-dictate/page-dictate.js"
+      ],
+      "licenseFile": "LICENSE",
+      "agentGuide": "web/page-dictate/SKILL.md",
+      "demoPath": null,
+      "showcaseDemo": {
+        "mode": "walkthrough",
+        "anchor": "feature-page-dictate"
+      },
+      "liveExample": null,
+      "verification": {
+        "command": "python3 web/page-dictate/serve.py --adapter web/page-dictate/example/adapter.py --data /tmp/page-dictate-demo --pending",
+        "expected": "Runs locally with a per-run token, queues dictated notes in changes.jsonl, and lists/closes them via --pending and --done."
+      },
+      "related": [
+        "generated-files"
+      ],
+      "version": "1.0.0",
+      "acceptanceCriteria": [
+        "Runs strictly locally (loopback by default, explicit --lan for local Wi-Fi) and is never deployed publicly.",
+        "Token-gated writes append to a gitignored changes.jsonl queue.",
+        "Coding agent reads --pending notes and marks completed edits with --done."
+      ]
+    }
+  ],
+  "experiments": [
+    {
+      "id": "anthropic-experiments",
+      "name": "Anthropic Experiments",
+      "intent": "Unfinished local experiments exploring Claude session recovery and design-watch helpers (outside the supported web catalog).",
+      "readiness": "experimental",
+      "runtimeRequirement": "Local developer experiment (unverified)",
+      "sourceFiles": [
+        "experiments/anthropic/SKILL.md"
+      ],
+      "licenseFile": "experiments/anthropic/LICENSE",
+      "agentGuide": "experiments/anthropic/SKILL.md",
+      "demoPath": null,
+      "liveExample": null,
+      "version": "0.1.0"
+    }
+  ],
+  "recipes": [
+    {
+      "id": "reader-corrections",
+      "title": "Let readers correct something I wrote",
+      "goal": "Visitors highlight a passage, tap the floating orb, and send a quoted correction or recollection straight into your private inbox with a shareable reply link.",
+      "features": [
+        "highlight-to-share",
+        "lesa-web-orb",
+        "ask"
+      ],
+      "readiness": "requires-server",
+      "guideAnchor": "let-readers-correct-something-i-wrote",
+      "notes": "Highlight to Share handles link copying by default; turning on Lēsa Web Orb suppresses the separate pill and routes highlighted notes into Ask's public submission API.",
+      "verification": "Highlight a sentence with the orb enabled, submit a note, verify a shareable /ask/<uuid> link returns, and reply from the isolated owner inbox."
+    },
+    {
+      "id": "listen-while-browsing",
+      "title": "Let people listen while browsing photographs",
+      "goal": "Keep a record or mix playing continuously as visitors turn pages and open full-screen photo galleries.",
+      "features": [
+        "aptik-music-player",
+        "photo-viewer",
+        "page-gestures",
+        "gallery-badge",
+        "player-handoff"
+      ],
+      "readiness": "requires-integration",
+      "guideAnchor": "let-people-listen-while-browsing-photographs",
+      "notes": "Player Handoff is a design specification (not separate code) describing the touch-ownership and continuity rules implemented in Aptik Music Player and Page Gestures.",
+      "verification": "Start a track in Aptik, open a cover marked by Gallery Badge in Photo Viewer, swipe across photos, close the viewer, and advance to the next section without interrupting audio."
+    },
+    {
+      "id": "ai-answers-and-inbox",
+      "title": "Let AI answer questions about my work",
+      "goal": "Publish deterministic static discovery files alongside a read-only Web MCP server and Network Graph, optionally pairing a separate Ask server side-by-side through Connect MCP.",
+      "features": [
+        "web-mcp",
+        "network-graph",
+        "generated-files",
+        "connect-mcp",
+        "ask"
+      ],
+      "readiness": "requires-server",
+      "guideAnchor": "let-ai-answer-questions-about-my-work",
+      "notes": "Keep Web MCP (/mcp, strictly read-only) and Ask (/ask/mcp, write-capable SQLite inbox) as separate servers by design; Connect MCP presents both cleanly side-by-side.",
+      "verification": "Run wip-web-mcp.mjs --check, verify checkGenerated() passes on static surfaces, and test both capabilities in Connect MCP."
+    },
+    {
+      "id": "phone-walkthrough-edits",
+      "title": "Let me edit my website by walking through it on my phone",
+      "goal": "Review captions, photos, and prose on your phone over local Wi-Fi, dictate edit notes into a local queue, and let your coding agent apply them.",
+      "features": [
+        "page-dictate",
+        "generated-files"
+      ],
+      "readiness": "requires-server",
+      "guideAnchor": "let-me-edit-my-website-by-walking-through-it-on-my-phone",
+      "notes": "Page Dictate is strictly local and owner-only; never deploy serve.py or changes.jsonl to a public web host.",
+      "verification": "Start serve.py locally, submit a test note with the session token, read it via --pending, apply the change, run checkGenerated(), and mark it --done."
+    },
+    {
+      "id": "transferable-site-features",
+      "title": "Let visitors take features from my website",
+      "goal": "Attach click-to-mount 'Use this on my website' buttons to individual features so visitors copy an exact, feature-specific prompt pointing their AI to the source, guide, and acceptance criteria.",
+      "features": [
+        "ai-disclosure",
+        "web-mcp"
+      ],
+      "readiness": "ready-to-use",
+      "guideAnchor": "let-visitors-take-features-from-my-website",
+      "notes": "Keep every prompt out of initial HTML so pages stay safe for crawlers and pass checkAiDisclosures(); mount only on explicit click.",
+      "verification": "Confirm checkAiDisclosures() passes on raw HTML, click a feature button to mount its tailored prompt, copy it, and verify closing unmounts the DOM node."
+    }
+  ]
+}

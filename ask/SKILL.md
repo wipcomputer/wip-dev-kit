@@ -35,6 +35,7 @@ Zero-dependency Node modules under `server/` (`server.mjs`, `store.mjs`, `mcp.mj
 | `/ask/inbox/api/items/<uuid>/reply` | `POST` | Publish or update the owner's reply (`max 8,000 chars`) |
 | `/ask/inbox/api/items/<uuid>/pass` | `POST` | Mark as passed (redacts any reply from public HTML, JSON, and MCP until unpassed) |
 | `/ask/inbox/api/items/<uuid>/unpass` | `POST` | Restore a passed submission (`409` if not currently passed) |
+| `/ask/inbox/api/items/<uuid>/pending` | `POST` | Reset a non-hidden submission back to `pending` |
 | `/ask/inbox/api/items/<uuid>/hide` | `POST` | Remove from public view (`404` on `/ask/<uuid>` and JSON/MCP) |
 | `/ask/inbox/api/items/<uuid>/unhide` | `POST` | Explicitly restore a hidden submission (`409` on reply/pass/unpass while hidden) |
 | `/ask/inbox/api/events?after=<seq>` | `GET`, `HEAD` | Deterministic monotonic event cursor (`schema: "wip.ask.alert.v1"`) |
@@ -42,6 +43,8 @@ Zero-dependency Node modules under `server/` (`server.mjs`, `store.mjs`, `mcp.mj
 | `/healthz` | `GET`, `HEAD` | Inbox listener readiness probe and active SSE subscriber count |
 
 ### MCP tools (`/ask/mcp`)
+
+Ask runs as its own SQLite-backed server alongside the strictly read-only [Web MCP](../web-mcp/SKILL.md) server (`/mcp`). Keep them as separate processes so hosted archive reads never gain write access or database state; use [Connect MCP](../web/connect-mcp/SKILL.md) to present both endpoints side by side in your site's UI.
 
 | Tool | Read-only | Purpose |
 | --- | --- | --- |

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page Gestures Demo · Ferry Press</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../kit/gestures.css">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 17px/1.6 system-ui, -apple-system, sans-serif; color: #1a2c30; background: #f8f5ec; }
+    .demo-bar {
+      position: fixed; top: 0.75rem; right: 0.75rem; z-index: 25;
+      display: flex; gap: 0.5rem; align-items: center;
+    }
+    .nav-toggle {
+      padding: 0.55rem 0.9rem; border-radius: 999px; border: 1px solid rgba(26,44,48,0.22);
+      background: rgba(255,255,255,0.92); color: #1a2c30; font: 600 13px/1 system-ui, sans-serif; cursor: pointer;
+    }
+    nav[data-gesture-menu] {
+      position: fixed; top: 3.4rem; right: 0.75rem; z-index: 24;
+      background: #ffffff; border: 1px solid rgba(26,44,48,0.16); border-radius: 12px;
+      padding: 0.65rem 0.9rem; box-shadow: 0 12px 30px rgba(0,0,0,0.08);
+    }
+    nav[data-gesture-menu] a { color: #1a2c30; text-decoration: none; font-weight: 600; margin: 0 0.4rem; }
+    section[data-page] { min-height: 76vh; padding: 4.5rem 8vw 3rem; }
+    section[data-page="salt"] { background: #f8f5ec; }
+    section[data-page="mist"] { background: #dde9e5; }
+    section[data-page="harbor"] { background: #e8e3d9; }
+    .kicker { font: 600 11px/1.2 ui-monospace, monospace; letter-spacing: 0.1em; text-transform: uppercase; color: #54696d; margin: 0 0 0.5rem; }
+    h1 { font: 400 clamp(28px, 6vw, 52px)/1.08 Georgia, serif; margin: 0 0 1rem; }
+    p { max-width: 38rem; margin: 0 0 1rem; }
+    footer.site { padding: 1.5rem 8vw 2.5rem; font-size: 13px; color: #54696d; }
+  </style>
+</head>
+<body>
+  <div class="demo-bar">
+    <button type="button" class="nav-toggle" aria-controls="gesture-menu" aria-expanded="false">Pages</button>
+  </div>
+  <nav id="gesture-menu" data-gesture-menu>
+    <a href="#salt">Salt Almanac</a> · <a href="#mist">Mist Atlas</a> · <a href="#harbor">Harbor Log</a>
+  </nav>
+  <main>
+    <section data-page="salt">
+      <p class="kicker">Ferry Press · Page 1 of 3</p>
+      <h1>Salt Almanac</h1>
+      <p>Keep scrolling past the bottom of this page (or tap the Next runway arrow below) to slide smoothly into the next chapter without clicking the navigation bar.</p>
+      <p>On a phone, swipe from the edge to open the navigation shelf, or tap Pages above.</p>
+    </section>
+    <section data-page="mist">
+      <p class="kicker">Ferry Press · Page 2 of 3</p>
+      <h1>Mist Atlas</h1>
+      <p>Scroll past the top of this heading to return to Salt Almanac, or keep scrolling down to advance to Harbor Log.</p>
+      <p>Touch gestures yield automatically whenever a visitor interacts with a music player or photo viewer.</p>
+    </section>
+    <section data-page="harbor">
+      <p class="kicker">Ferry Press · Page 3 of 3</p>
+      <h1>Harbor Log</h1>
+      <p>Continuous browsing across static HTML sections with zero framework router required.</p>
+    </section>
+  </main>
+  <footer class="site">Ferry Press standalone Page Gestures demo · WIP Computer Dev Kit (MIT)</footer>
+  <script src="../kit/gestures.js"></script>
+  <script>PageGestures.install();</script>
+</body>
+</html>

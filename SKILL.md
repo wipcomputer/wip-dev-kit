@@ -6,11 +6,20 @@ license: MIT
 
 # WIP Computer Dev Kit
 
-1. Match the requested interaction to the [feature catalog](#feature-catalog). Open the linked source and guide. Distinguish a self-contained component from an example that needs site-specific code.
+1. Read [catalog.json](catalog.json) first to inspect all 16 supported features, readiness tiers, compatibility assumptions, source file paths, verification commands, and 5 cross-feature recipes in one pass (or browse the [feature catalog](#feature-catalog) below and [RECIPES.md](RECIPES.md) for multi-feature combinations).
 2. Use the published implementation directly under the [MIT License](LICENSE). Copy the license with the selected files. Record the upstream revision and paths so the owner can compare updates.
 3. Adapt selectors, routing, content and configuration to the destination project. Use the owner's data and assets. Check [branding](TRADEMARK.md) and third-party dependencies separately.
 4. Run the smallest relevant example first. Test the interaction on the destination, including touch and keyboard behavior where applicable. Report what was exercised and any missing credentials or unverified behavior.
 5. Scope installation to the chosen feature. Editing a site requires no global installer. Starting owner-mode services, enabling hooks, scheduling background jobs and deploying are separate actions.
+
+## Compatibility and environment assumptions
+
+Every feature in [catalog.json](catalog.json) carries explicit compatibility statuses (`verified`, `requires-adaptation`, `unsupported`, `unknown`) instead of guessing:
+
+- **Static HTML sites:** All browser UI components (`Highlight to Share`, `Lēsa Web Orb`, `Photo Viewer`, `Page Gestures`, `Gallery Badge`, `Type Size`, `Aptik Music Player`, `Network Graph`, `Connect MCP`, `AI Disclosure`) are verified on plain static HTML with zero build step and zero runtime dependencies.
+- **React, Vue, Astro, Next.js, and SPAs:** `Type Size` and build/server kits (`Playlist Insights`, `Web MCP`, `Generated Files`) work directly. Browser UI scripts that attach document listeners or overlays require a small mount/unmount adapter tied to your framework lifecycle (`ctrl.destroy()`, `unmountAll()`, or host route hooks) so listeners do not leak across client-side navigation.
+- **WordPress and CMS themes:** `Type Size` works directly; self-contained UI scripts (`Highlight to Share`, `Photo Viewer`, `Gallery Badge`, `Connect MCP`, `AI Disclosure`) require enqueueing the asset and wiring host selectors; `Page Gestures` is unsupported on traditional server-rendered multi-page themes.
+- **Servers vs. static components:** `Ask` (Node 24+ `node:sqlite`), live `Web MCP --http` (Node 18+), and local-only `Page Dictate` (Python 3) require server processes. Keep read-only `Web MCP` and write-capable `Ask` as separate servers and display them side by side with `Connect MCP`.
 
 For changes to the kit itself, keep each module independently usable. Run its checks from that module’s folder and verify relative links from a clean checkout.
 

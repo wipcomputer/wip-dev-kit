@@ -20,7 +20,7 @@ Add an empty container inside your site's existing header and footer layout:
 
 ## Runtime
 
-Pass only the capabilities deployed in the current environment so Dev, Live, and Local never advertise unavailable endpoints:
+Pass only the capabilities deployed in the current environment so Dev, Live, and Local never advertise unavailable endpoints. When a site runs both read-only [Web MCP](../../web-mcp/SKILL.md) (`/mcp`) and write-capable [Ask](../../ask/SKILL.md) (`/ask/mcp`), keep them as separate servers and list both as side-by-side capabilities here:
 
 ```html
 <script>

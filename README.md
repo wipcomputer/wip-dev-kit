@@ -1,31 +1,39 @@
 # WIP Computer Dev Kit
 
-Open-source (MIT) web features built at WIP Computer for [parkertoddbrooks.com](https://parkertoddbrooks.com/), packaged so you can drop any single feature into your own website and keep your own design and content.
+**Things we wanted websites to do. Yours can do them too.**
 
-The visitor-facing web features below run live on [Parker Todd Brooks’s site](https://parkertoddbrooks.com/#tech/sec-on-this-site) (see **On This Site** for the live overview), alongside pre-deploy build checks, a player-handoff design spec, and a local-only owner dictation tool. Everything ships here as plain HTML, CSS, JavaScript, zero-dependency Node modules, or a Python standard-library reference server (unfinished experiments are labeled separately at the bottom). Pick one feature you want, try it live or in its local demo, and point your AI coding assistant at its guide.
+Play a record while you browse photographs. Share a link to the exact sentence you highlighted. Explore the connections between people and their work. Ask a website a question.
 
-[Developer and agent guide](SKILL.md) · [Raw agent guide](https://raw.githubusercontent.com/wipcomputer/wip-dev-kit/main/SKILL.md) · [Download the kit](https://github.com/wipcomputer/wip-dev-kit/archive/refs/heads/main.zip)
+We built these features at WIP Computer for [parkertoddbrooks.com](https://parkertoddbrooks.com/). We are sharing the code, examples, and agent guides under the [MIT License](LICENSE) so you can use any single feature on your own website with your own design and content.
+
+Try a feature. If you like it, give the instructions to your AI coding assistant or take the source code yourself.
+
+[Explore the features (`kit.wip.computer`)](https://kit.wip.computer/) · [Give this to your AI (`SKILL.md`)](SKILL.md) · [Machine-readable catalog (`catalog.json`)](catalog.json) · [Recipes (`RECIPES.md`)](RECIPES.md) · [Raw agent guide](https://raw.githubusercontent.com/wipcomputer/wip-dev-kit/main/SKILL.md) · [Download ZIP](https://github.com/wipcomputer/wip-dev-kit/archive/refs/heads/main.zip)
 
 ## Every feature at a glance
 
-| Feature | What it does | See it live |
-| --- | --- | --- |
-| [Highlight to Share](#highlight-to-share) | Select text and copy a link that opens straight to that passage, highlighted. | [Blog](https://parkertoddbrooks.com/#blog) |
-| [Lēsa Web Orb](#lēsa-web-orb) | Floating 3D orb: highlight text + tap to copy a link, send a note to the owner, or jump to graph connections; tap alone for guide bubbles. | [Home](https://parkertoddbrooks.com/#home) |
-| [Ask](#ask-reader-and-agent-inbox) | Account-free question/note inbox with shareable reply links, AI/MCP intake, and an isolated owner inbox. | [Ask Parker](https://parkertoddbrooks.com/ask) |
-| [∞ Infinite UI: Photo Viewer](#photo-viewer) | Full-screen photo gallery with single-gallery or whole-site ∞ browsing, light/dark themes, captions, and swipes. | [Through the years](https://parkertoddbrooks.com/#profile/profile-years/1) |
-| [∞ Infinite UI: Page Gestures](#page-gestures-infinite-page-scroll-and-swipe-menu) | Scroll past the bottom of a page to slide into the next page, scroll above the top to go back, plus a swipeable phone menu. | [Home](https://parkertoddbrooks.com/#home) |
-| [∞ Infinite UI: Player Handoff](#player-handoff-design-spec) | Interaction spec for switching between mini bar, phone pill, full sheet, pop-out window, and cards without stopping playback. | [Discography](https://parkertoddbrooks.com/#works/works-in-country) |
-| [Gallery Badge](#gallery-badge) | Subtle corner icon on cover photos that morphs between stacked photos and a play triangle to show it opens a gallery. | [Home](https://parkertoddbrooks.com/#home) · [Emerge](https://parkertoddbrooks.com/#works/works-emerge) |
-| [Type Size](#type-size) | One CSS variable (`--ts`) that scales every font size on the site together (1.06x on phones/tablets). | [Any page](https://parkertoddbrooks.com/) |
-| [Aptik Music Player](#aptik-music-player) | Play albums, DJ mixes, playlists, and hosted tracks in your own design across pages and photo swipes. | [In Country](https://parkertoddbrooks.com/#works/works-in-country) · [Playlists](https://parkertoddbrooks.com/#playlists) |
-| [Network Graph](#network-graph) | Searchable SVG map of people, works, places, photos, and playlists with a timeline scrubber (plus sourced connection proofs in prepared site graphs). | [Connections](https://parkertoddbrooks.com/#connections) |
-| [Playlist Insights](#playlist-insights) | Four-script Node pipeline that turns public Apple Music playlists into an enriched stats dataset (taste kept separate from Replay). | [Playlist Insights](https://parkertoddbrooks.com/#playlist-insights) |
-| [Web MCP and Machine-Readable Surfaces](#web-mcp-and-machine-readable-site-surfaces) | Zero-dependency MCP server so AI assistants can search your site and trace graph connections, plus static discovery files (`api.json`, `sitemap.md`, `skills.md`, `rss.xml`, and optional `connections.md`). | [MCP](https://parkertoddbrooks.com/mcp) · [API JSON](https://parkertoddbrooks.com/api) · [Site Markdown](https://parkertoddbrooks.com/index.md) |
-| [Connect MCP Widget](#connect-mcp-widget) | Drop-in multi-client MCP setup guide with tabs and one-click copy buttons for Claude, ChatGPT, Gemini, Grok, VS Code, and CLI agents. | [Ask Connect](https://parkertoddbrooks.com/ask/connect) |
-| [AI Disclosure](#ai-disclosure-click-to-mount-prompts) | Mount "Use this with your AI" notes and copyable prompts only after an explicit click (never hidden in initial HTML), with a CI checker. | [On This Site](https://parkertoddbrooks.com/#tech/sec-on-this-site) |
-| [Generated Files Freshness Checker](#generated-files-freshness-checker) | Pre-deploy Node check verifying generated Markdown, JSON, and discovery files match a fresh build. | [Site Markdown](https://parkertoddbrooks.com/index.md) |
-| [Page Dictate](#page-dictate-owner-only-local-tool) | Local-only admin tool for stepping through items on your site and dictating edit notes to your AI coding agent. | Local owner tool only (never public) |
+Readiness tiers distinguish what adopting each feature actually requires: **Ready to use** (drop-in files), **Requires integration** (wire host data, selectors, or layout), **Requires a server** (Node or local Python process), **Design specification** (written contract, no standalone code), and **Experimental** (unfinished, outside the supported catalog).
+
+| Feature | Readiness | What it does | See it live |
+| --- | --- | --- | --- |
+| [Highlight to Share](#highlight-to-share) | Ready to use | Select text and copy a link that opens straight to that passage, highlighted. | [Blog](https://parkertoddbrooks.com/#blog) |
+| [Lēsa Web Orb](#lēsa-web-orb) | Requires integration | Floating 3D orb: highlight text + tap to copy a link, send a note to the owner, or jump to graph connections; tap alone for guide bubbles. | [Home](https://parkertoddbrooks.com/#home) |
+| [Ask](#ask-reader-and-agent-inbox) | Requires a server | Account-free question/note inbox with shareable reply links, AI/MCP intake, and an isolated owner inbox. | [Ask Parker](https://parkertoddbrooks.com/ask) |
+| [∞ Infinite UI: Photo Viewer](#photo-viewer) | Ready to use | Full-screen photo gallery with single-gallery or whole-site ∞ browsing, light/dark themes, captions, and swipes. | [Through the years](https://parkertoddbrooks.com/#profile/profile-years/1) |
+| [∞ Infinite UI: Page Gestures](#page-gestures-infinite-page-scroll-and-swipe-menu) | Requires integration | Scroll past the bottom of a page to slide into the next page, scroll above the top to go back, plus a swipeable phone menu. | [Home](https://parkertoddbrooks.com/#home) |
+| [∞ Infinite UI: Player Handoff](#player-handoff-design-spec) | Design specification | Interaction spec for switching between mini bar, phone pill, full sheet, pop-out window, and cards without stopping playback. | [Discography](https://parkertoddbrooks.com/#works/works-in-country) |
+| [Gallery Badge](#gallery-badge) | Ready to use | Subtle corner icon on cover photos that morphs between stacked photos and a play triangle to show it opens a gallery. | [Home](https://parkertoddbrooks.com/#home) · [Emerge](https://parkertoddbrooks.com/#works/works-emerge) |
+| [Type Size](#type-size) | Ready to use | One CSS variable (`--ts`) that scales every font size on the site together (1.06x on phones/tablets). | [Any page](https://parkertoddbrooks.com/) |
+| [Aptik Music Player](#aptik-music-player) | Requires integration | Play albums, DJ mixes, playlists, and hosted tracks in your own design across pages and photo swipes. | [In Country](https://parkertoddbrooks.com/#works/works-in-country) · [Playlists](https://parkertoddbrooks.com/#playlists) |
+| [Network Graph](#network-graph) | Requires integration | Searchable SVG map of people, works, places, photos, and playlists with a timeline scrubber (plus sourced connection proofs in prepared site graphs). | [Connections](https://parkertoddbrooks.com/#connections) |
+| [Playlist Insights](#playlist-insights) | Requires integration | Four-script Node pipeline that turns public Apple Music playlists into an enriched stats dataset (taste kept separate from Replay). | [Playlist Insights](https://parkertoddbrooks.com/#playlist-insights) |
+| [Web MCP and Machine-Readable Surfaces](#web-mcp-and-machine-readable-site-surfaces) | Requires a server | Zero-dependency read-only MCP server so AI assistants can search your site and trace graph connections, plus static discovery files (`api.json`, `sitemap.md`, `skills.md`, `rss.xml`, and optional `connections.md`). | [MCP](https://parkertoddbrooks.com/mcp) · [API JSON](https://parkertoddbrooks.com/api) · [Site Markdown](https://parkertoddbrooks.com/index.md) |
+| [Connect MCP Widget](#connect-mcp-widget) | Ready to use | Drop-in multi-client MCP setup guide with tabs and one-click copy buttons for Claude, ChatGPT, Gemini, Grok, VS Code, and CLI agents (pairs Web MCP and Ask side by side). | [Ask Connect](https://parkertoddbrooks.com/ask/connect) |
+| [AI Disclosure](#ai-disclosure-click-to-mount-prompts) | Ready to use | Mount "Use this with your AI" notes and copyable prompts only after an explicit click (never hidden in initial HTML), with a CI checker. | [On This Site](https://parkertoddbrooks.com/#tech/sec-on-this-site) |
+| [Generated Files Freshness Checker](#generated-files-freshness-checker) | Ready to use | Pre-deploy Node check verifying generated Markdown, JSON, and discovery files match a fresh build. | [Site Markdown](https://parkertoddbrooks.com/index.md) |
+| [Page Dictate](#page-dictate-owner-only-local-tool) | Requires a server | Local-only admin tool for stepping through items on your site and dictating edit notes to your AI coding agent. | Local owner tool only (never public) |
+
+Looking to combine features (for example Highlight to Share + Lēsa + Ask for reader corrections, or Aptik + Photo Viewer + Page Gestures for continuous listening while browsing photos)? See [RECIPES.md](RECIPES.md). For one-read agent discovery, see [catalog.json](catalog.json).
 
 ---
 
