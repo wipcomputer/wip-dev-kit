@@ -11,7 +11,7 @@ A small MCP server. Your coding agent sets it up from one config file in your si
 - Small zero-dependency Node modules (`Node >=18`; recommended Node 24 LTS for hosted servers, tested on Node 22+).
 - Supports **stdio** and **read-only Streamable HTTP** (`--http`, supporting both `2026-07-28` stateless `server/discover` and `2025-11-25` / `2025-06-18` / `2025-03-26` `initialize`).
 - Read-only by default. `--http` hard-refuses `--owner` and JS module loaders (`entries.module` / `graph.module`).
-- Generates deterministic static agent discovery files (`api.json`, `sitemap.md`, `skills.md`, `rss.xml`, `entries.json`) with zero wall-clock timestamps.
+- Generates deterministic static agent discovery files (`api.json`, `sitemap.md`, `skills.md`, `rss.xml`, `entries.json`, plus optional `connections.md` and `data/connections-summary.json`) with zero wall-clock timestamps.
 - The graph part is optional. Without a graph you still get search, read and links.
 
 ## Server modules

@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
-import { createState, handle, loadConfig, log } from './core.mjs';
+import { createState, handle, loadConfig, log, plainGraphForSurfaces } from './core.mjs';
 
 function parseArgs(argv) {
   const o = {
@@ -101,10 +101,16 @@ async function main() {
       baseUrl: cfg.baseUrl,
       entries: state.site.entries.map(({ graphPeople, fields, ...e }) => ({ ...e, ...(fields || {}) })),
       hasGraph: !!state.site.graph,
+      graph: plainGraphForSurfaces(state.site),
       agents: cfg.agents,
     });
     for (const [name, content] of Object.entries(files)) {
-      fs.writeFileSync(path.join(outDir, name), content);
+      const dest = path.join(outDir, name);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, content);
+    }
+    for (const optional of ['connections.md', 'data/connections-summary.json']) {
+      if (!(optional in files)) fs.rmSync(path.join(outDir, optional), { force: true });
     }
     process.stdout.write(`Wrote ${Object.keys(files).join(', ')} to ${outDir}\n`);
     process.exit(0);

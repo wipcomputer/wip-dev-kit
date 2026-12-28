@@ -5,6 +5,52 @@
   "entries": { "file": "entries.json" },
   "graph": { "file": "graph.json" },
   "agents": {
+    "throughLines": [
+      {
+        "id": "sound-and-tools",
+        "title": "Harbor recordings to live software",
+        "summary": "Field recordings and coastal touring with The Paper Lanterns fed directly into writing, film scoring, and the Lantern setlist app.",
+        "themes": ["music", "software"],
+        "entries": [
+          { "label": "Harbor Lights (EP)", "url": "/notes/harbor-lights-ep" },
+          { "label": "Notes on Tide Tables", "url": "/notes/notes-on-tide-tables" },
+          { "label": "Lantern: a setlist app", "url": "/notes/lantern-setlist-app" }
+        ]
+      }
+    ],
+    "themes": [
+      { "id": "music", "label": "Music & Sound", "description": "Records, coastal tours, and film scores." },
+      { "id": "software", "label": "Small Software", "description": "Practical tools built out of touring and studio work." },
+      { "id": "craft", "label": "Ceramics & Craft", "description": "Glaze studies and kiln diaries from Port Ellery." }
+    ],
+    "entryAnnotations": {
+      "harbor-lights-ep": {
+        "summary": "Four-song EP recorded with Otto Linden at Low Tide Studio in Port Ellery.",
+        "themes": ["music"],
+        "related": [{ "label": "Notes on Tide Tables", "url": "/notes/notes-on-tide-tables" }]
+      },
+      "lantern-setlist-app": {
+        "summary": "Phone setlist utility built with Rosa Imbert after the winter tour.",
+        "themes": ["music", "software"],
+        "related": [{ "label": "The Paper Lanterns: Winter Tour", "url": "/notes/paper-lanterns-winter-tour" }]
+      },
+      "glaze-study-4": {
+        "summary": "Twelve ceramic glaze test tiles fired at the Port Ellery harbor workshop.",
+        "themes": ["craft"]
+      }
+    },
+    "mcpExamples": [
+      {
+        "label": "Trace collaborators across records and writing",
+        "tool": "connection",
+        "arguments": { "a": "Otto Linden", "b": "Juniper Vale" }
+      },
+      {
+        "label": "List every work tied to Port Ellery",
+        "tool": "related",
+        "arguments": { "name_or_id": "Port Ellery" }
+      }
+    ],
     "sections": [
       { "label": "Notes", "url": "/notes/", "description": "Records, essays, ceramics and software notes." }
     ],
