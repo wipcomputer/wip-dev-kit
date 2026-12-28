@@ -15,57 +15,74 @@
   <link rel="stylesheet" href="site.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="#top">WIP Computer Dev Kit</a>
+  <header class="site-header" id="site-header">
+    <div class="site-header__inner">
+      <a class="site-header__brand" href="#top" aria-label="WIP Computer Dev Kit home">
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12,2 20.66,7 20.66,17 12,22 3.34,17 3.34,7"/>
+          <polygon points="12,6.4 16.85,14.8 7.15,14.8"/>
+          <path d="M12 2v4.4M20.66 7 12 6.4M20.66 7l-3.81 7.8M20.66 17l-3.81-2.2M12 22l4.85-7.2M12 22l-4.85-7.2M3.34 17l3.81-2.2M3.34 7l3.81 7.8M3.34 7 12 6.4"/>
+        </svg>
+        <span class="site-header__wordmark">WORK IN PROGRESS</span>
+        <span class="site-header__sub">Dev Kit</span>
+      </a>
       <nav class="topnav" aria-label="Primary">
         <a href="#features">Features</a>
         <a href="#three-websites">Three Websites</a>
         <a href="#recipes">Recipes</a>
         <a href="#for-agents">For Agents</a>
-        <a href="https://github.com/wipcomputer/wip-dev-kit" target="_blank" rel="noopener">GitHub</a>
       </nav>
+      <a class="btn btn-primary btn--sm header-cta" href="https://github.com/wipcomputer/wip-dev-kit" target="_blank" rel="noopener">
+        GitHub
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
+      </a>
     </div>
   </header>
 
   <main id="top">
     <section class="hero">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <p class="eyebrow">Open source · MIT License · Zero-dependency modules</p>
-          <h1>Things we wanted websites to do. Yours can do them too.</h1>
-          <p class="lede">Play a record while you browse photographs. Share a link to the exact sentence you highlighted. Explore the connections between people and their work. Ask a website a question.</p>
-          <p class="sublede">We built these features for <a href="https://parkertoddbrooks.com/" target="_blank" rel="noopener">parkertoddbrooks.com</a>. We are sharing the code, working examples, and agent guides so you can add any single feature to your own website with your own design and content.</p>
-          <div class="hero-actions">
-            <a class="btn btn-primary" href="#features">Explore the features</a>
-            <div class="ai-use hero-ai" data-ai-fold="whole-kit">
-              <button type="button" class="btn btn-secondary fold-toggle" aria-expanded="false">Give this to your AI</button>
-            </div>
-            <a class="btn btn-ghost" href="SKILL.md">Developer documentation</a>
+      <div class="hero-sky" aria-hidden="true"></div>
+      <div class="shell hero-inner">
+        <p class="hero-kicker">WIP Computer Dev Kit · Open Source · MIT</p>
+        <h1 class="hero__title">
+          <span class="hero__line">Things we wanted websites to do.</span>
+          <span class="hero__line hero__line--em"><em>Yours can do them too.</em></span>
+        </h1>
+        <p class="hero__sub">
+          Play a record while you browse photographs. Share a link to the exact sentence you highlighted. Explore the connections between people and their work. Ask a website a question.
+        </p>
+        <p class="hero__note">
+          Built at WIP Computer for <a class="inline-accent" href="https://parkertoddbrooks.com/" target="_blank" rel="noopener">parkertoddbrooks.com</a>. Try any feature below, then copy its prompt for your AI or take the MIT source directly into your own design.
+        </p>
+        <div class="hero__ctas">
+          <a class="btn btn-primary" href="#features">Explore the features</a>
+          <div class="ai-use hero-ai" data-ai-fold="whole-kit">
+            <button type="button" class="link-btn fold-toggle" aria-expanded="false">Give this to your AI</button>
           </div>
+          <a class="link" href="SKILL.md">Developer documentation →</a>
         </div>
 
         <aside class="hero-trial" aria-label="Try Highlight to Share right now">
           <div class="trial-head">
-            <span class="trial-label">Try it right now · Highlight to Share</span>
-            <span class="pill pill-ready">Ready to use</span>
+            <span class="status-tag"><span class="dot dot-ready" aria-hidden="true"></span>Live trial · Highlight to Share</span>
+            <span class="trial-meta">Zero dependencies · MIT</span>
           </div>
           <p class="trial-hint">Select any sentence below. Then copy the link that appears.</p>
           <blockquote id="hero-passage" class="passage" data-hts-passage data-hts-label="Ferry Press Opening">
             The tide has covered the steps. Only the top rail is visible.
           </blockquote>
-          <p class="trial-foot">No dependencies · MIT · Running the real <code>highlight-to-share.js</code> right here.</p>
+          <p class="trial-foot">Running the real <code>highlight-to-share.js</code> right here on pure HTML.</p>
         </aside>
       </div>
     </section>
 
     <section id="features" class="section">
-      <div class="container">
+      <div class="shell--wide">
         <div class="section-head">
-          <div>
+          <div class="section-head__copy">
             <p class="eyebrow">16 Supported Features</p>
             <h2>Try each feature. Take only what you want.</h2>
-            <p class="section-desc">Every card below answers five questions: what it does, how to try it, how to take it, how your AI can implement it, and how you will know it works.</p>
+            <p class="section-desc">Every card answers five questions: what it does, how to try it, how to take it, how your AI can implement it, and how you will know it works.</p>
           </div>
           <div class="filter-bar" role="group" aria-label="Filter features by readiness" id="readiness-filters"></div>
         </div>
@@ -75,13 +92,13 @@
       </div>
     </section>
 
-    <section id="three-websites" class="section section-alt">
-      <div class="container">
+    <section id="three-websites" class="section">
+      <div class="shell--wide">
         <div class="section-head">
-          <div>
+          <div class="section-head__copy">
             <p class="eyebrow">Portability Proof</p>
             <h2>Same features, three radically different websites.</h2>
-            <p class="section-desc">You never inherit our visual identity when you adopt a feature. Switch between a dark monochrome photographer portfolio, a warm vinyl musician page, and a cream broadsheet newspaper running the exact same Dev Kit modules.</p>
+            <p class="section-desc">Adopting a feature never imposes our visual style. Switch between a darkroom photographer portfolio, a warm vinyl musician page, and a cream broadsheet newspaper running the exact same Dev Kit modules.</p>
           </div>
         </div>
         <div class="theme-switcher">
@@ -102,7 +119,7 @@
           <div id="theme-stage" class="theme-stage" role="tabpanel" aria-labelledby="tab-photographer">
             <div class="stage-bar">
               <span id="stage-caption">Nora Vance · Monochrome Field Studies</span>
-              <a id="stage-open" href="themes/photographer.html" target="_blank" rel="noopener">Open full page</a>
+              <a id="stage-open" href="themes/photographer.html" target="_blank" rel="noopener">Open full page ↗</a>
             </div>
             <iframe id="theme-frame" title="Themed website example" src="themes/photographer.html" loading="lazy"></iframe>
           </div>
@@ -111,26 +128,26 @@
     </section>
 
     <section id="recipes" class="section">
-      <div class="container">
+      <div class="shell--wide">
         <div class="section-head">
-          <div>
+          <div class="section-head__copy">
             <p class="eyebrow">Cross-Feature Combinations</p>
             <h2>Recipes: how components work together.</h2>
-            <p class="section-desc">Each module works alone, and several combine cleanly without adopting a monolithic framework. Open any recipe prompt to send the full multi-component plan to your AI.</p>
+            <p class="section-desc">Each module works on its own, and several combine cleanly without adopting a framework. Open any recipe prompt to send the multi-component plan to your AI.</p>
           </div>
-          <a class="btn btn-ghost" href="RECIPES.md">Read RECIPES.md</a>
+          <a class="link" href="RECIPES.md">Read RECIPES.md →</a>
         </div>
         <div id="recipe-grid" class="recipe-grid"></div>
       </div>
     </section>
 
-    <section id="for-agents" class="section section-alt">
-      <div class="container">
+    <section id="for-agents" class="section">
+      <div class="shell--wide">
         <div class="section-head">
-          <div>
+          <div class="section-head__copy">
             <p class="eyebrow">Built for Agents and Crawlers</p>
             <h2>Machine-readable in one read.</h2>
-            <p class="section-desc">This showcase site publishes its own static discovery files generated with the kit's own <code>agent-surfaces.mjs</code> (static-only mode, zero false MCP claims).</p>
+            <p class="section-desc">This site publishes static discovery files built with the kit's own <code>agent-surfaces.mjs</code> in static-only mode (no fake MCP claims).</p>
           </div>
         </div>
         <div class="agent-links">
@@ -141,7 +158,7 @@
           <a href="api.json"><strong>api.json</strong><span>Static discovery JSON document</span></a>
           <a href="sitemap.md"><strong>sitemap.md</strong><span>Markdown discovery index with themes and through-lines</span></a>
           <a href="connections.md"><strong>connections.md</strong><span>Feature-to-recipe connection graph summary</span></a>
-          <a href="index.md"><strong>index.md</strong><span>Complete kit showcase in one Markdown document</span></a>
+          <a href="index.md"><strong>index.md</strong><span>Complete showcase in one Markdown document</span></a>
         </div>
         <details class="footnote-ai" data-ai-disclosure="agent-index">
           <summary>Use this catalog with your AI</summary>
@@ -151,15 +168,48 @@
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-inner">
-      <div>
-        <p class="footer-brand">WIP Computer Dev Kit</p>
-        <p class="footer-note">Code and docs are MIT licensed (<a href="LICENSE">LICENSE</a>). Keep your own branding per <a href="TRADEMARK.md">TRADEMARK.md</a>. Unfinished experiments (<a href="https://github.com/wipcomputer/wip-dev-kit/blob/main/experiments/anthropic/SKILL.md" target="_blank" rel="noopener">Anthropic experiments</a>) remain separate from the 16 supported features.</p>
+    <div class="site-footer__inner">
+      <div class="site-footer__cols">
+        <div class="site-footer__brand-col">
+          <a class="site-footer__brand-name" href="https://wip.computer/" target="_blank" rel="noopener">WIP Computer, Inc.</a>
+          <div class="site-footer__brand-tag">Learning Dreaming Machines</div>
+          <div class="site-footer__brand-tag">Made in California.</div>
+        </div>
+        <div class="site-footer__col">
+          <div class="site-footer__col-title">Dev Kit</div>
+          <ul>
+            <li><a href="#features">Explore features</a></li>
+            <li><a href="#three-websites">Three websites</a></li>
+            <li><a href="#recipes">Recipes</a></li>
+            <li><a href="https://github.com/wipcomputer/wip-dev-kit" target="_blank" rel="noopener">GitHub repository</a></li>
+          </ul>
+        </div>
+        <div class="site-footer__col">
+          <div class="site-footer__col-title">For Agents</div>
+          <ul>
+            <li><a href="catalog.json">catalog.json</a></li>
+            <li><a href="SKILL.md">SKILL.md</a></li>
+            <li><a href="llms.txt">llms.txt</a></li>
+            <li><a href="api.json">api.json</a></li>
+          </ul>
+        </div>
+        <div class="site-footer__col">
+          <div class="site-footer__col-title">WIP Computer</div>
+          <ul>
+            <li><a href="https://wip.computer/" target="_blank" rel="noopener">wip.computer</a></li>
+            <li><a href="https://wip.computer/login?next=/demo" target="_blank" rel="noopener">Demo Kaleidoscope</a></li>
+            <li><a href="https://parkertoddbrooks.com/#tech/sec-on-this-site" target="_blank" rel="noopener">Live on parkertoddbrooks.com</a></li>
+            <li><a href="https://github.com/wipcomputer/wip-dev-kit/blob/main/experiments/anthropic/SKILL.md" target="_blank" rel="noopener">Experiments (separate)</a></li>
+          </ul>
+        </div>
       </div>
-      <div class="footer-links">
-        <a href="https://github.com/wipcomputer/wip-dev-kit" target="_blank" rel="noopener">GitHub Repo</a>
-        <a href="https://parkertoddbrooks.com/#tech/sec-on-this-site" target="_blank" rel="noopener">Live on parkertoddbrooks.com</a>
-        <a href="https://wip.computer" target="_blank" rel="noopener">wip.computer</a>
+      <div class="site-footer__bottom">
+        <span>MIT License (<a href="LICENSE">LICENSE</a>) · Keep your own branding (<a href="TRADEMARK.md">TRADEMARK.md</a>)</span>
+        <div class="right">
+          <a href="index.md">Markdown</a>
+          <a href="sitemap.md">Sitemap</a>
+          <a href="rss.xml">RSS</a>
+        </div>
       </div>
     </div>
   </footer>
