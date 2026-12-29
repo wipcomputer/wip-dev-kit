@@ -859,6 +859,71 @@
         "Token-gated writes append to a gitignored changes.jsonl queue.",
         "Coding agent reads --pending notes and marks completed edits with --done."
       ]
+    },
+    {
+      "id": "barbary",
+      "name": "Barbary",
+      "category": "connections",
+      "intent": "Put a private, zero-password Barbary behind your website over Tailscale (isolated sidecar Door + chat lounge + read-only Room MCP), ship an installable Switchboard visitor agent skill (/switch and /switch/SKILL.md + probe.mjs, with /switchboard alias) and public Foundry build shop (/foundry and /build.md, no access required), and self-host an Exchange directory on a dedicated hub (role: 'hub') or standalone tracker (public browsing by default or private members-only mode via exchangeVisibility: 'private') with per-Barbary Lantern/Lightship/Lighthouse age badges, challenge-based Proof-of-Room verification, and self-reported heartbeats.",
+      "aliases": [
+        "backroom tracker",
+        "private tailnet room",
+        "hotline bbs directory",
+        "word of mouth web ring",
+        "barbary",
+        "barbarys"
+      ],
+      "readiness": "requires-server",
+      "runtimeRequirement": "Node 24+ server with built-in node:sqlite and three isolated listeners (public porch, Unix-socket guest Door behind isolated tailscale serve, isolated owner-socket or loopback admin console)",
+      "dependencies": "Node 24+ (zero npm dependencies; no Go binaries in v0)",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "requires-adaptation",
+        "ssgAstroNext": "requires-adaptation",
+        "wordpress": "requires-adaptation",
+        "routing": "Public reverse proxy routes /, discovery files, and minimal bearer-only POST /api/heartbeat; isolated tailscale serve sidecar proxies to guestSocketPath; /admin binds to an owner-only Unix socket (ownerSocketPath, or optional loopback admin proxy) requiring ownerLogins.",
+        "clientNav": "Standalone HTML, Markdown, JSON, SSE, and Streamable HTTP MCP endpoints.",
+        "notes": "Pair with Ask Kit as a separate status-only knock server (never store invite links or secrets in Ask). Deliver single-use invites out-of-band and confirm each member login explicitly."
+      },
+      "hostRequirements": "Node 24+ runtime, writable owner-only SQLite path (0600), dedicated Tailscale sidecar node identity with MagicDNS enabled, and owner-only Unix domain socket (0600 in 0700 dir).",
+      "sourceFiles": [
+        "barbary/door/auth.mjs",
+        "barbary/door/sidecar.md",
+        "barbary/server/store.mjs",
+        "barbary/server/ssrf.mjs",
+        "barbary/server/surfaces.mjs",
+        "barbary/server/mcp.mjs",
+        "barbary/server/pages.mjs",
+        "barbary/server/server.mjs",
+        "barbary/switchboard/SKILL.md",
+        "barbary/switchboard/probe.mjs"
+      ],
+      "licenseFile": "barbary/LICENSE",
+      "agentGuide": "barbary/SKILL.md",
+      "demoPath": null,
+      "showcaseDemo": {
+        "mode": "walkthrough",
+        "anchor": "feature-barbary"
+      },
+      "liveExample": null,
+      "verification": {
+        "command": "node barbary/tests/run.mjs",
+        "expected": "PASS barbary"
+      },
+      "related": [
+        "ask",
+        "web-mcp",
+        "connect-mcp",
+        "ai-disclosure",
+        "generated-files"
+      ],
+      "version": "0.1.0",
+      "acceptanceCriteria": [
+        "Guest listener binds to an owner-only Unix socket (0600 in 0700 dir), fails closed 403 on missing or unconfirmed identity, and never exposes /admin or /owner.",
+        "Proof-of-Room verification enforces a 15-minute member-bound challenge, same-origin askUrl/askMcpUrl, zero redirects, full IPv4/IPv6 checks, pinned-IP TLS SNI verification, and a 32 KB cap.",
+        "Heartbeat credentials are stored as SHA-256 digests only, accepted on minimal public POST /api/heartbeat, and invalidated immediately on rotation, delist, removal, or member revocation.",
+        "Revoking a member immediately closes active SSE streams and returns 403 on subsequent HTTP and MCP calls."
+      ]
     }
   ],
   "experiments": [
@@ -950,6 +1015,22 @@
       "guideAnchor": "let-visitors-take-features-from-my-website",
       "notes": "Keep every prompt out of initial HTML so pages stay safe for crawlers and pass checkAiDisclosures(); mount only on explicit click.",
       "verification": "Confirm checkAiDisclosures() passes on raw HTML, click a feature button to mount its tailored prompt, copy it, and verify closing unmounts the DOM node."
+    },
+    {
+      "id": "barbary-bbs-network",
+      "title": "Host a Barbary Room behind your website",
+      "goal": "Add a zero-password Barbary (2-domain role: 'hub' + role: 'room' with hubUrl, or single-host), installable Switchboard visitor agent skill (/switch, /switch/SKILL.md, probe.mjs, plus /switchboard alias), public or private Exchange directory (/exchange, per-Barbary Lantern, Lightship, Lighthouse age badges), and public Foundry build shop (/foundry and /build.md) behind an isolated Tailscale Serve sidecar, paired with status-only Ask knocks, public discovery Markdown, Connect MCP tabs, and click-to-mount AI prompts.",
+      "features": [
+        "barbary",
+        "ask",
+        "web-mcp",
+        "connect-mcp",
+        "ai-disclosure"
+      ],
+      "readiness": "requires-server",
+      "guideAnchor": "host-a-barbary-room-behind-your-website",
+      "notes": "Keep Ask replies strictly status-only (never put invite links or secrets in Ask), confirm each member's Tailscale-User-Login explicitly on the owner console, and keep guest traffic on a dedicated sidecar node.",
+      "verification": "Run node barbary/tests/run.mjs and verify PASS barbary, including Unix-socket permissions, SSRF blocks, SSE revocation, and checkAiDisclosures()."
     }
   ]
 }

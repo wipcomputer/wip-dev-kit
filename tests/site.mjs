@@ -154,7 +154,7 @@ try {
       const sectionOrder = await page.ev(`[...document.querySelectorAll('main > section')].map(s => s.id)`);
       assert.deepEqual(sectionOrder, ['intro', 'three-websites', 'features', 'recipes', 'for-developers']);
 
-      // Initial state: 16 features in DOM (1 visible at a time), 6 goal tabs, 5 recipes, 16 developer rows, zero mounted prompts
+      // Initial state: 17 features in DOM (1 visible at a time), 6 goal tabs, 6 recipes, 17 developer rows, zero mounted prompts
       const init = await page.ev(`(() => ({
         features: document.querySelectorAll('.feature-stage').length,
         visibleFeatures: [...document.querySelectorAll('.feature-stage')].filter(c => !c.hidden && getComputedStyle(c).display !== 'none').length,
@@ -168,12 +168,12 @@ try {
         aptikTracks: document.querySelectorAll('#showcase-aptik-albums .ce-tracks li').length,
       }))()`);
       assert.deepEqual(init, {
-        features: 16,
+        features: 17,
         visibleFeatures: 1,
         goalTabs: 6,
-        recipes: 5,
-        devRows: 16,
-        triggers: 22, // 1 hero + 16 features + 5 recipes
+        recipes: 6,
+        devRows: 17,
+        triggers: 24, // 1 hero + 17 features + 6 recipes
         expanded: 0,
         mounted: 0,
         badges: 3, // 3 plates in gallery-badge panel
@@ -267,7 +267,7 @@ try {
         visibleAttr: [...document.querySelectorAll('.dev-row')].filter(r => !r.hidden).length,
         visibleRendered: [...document.querySelectorAll('.dev-row')].filter(r => getComputedStyle(r).display !== 'none' && r.getBoundingClientRect().height > 0).length,
       })`);
-      assert.deepEqual(filtered, { visibleAttr: 3, visibleRendered: 3 });
+      assert.deepEqual(filtered, { visibleAttr: 4, visibleRendered: 4 });
       await page.ev(`document.querySelector('.filter-btn[data-filter="all"]').click()`);
 
       // Keyboard open + close on a recipe prompt

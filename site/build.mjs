@@ -284,7 +284,7 @@ export function buildShowcase({ outDir = path.join(SITE_DIR, 'dist'), baseUrl = 
     '',
     `Repository: ${catalog.kit.repoUrl} · License: ${catalog.kit.license}`,
     '',
-    '## Supported features (16)',
+    `## Supported features (${catalog.features.length})`,
     '',
   ];
   for (const f of catalog.features) {
@@ -297,11 +297,11 @@ export function buildShowcase({ outDir = path.join(SITE_DIR, 'dist'), baseUrl = 
       `- Agent guide: \`${f.agentGuide}\``,
       `- Dependencies: ${f.dependencies}`,
       `- Verification: \`${f.verification.command}\``,
-      ...(f.liveExample ? [`- Live implementation: ${f.liveExample}`] : ['- Live implementation: Local owner tool only']),
+      ...(f.liveExample ? [`- Live implementation: ${f.liveExample}`] : [f.id === 'page-dictate' ? '- Live implementation: Local owner tool only' : '- Live implementation: Self-hosted server kit']),
       ''
     );
   }
-  indexMdLines.push('## Recipes (5)', '');
+  indexMdLines.push(`## Recipes (${catalog.recipes.length})`, '');
   for (const r of catalog.recipes) {
     indexMdLines.push(`### ${r.title}`, '', r.goal, '', `- Features: ${r.features.join(', ')}`, `- Notes: ${r.notes}`, '');
   }

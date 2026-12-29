@@ -10,7 +10,7 @@
     { id: 'photos-galleries', label: 'Photos & galleries', features: ['photo-viewer', 'gallery-badge'] },
     { id: 'music', label: 'Music', features: ['aptik-music-player', 'player-handoff', 'playlist-insights'] },
     { id: 'navigation', label: 'Navigation', features: ['page-gestures', 'lesa-web-orb'] },
-    { id: 'connections', label: 'Connections', features: ['network-graph', 'ask'] },
+    { id: 'connections', label: 'Connections', features: ['network-graph', 'ask', 'barbary'] },
     { id: 'ai-developer-tools', label: 'AI & developer tools', features: ['web-mcp', 'connect-mcp', 'ai-disclosure', 'generated-files', 'page-dictate'] },
   ];
 
@@ -96,7 +96,9 @@
     const criteria = feature.acceptanceCriteria.map((c, i) => `${i + 1}. ${c}`).join('\n');
     const exampleLine = feature.liveExample
       ? `Live implementation: ${feature.liveExample}`
-      : 'Local-only owner tool (never deploy publicly).';
+      : (feature.id === 'page-dictate'
+        ? 'Local-only owner tool (never deploy publicly).'
+        : 'Self-hosted server kit (see guide for local demo and sidecar setup).');
     return [
       `Add ${feature.name} to my website using WIP Computer Dev Kit (MIT).`,
       `Read the feature guide first: ${rawUrl(feature.agentGuide)}`,
@@ -458,7 +460,10 @@
         rel: 'noopener',
       }, ['See it live on parkertoddbrooks.com', svgIcon('arrow-up-right')]));
     } else {
-      actions.appendChild(el('span', { class: 'pill pill-spec', text: 'Local owner tool only' }));
+      actions.appendChild(el('span', {
+        class: 'pill pill-spec',
+        text: feature.id === 'page-dictate' ? 'Local owner tool only' : 'Self-hosted server kit',
+      }));
     }
     stage.appendChild(actions);
     stage.appendChild(renderTechnicalDetails(feature));
@@ -641,7 +646,7 @@
         { label: 'catalog.json', href: 'catalog.json' },
         ' and ',
         { label: 'SKILL.md', href: 'SKILL.md' },
-        ' to inspect all 16 features, compatibility statuses, and 5 recipes in one read.',
+        ` to inspect all ${catalog.features.length} features, compatibility statuses, and ${catalog.recipes.length} recipes in one read.`,
       ]],
     },
     prompts: aiPrompts,

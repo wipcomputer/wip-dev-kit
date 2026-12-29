@@ -6,7 +6,7 @@ license: MIT
 
 # WIP Computer Dev Kit
 
-1. Read [catalog.json](catalog.json) first to inspect all 16 supported features, readiness tiers, compatibility assumptions, source file paths, verification commands, and 5 cross-feature recipes in one pass (or browse the [feature catalog](#feature-catalog) below and [RECIPES.md](RECIPES.md) for multi-feature combinations).
+1. Read [catalog.json](catalog.json) first to inspect all 17 supported features, readiness tiers, compatibility assumptions, source file paths, verification commands, and 6 cross-feature recipes in one pass (or browse the [feature catalog](#feature-catalog) below and [RECIPES.md](RECIPES.md) for multi-feature combinations).
 2. Use the published implementation directly under the [MIT License](LICENSE). Copy the license with the selected files. Record the upstream revision and paths so the owner can compare updates.
 3. Adapt selectors, routing, content and configuration to the destination project. Use the owner's data and assets. Check [branding](TRADEMARK.md) and third-party dependencies separately.
 4. Run the smallest relevant example first. Test the interaction on the destination, including touch and keyboard behavior where applicable. Report what was exercised and any missing credentials or unverified behavior.
@@ -25,7 +25,7 @@ For changes to the kit itself, keep each module independently usable. Run its ch
 
 ## Verification
 
-Run `node tests/run.mjs` from the repository root with Node 24+, Python 3 and Chrome. Use `CHROME_PATH` for a nonstandard installation. The tests copy the advertised files to empty folders before exercising the examples. For individual checks run `node tests/run.mjs` inside web, network-graph, lesa, apple, web-mcp or ask.
+Run `node tests/run.mjs` from the repository root with Node 24+, Python 3 and Chrome. Use `CHROME_PATH` for a nonstandard installation. The tests copy the advertised files to empty folders before exercising the examples. For individual checks run `node tests/run.mjs` inside web, network-graph, lesa, apple, web-mcp, ask or barbary.
 
 ## Preview a web example
 
@@ -51,6 +51,7 @@ Open [the demo index](http://127.0.0.1:8000/demo.html). GitHub shows HTML source
 | Explore connections between people and projects | [Network Graph](network-graph/SKILL.md) · [Playlist Insights](network-graph/docs/use/playlist-insights.md) |
 | Search a site and publish agent surfaces | [Web MCP](web-mcp/SKILL.md) · [Local example](web-mcp/examples/tiny-site/README.md). Read-only stdio or Streamable HTTP; deterministic `api.json`, `sitemap.md`, `skills.md`, `rss.xml`. |
 | Accept reader and agent notes with shareable reply links and an isolated owner inbox | [Ask](ask/SKILL.md) · [Local demo](ask/examples/tiny-site/README.md). Zero-dependency Node 24 + `node:sqlite`, Streamable HTTP MCP, split public and owner listeners. |
+| Run a zero-password Barbary, Switchboard agent skill, public or private Exchange directory (per-Barbary Lantern, Lightship, Lighthouse age badges), and public Foundry build shop behind an isolated Tailscale Serve sidecar | [Barbary](barbary/SKILL.md) · [Switchboard skill](barbary/switchboard/SKILL.md) · [Sidecar guide](barbary/door/sidecar.md) · [Local demo](barbary/examples/tiny-barbary/README.md). Zero-dependency Node 24 + `node:sqlite`, Unix-socket Door, Proof-of-Room verifier, bearer-only heartbeats, live SSE revocation. |
 | Play music across pages and player views | [Apple web player](apple/tools/web-player/SKILL.md) · [One-album example](apple/tools/web-player/examples/one-album/index.html) · [Second-site example](apple/tools/web-player/examples/second-site/index.html). MusicKit sign-in remains unverified. |
 | Add an interactive orb and selection menu | [Lēsa web component](lesa/SKILL.md) · [Demo](lesa/demo.html) |
 
