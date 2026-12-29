@@ -1,0 +1,16 @@
+{
+  "role": "room",
+  "siteName": "Harbor House",
+  "roomName": "Harbor House",
+  "trackerName": "Exchange",
+  "ownerName": "Mira Vale",
+  "ownerLogins": ["mira@harbor.example"],
+  "dbPath": ":memory:",
+  "allowTcpGuestListener": true,
+  "allowTcpOwnerListener": true,
+  "roomMeta": {
+    "tagline": "Quiet late-night harbor lounge and workshop.",
+    "rooms": ["chat", "workshop"],
+    "contactNote": "Mention who sent you from the dock."
+  }
+}

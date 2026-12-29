@@ -1,8 +1,8 @@
 # WIP Computer Dev Kit: Recipes
 
-Each component in [WIP Computer Dev Kit](README.md) works on its own, and the machine-readable [catalog.json](catalog.json) lists all 16 supported features individually. Some of the most useful website experiences happen when two or three components are combined.
+Each component in [WIP Computer Dev Kit](README.md) works on its own, and the machine-readable [catalog.json](catalog.json) lists all 17 supported features individually. Some of the most useful website experiences happen when two or three components are combined.
 
-These five recipes show tested, concrete ways to wire components together without adopting a full framework. Keep your own visual design, routes, and content.
+These six recipes show tested, concrete ways to wire components together without adopting a full framework. Keep your own visual design, routes, and content.
 
 ---
 
@@ -100,3 +100,21 @@ These five recipes show tested, concrete ways to wire components together withou
 
 - Run `node tests/ai-disclosure.mjs` and confirm zero prompt nodes exist in initial HTML before a human clicks.
 - Click a feature trigger, verify only that feature's prompt mounts and copies cleanly, and verify closing or changing routes removes the mounted DOM nodes.
+
+---
+
+## Host a Barbary Room behind your website
+
+**Components:** [Barbary](barbary/SKILL.md) + [Ask](ask/SKILL.md) + [Web MCP](web-mcp/SKILL.md) + [Connect MCP](web/connect-mcp/SKILL.md) + [AI Disclosure](web/ai-disclosure/SKILL.md)
+**Readiness:** Requires a server (Node 24+ and a dedicated Tailscale Serve sidecar node)
+
+### How they fit together
+
+1. Run **Ask** as a separate public knock form (`/ask` and `/ask/mcp`). Keep replies strictly status-only so no invite links or secrets ever enter Ask SQLite, logs, or MCP output.
+2. Run **Barbary** with three isolated listeners: public porch discovery + minimal bearer-only `POST /api/heartbeat`, an owner-only Unix-socket guest Door (`0600` in `0700` dir) behind an isolated `tailscale serve` sidecar, and a loopback-only owner console.
+3. Deliver single-use node-share invites out-of-band, then explicitly confirm each visitor's `Tailscale-User-Login` on the owner console (network reachability alone never grants Room or Tracker access).
+4. Anyone can read `/foundry` and `/build.md` publicly (zero access required) to build first; with Tracker access (`Tracker Only` or `Confirm Both`), members and their agents request a 15-minute ownership challenge, publish `/room.json`, and self-load their Barbary into Exchange with zero manual pre-approval. Visitors can install Switchboard (`/switch/SKILL.md` + `barbary/switchboard/probe.mjs`, with `/switchboard/SKILL.md` alias) so their AI can detect Barbarys and draft status-only invite knocks. Each Barbary graduates automatically by age from Lantern (0-89 days) to Lightship (90 days-1 year) to Lighthouse (1+ year).
+
+### Verification
+
+- Run `node barbary/tests/run.mjs` and confirm `PASS barbary` (covering Unix-socket permissions, fail-closed `403` on missing or unconfirmed identity, SSRF/redirect/IPv6 checks, bearer-only heartbeats, live SSE stream termination on revoke, and `checkAiDisclosures()`).

@@ -32,6 +32,7 @@ Readiness tiers distinguish what adopting each feature actually requires: **Read
 | [AI Disclosure](#ai-disclosure-click-to-mount-prompts) | Ready to use | Mount "Use this with your AI" notes and copyable prompts only after an explicit click (never hidden in initial HTML), with a CI checker. | [On This Site](https://parkertoddbrooks.com/#tech/sec-on-this-site) |
 | [Generated Files Freshness Checker](#generated-files-freshness-checker) | Ready to use | Pre-deploy Node check verifying generated Markdown, JSON, and discovery files match a fresh build. | [Site Markdown](https://parkertoddbrooks.com/index.md) |
 | [Page Dictate](#page-dictate-owner-only-local-tool) | Requires a server | Local-only admin tool for stepping through items on your site and dictating edit notes to your AI coding agent. | Local owner tool only (never public) |
+| [Barbary](#barbary) | Requires a server | Pure Node 24 zero-password **Barbary** (`role: 'hub'` + `role: 'room'` with `hubUrl`, or single-host), **Switchboard** agent skill (`/switch`, `/switch/SKILL.md`, `probe.mjs`, plus `/switchboard` alias), public or private **Exchange** directory (`/exchange`, per-Barbary Lantern, Lightship, Lighthouse age badges), and public **Foundry** build shop (`/foundry`, `/build.md`) behind an isolated Tailscale Serve sidecar. | Self-hosted server kit (local demo included) |
 
 Looking to combine features (for example Highlight to Share + Lēsa + Ask for reader corrections, or Aptik + Photo Viewer + Page Gestures for continuous listening while browsing photos)? See [RECIPES.md](RECIPES.md). For one-read agent discovery, see [catalog.json](catalog.json).
 
@@ -64,6 +65,14 @@ Looking to combine features (for example Highlight to Share + Lēsa + Ask for re
   - Pairs directly with the [Lēsa Web Orb](#lēsa-web-orb) so highlighted passages submit straight into your inbox with the exact section, link, and quote attached.
 - **Where you can see it:** Open [parkertoddbrooks.com/ask](https://parkertoddbrooks.com/ask) to see the live intake form, and [parkertoddbrooks.com/ask/connect](https://parkertoddbrooks.com/ask/connect) to see the AI/MCP connection guide. *(Note: that is Parker’s real inbox; anyone with a submission’s reply link can read the exchange.)*
 - **How to use it on your site:** Run the local invented-data demo (`node ask/examples/tiny-site/run-demo.mjs`), then start [ask/server/server.mjs](ask/server/server.mjs) with your own `ask.config.json` (and optional static site shell JSON to wrap pages in your site’s header and footer). Keep the owner inbox port strictly behind private auth or VPN. Read [ask/SKILL.md](ask/SKILL.md) and [ask/examples/tiny-site/README.md](ask/examples/tiny-site/README.md).
+
+### Barbary
+
+- **What it does:** Puts a private, word-of-mouth **Barbary** (live SSE chat lounge and read-only Room MCP), an installable **Switchboard** visitor agent skill (`/switch`, `/switch/SKILL.md`, and `barbary/switchboard/probe.mjs` to detect Barbarys and draft invite knocks; `/switchboard` and `/switchboard/SKILL.md` remain `200` aliases), a self-hostable **Exchange** directory (Public browsing by default or Private members-only mode via `exchangeVisibility: 'private'`, with automatic per-Barbary **Lantern** -> **Lightship** -> **Lighthouse** age badges based on each Barbary's `createdAt`: 0-89 days, 90 days-1 year, 1+ year), and a public **Foundry** build shop (`/foundry` and `/build.md`, no access required) behind your website using an isolated `tailscale serve` sidecar with zero npm dependencies (Node 24 + `node:sqlite`, no Go binaries in v0). Run the hub (`role: 'hub'`) on one origin and each Barbary Room (`role: 'room'` with `hubUrl`) on its own origin, or run everything together on a single host.
+  - **Three isolated listeners:** Public front porch discovery + minimal bearer-only `POST /api/heartbeat`, owner-only Unix-socket guest Door (`0600` in `0700` dir) failing closed on missing or unconfirmed `Tailscale-User-Login`, and a strictly loopback owner console with immediate SSE stream termination on revoke.
+  - **Self-serve Proof-of-Room registration:** Authenticated members request a 15-minute challenge bound to their login and origin, publish it in `/room.json`, and pass a bounded OWASP SSRF-safe HTTPS check (no redirects, full IPv4/IPv6 check, pinned-IP TLS SNI verification, 32 KB cap).
+  - **Status-only Ask pairing:** Keep [Ask](#ask-reader-and-agent-inbox) replies strictly status-only; deliver single-use invites out-of-band and confirm each member login explicitly on the owner console.
+- **How to use it on your site:** Run the local invented-data demo (`node barbary/examples/tiny-barbary/run-demo.mjs`), read [barbary/SKILL.md](barbary/SKILL.md) and [barbary/door/sidecar.md](barbary/door/sidecar.md), and verify offline with `node barbary/tests/run.mjs`. Copy [barbary/LICENSE](barbary/LICENSE) with the source files.
 
 ---
 
@@ -208,7 +217,7 @@ Then open `http://127.0.0.1:8000/demo.html` ([web/demo.html](web/demo.html)) for
 node tests/run.mjs
 ```
 
-See [SKILL.md](SKILL.md) for the complete developer and agent verification guide, including the separate Node services (`ask/` and `web-mcp/`), `lesa/`, `apple/`, and `network-graph/`.
+See [SKILL.md](SKILL.md) for the complete developer and agent verification guide, including the separate Node services (`ask/`, `web-mcp/`, and `barbary/`), `lesa/`, `apple/`, and `network-graph/`.
 
 ## License
 
