@@ -1,0 +1,349 @@
+/* Aptik Music Player Docs & Live Constraint Playground | MIT License */
+
+.ap-nav-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.ap-nav-back {
+  font: 500 12px/1 var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+  border-left: 1px solid var(--border-strong);
+  padding-left: 14px;
+  white-space: nowrap;
+}
+.ap-nav-back:hover { color: var(--fg-heading); opacity: 1; }
+
+.ap-docs-main {
+  padding-bottom: 84px;
+}
+
+.ap-hero {
+  padding: calc(var(--bar-height) + 46px) 0 36px;
+  text-align: center;
+  background:
+    radial-gradient(62% 60% at 50% 0%, rgba(86, 134, 255, 0.12), rgba(140, 178, 255, 0.03) 58%, transparent 80%),
+    #ffffff;
+  border-bottom: 1px solid var(--border);
+}
+.ap-hero__title {
+  font-family: var(--font-serif);
+  font-size: clamp(2.6rem, 6.2vw, 4.75rem);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  margin: 0 0 16px;
+  color: var(--fg-heading);
+}
+.ap-hero__sub {
+  max-width: 620px;
+  margin: 0 auto 26px;
+  font-size: calc(17px * var(--ts, 1));
+  line-height: 1.54;
+  color: var(--fg-soft);
+}
+.ap-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+}
+.ap-hero__actions .ai-use { display: inline-flex; flex-direction: column; align-items: center; max-width: 100%; }
+.ap-hero__actions .fold-body { text-align: left; width: min(640px, 92vw); margin-top: 12px; }
+
+.ap-toc {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  margin-top: 30px;
+  font: 500 12px/1.2 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--fg-muted);
+}
+.ap-toc a:hover { color: var(--accent); opacity: 1; }
+
+.ap-section { padding: 54px 0; border-bottom: 1px solid var(--border); }
+.ap-section:last-of-type { border-bottom: 0; }
+
+.ap-playground {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 24px;
+  align-items: start;
+}
+.ap-stage {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px 20px 22px;
+  min-width: 0;
+}
+.ap-stage-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.ap-cue-status {
+  font: 500 11.5px/1.2 var(--font-mono);
+  color: var(--fg-muted);
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+.ap-cue-status.is-hidden { color: var(--accent); border-color: var(--ink-3); }
+
+.ap-card-mount {
+  min-height: 82px;
+  padding: 6px 0 18px;
+}
+.ap-card-mount .ap-card-shell {
+  max-width: none;
+}
+.ap-card-mount .ap-card-shell .play-card,
+.ap-card-mount .ce-tray-drawer,
+.ap-card-mount .ce-video-drawer {
+  max-width: none;
+}
+
+.ap-stage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.ap-handoff-note {
+  font: 400 12.5px/1.3 var(--font-mono);
+  color: var(--fg-muted);
+}
+
+.ap-controls {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+}
+.ap-ctrl-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ap-ctrl-group[hidden] { display: none; }
+.ap-ctrl-label {
+  font: 500 12.5px/1.3 var(--font-sans);
+  color: var(--fg-soft);
+}
+.ap-ctrl-label code { font-size: 11.5px; }
+.ap-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.ap-seg button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  font: 500 12px/1 var(--font-sans);
+  padding: 7px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+.ap-seg button:hover { color: var(--fg-heading); }
+.ap-seg button[aria-pressed="true"] {
+  background: #ffffff;
+  color: var(--fg-heading);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.ap-snippet-panel {
+  margin-top: 20px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px 18px;
+}
+.ap-snippet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.ap-snippet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.ap-snippet-actions .fold-body {
+  width: min(680px, 88vw);
+  margin-top: 10px;
+}
+.ap-code-out {
+  margin: 0;
+  overflow-x: auto;
+  max-width: 100%;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.ap-subhead {
+  font: 600 calc(16px * var(--ts, 1))/1.3 var(--font-sans);
+  color: var(--fg-heading);
+  margin: 28px 0 10px;
+}
+.ap-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #ffffff;
+}
+.ap-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: calc(14px * var(--ts, 1));
+  line-height: 1.48;
+}
+.ap-table th,
+.ap-table td {
+  padding: 11px 14px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+.ap-table tr:last-child td { border-bottom: 0; }
+.ap-table th {
+  font: 600 11.5px/1.2 var(--font-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+  background: var(--surface-subtle);
+}
+.ap-table td:first-child { white-space: nowrap; }
+
+.ap-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 16px;
+}
+.ap-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px 22px;
+  min-width: 0;
+}
+.ap-card h3 {
+  font: 400 calc(25px * var(--ts, 1))/1.15 var(--font-serif);
+  margin: 10px 0 10px;
+  color: var(--fg-heading);
+}
+.ap-card h4 {
+  font: 600 calc(15px * var(--ts, 1))/1.3 var(--font-sans);
+  margin: 0 0 10px;
+  color: var(--fg-heading);
+}
+.ap-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 7px;
+  color: var(--fg-soft);
+  font-size: calc(14.5px * var(--ts, 1));
+  line-height: 1.48;
+}
+
+.ap-flow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 8px;
+}
+.ap-step {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+  min-width: 0;
+}
+.ap-step-num {
+  display: inline-block;
+  font: 600 11px/1 var(--font-mono);
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+.ap-step h4 {
+  font: 600 15px/1.3 var(--font-sans);
+  color: var(--fg-heading);
+  margin: 0 0 6px;
+}
+.ap-step p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: var(--fg-soft);
+}
+
+.ap-handoff-cta {
+  margin-top: 20px;
+  padding: 20px 22px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.ap-handoff-cta h3 {
+  font: 400 calc(24px * var(--ts, 1))/1.15 var(--font-serif);
+  margin: 0 0 4px;
+  color: var(--fg-heading);
+}
+.ap-handoff-cta p { margin: 0; max-width: 580px; }
+.ap-handoff-cta-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.ap-doc-links { margin-top: 26px; }
+
+/* Make sure desktop mini player never obscures the footer */
+.aptik-docs-page .site-footer { padding-bottom: 112px; }
+
+@media (max-width: 920px) {
+  .ap-playground { grid-template-columns: 1fr; }
+  .ap-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .ap-grid-2 { grid-template-columns: 1fr; }
+  .ap-flow { grid-template-columns: 1fr; }
+  .ap-nav-back { display: none; }
+  .ap-ctrl-group { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .ap-snippet-head { align-items: flex-start; }
+  .ap-table td:first-child { white-space: normal; }
+}

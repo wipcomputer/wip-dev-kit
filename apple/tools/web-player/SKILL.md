@@ -10,7 +10,7 @@ Status: standalone preview playback. MusicKit sign-in remains unverified. The pl
 
 Check first: if an Apple Music embed (`embed.music.apple.com`) is enough, use Apple's player.
 
-What each element looks like and why: [DESIGN.md](../../DESIGN.md). Every feature with its file: [FEATURES.md](../../FEATURES.md).
+What each element looks like and why: [DESIGN.md](../../DESIGN.md). Every feature with its file: [FEATURES.md](../../FEATURES.md). Interactive documentation and live constraint playground: [kit.wip.computer/aptik/](https://kit.wip.computer/aptik/).
 
 ## Start here: the module
 
@@ -27,9 +27,28 @@ What each element looks like and why: [DESIGN.md](../../DESIGN.md). Every featur
 </script>
 ```
 
-- `player/aptik-player.js`: the player. `AptikPlayer.mount(options)` builds it once the track lists are in the page. Every option and its default is in the file's header: `data` (`albums`, `mixes`, `soundtracks`, `playlists`), `idOf`, `previews` (a URL or the object), `owner`, `global` (default `AptikPlayback`), `musicKit`, `appName`, `release`, `storagePrefix` (default `player-`), `wordmark`, `entries`, `linkTo`, `popoutUrl`. Make shared changes in this module and distribute it unchanged to each site.
+- `player/aptik-player.js`: the player. `AptikPlayer.mount(options)` builds it once the track lists are in the page. Every option and its default is in the file's header: `data` (`albums`, `scores`, `mixes`, `soundtracks`, `playlists`), `idOf`, `previews` (a URL or the object), `owner`, `global` (default `AptikPlayback`), `musicKit`, `appName`, `release`, `storagePrefix` (default `player-`), `wordmark`, `entries`, `linkTo`, `popoutUrl`, `handoff` (optional `{ label, subtitle, canSend(ctx), onSend(ctx) }` adding a handoff row to the `...` menu on mobile and pop-out; also updatable via `AptikPlayback.setHandoff(cfg)`), and `cueReturnMs` (default `15000`, milliseconds paused before a card's closed-state media pill fades back in). Also exposes `refresh(scope)`, `setPreviews(data)`, `syncCards(scope)`, and `syncTrackCaps(scope)` for dynamic pages. Make shared changes in this module and distribute it unchanged to each site.
 - `player/aptik-player.css`: its styles, with the CSS variables listed in its header.
-- `player/aptik-lists.js`: draws albums from plain data as the markup the player reads (`.credit-entry` with a cover, title, artist, year and an empty `.ce-previews` list), and turns the same data into the previews object, so a site needs no `previews.json`. The album shape is in its header. Use it, or draw the markup in "How to add it to a site" yourself.
+- `player/aptik-lists.js`: draws albums from plain data as the markup the player reads (`render` / `entry` for open `.credit-entry` lists, and `card(album, options)` / `renderCard(el, album, options)` for configurable player cards with `.ap-card-shell`), and turns the same data into the previews object, so a site needs no `previews.json`. The album shape is in its header. Use it, or draw the markup yourself.
+
+### Embedded card constraints (`AptikLists.card(album, options)`)
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `tray` | `true` | Connected grey card drawer (`.ce-tray-drawer > .ce-audio-tray`) vs. open hairline list. |
+| `menu` | `true` | Show or hide the hamburger list button (`.hm-list`). |
+| `puller` | `true` | Show the centered `78x10px` tucked drawer puller (`:hover` / `:has(:focus-visible)` on desktop, quiet on touch). |
+| `open` | `false` | Start with the drawer open (`data-open="1"`) or closed. |
+| `tracks` | `null` | Positive integer cap (`1..N-1`) measuring exact row height with hidden scrollbars and fading macOS overlay thumb (`.ap-scroll-thumb`). |
+| `cue` | `true` | `22x17px` icon-only audio/video pill (`.ap-media-pill`): dissolves over `1.2s` on play, returns after `cueReturnMs` paused. |
+| `notes` | `false` | Show or hide Liner notes and "Also on" links (`.ce-release-tl`) below an open drawer. |
+| `hoverPreview` | `true` (video) | Muted looping hover preview on closed `16:9` thumbnails and open video posters (desktop fine-pointer only). |
+| `shareWork` | `""` | Canonical `data-share-work` ID for shared URLs, metadata/backdrop lookup, and self-exclusion from "More by / Also in" rows. |
+| `connect` | `!!album.preview` | Show the optional *Connect to Apple Music* row inside the audio tray when signed out. |
+
+### Phone Handoff (`Send to Aptik Music`)
+
+Wire `web/phone-handoff/` (`qr-svg.js`, `phone-handoff.js`, `phone-handoff.css`) into `opts.handoff` or `AptikPlayback.setHandoff(cfg)` to place **Send to Aptik Music** inside the `...` menu on mobile and pop-out. Video entries are automatically excluded. Full security properties and pairing contract: [phone-handoff SKILL.md](../../../web/phone-handoff/SKILL.md). Interactive mock demo: [kit.wip.computer/aptik/#phone-handoff](https://kit.wip.computer/aptik/#phone-handoff).
 - `examples/one-album/`: the smallest page: one album from plain data. `examples/second-site/`: a made-up label with three pages and its own design; play an album on one page and it keeps playing on the others. Both run with no network (generated tones, drawn covers). Serve `tools/web-player/` and open them.
 - The pop-out: the bar's expand arrows open `popoutUrl` (the same page with `?popout`) in its own window. The page marks `<html class="is-popout">` in its head before anything draws (see the examples' first script).
 - Checks from `apple/`: `node tools/web-player/tests/run.mjs` (Node 22+, Google Chrome).

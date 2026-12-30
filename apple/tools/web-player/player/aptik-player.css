@@ -739,3 +739,99 @@
 .p-sheet.is-video .ps-art, html.is-popout .p-sheet.is-video .ps-art { width: 100%; max-width: 560px; height: auto; aspect-ratio: var(--va, 16 / 9); max-height: min(56dvh, 420px); background: #000; border-radius: 12px; }
 .p-sheet.is-video.is-paused .ps-art, html.is-popout .p-sheet.is-video.is-paused .ps-art { transform: none; }
 .p-sheet .ps-art video.ap-video { position: relative; z-index: 2; width: 100%; height: 100%; object-fit: contain; display: block; background: #000; cursor: pointer; }
+
+/* Embeddable AptikLists.card() shell: card chrome, closed-state media cue, tucked drawer puller, capped tracks + macOS overlay scroll thumb, muted hover preview, and Liner notes toggle. */
+.credit-entry > .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+.ap-card-shell { position: relative; width: 100%; max-width: 58ch; min-width: 0; }
+.ap-card-shell > .play-card,
+.ap-card-shell > .ce-tray-drawer,
+.ap-card-shell > .ce-video-drawer,
+.ap-card-shell > .ce-tl { position: relative; z-index: 2; }
+.ap-card-shell .play-card { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 58ch; min-width: 0; box-sizing: border-box; margin: 0; padding: 9px 12px 9px 9px; background: #f2f2f2; border: .5px solid rgba(0,0,0,.08); border-radius: 14px; font-family: var(--font-sans); font-size: calc(15.5px * var(--ts, 1)); color: var(--fg-heading); text-align: left; cursor: pointer; appearance: none; -webkit-tap-highlight-color: transparent; transition: background 140ms var(--ease); }
+.ap-card-shell .play-card[hidden] { display: none; }
+@media (hover: hover) { .ap-card-shell .play-card:hover { background: #ececec; } }
+.ap-card-shell .play-card .hm-art { flex: none; width: 48px; height: 48px; border: 0; padding: 0; margin: 0; border-radius: 7px; overflow: hidden; background: #e2e2e2; cursor: zoom-in; position: relative; appearance: none; }
+.ap-card-shell .play-card .hm-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ap-card-shell .play-card .hm-art.is-wide { width: 84px; height: 48px; border-radius: 7px; }
+.ap-card-shell .play-card .hm-art.is-wide::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.1); pointer-events: none; }
+.ap-card-shell .play-card .hm-main { flex: 1; min-width: 0; border: 0; padding: 0; margin: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; appearance: none; -webkit-tap-highlight-color: transparent; }
+.ap-card-shell .play-card .hm-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ap-card-shell .play-card .hm-title { font: 600 calc(15px * var(--ts, 1))/1.25 var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg-heading); }
+.ap-card-shell .play-card .hm-artist { font: 400 calc(13.5px * var(--ts, 1))/1.25 var(--font-sans); color: var(--fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-card-shell .play-card .hm-list { flex: none; width: 34px; height: 34px; border: 0; padding: 0; margin: 0; background: none; display: flex; align-items: center; justify-content: center; color: #a3a3a3; border-radius: 50%; cursor: pointer; appearance: none; -webkit-tap-highlight-color: transparent; transition: color 140ms, background 140ms; }
+.ap-card-shell .play-card .hm-list[hidden] { display: none; }
+.ap-card-shell .play-card .hm-list svg { width: 20px; height: 20px; fill: none; }
+.ap-card-shell .play-card .hm-list:hover { color: var(--fg-muted); background: rgba(0,0,0,.06); }
+.ap-card-shell .play-card .hm-list[aria-expanded="true"] { color: var(--fg-heading); }
+.ap-card-shell .play-card .hm-list:active { background: rgba(0,0,0,.09); }
+.ap-card-shell .play-card .hm-pp { flex: none; width: 34px; height: 34px; border: 0; padding: 0; margin: 0; background: none; display: flex; align-items: center; justify-content: center; color: var(--fg-heading); cursor: pointer; appearance: none; -webkit-tap-highlight-color: transparent; }
+.ap-card-shell .play-card button:focus-visible { outline: 2px solid rgba(0,0,0,.45); outline-offset: 2px; border-radius: 7px; }
+.ap-card-shell .play-card .hm-list:focus-visible,
+.ap-card-shell .play-card .hm-pp:focus-visible { border-radius: 50%; }
+.ap-card-shell .play-card .hm-pp svg { width: 24px; height: 24px; fill: currentColor; }
+.ap-card-shell .play-card .i-pause, .ap-card-shell .play-card.is-playing .i-play { display: none; }
+.ap-card-shell .play-card.is-playing .i-pause { display: block; }
+.ap-card-shell > .ce-tl { position: relative; margin-top: 0; }
+.ap-card-shell .ce-tracks { list-style: none; margin: 0; padding: 0; }
+.ap-card-shell > .ce-tl:not(.ce-tray-drawer):not(.ce-video-drawer) .ce-tracks { margin-top: 10px; padding: 6px 0; border-top: .5px solid var(--border); border-bottom: .5px solid var(--border); }
+.ap-card-shell .ce-tracks li { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 6px; box-sizing: border-box; }
+.ap-card-shell .ce-connect { display: none; align-items: center; justify-content: center; gap: 6px; border: 0; cursor: pointer; color: var(--fg-heading); font-family: var(--font-sans); font-weight: 500; }
+html.am-can .ap-card-shell .ce-connect { display: inline-flex; }
+.ap-card-shell .ce-connect svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ap-card-shell .ce-release-tray .rb-lines { color: var(--fg-muted); display: grid; gap: 1px; }
+.ap-card-shell + .ce-release-tl { margin-top: 14px; font-family: var(--font-sans); font-size: calc(13.5px * var(--ts, 1)); line-height: 1.45; color: var(--fg-muted); }
+.ap-card-shell + .ce-release-tl .rb-group + .rb-group { margin-top: 12px; }
+.ap-card-shell + .ce-release-tl .rb-also { font: 500 calc(10.5px * var(--ts, 1))/1.2 var(--font-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--fg-faint); margin-bottom: 5px; }
+.ap-card-shell + .ce-release-tl .rb-links { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.ap-card-shell + .ce-release-tl a { color: var(--fg-heading); text-decoration: none; border-bottom: .5px solid rgba(0,0,0,.22); }
+.ap-card-shell + .ce-release-tl a:hover { opacity: .65; }
+.ap-card-shell:has(> .ce-tray-drawer[hidden]) + .ce-release-tl,
+.ap-card-shell:has(> .ce-video-drawer[hidden]) + .ce-release-tl,
+.ap-card-shell:has(> .ce-tl[hidden]) + .ce-release-tl { display: none; }
+.credit-entry[data-notes="off"] .ce-release-tl,
+.credit-entry[data-notes="off"] .ce-tl-links { display: none !important; }
+
+/* Closed-state media-type cue (22x17 icon-only pill: 1.2s slow dissolve on play, 15s idle return timer on pause) */
+.ap-play-ctrls { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.ap-card-shell .play-card .ap-media-pill { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 17px; border-radius: 999px; background: rgba(0,0,0,.055); color: #929297; margin-right: 2px; overflow: hidden; opacity: 1; transform: scale(1); transition: width 500ms cubic-bezier(.4, 0, .2, 1), margin-right 500ms cubic-bezier(.4, 0, .2, 1), opacity 1200ms cubic-bezier(.22, .61, .36, 1) 250ms, transform 1200ms cubic-bezier(.22, .61, .36, 1) 250ms; }
+.ap-card-shell .play-card .ap-media-pill svg { width: 9.5px; height: 9.5px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.ap-card-shell.is-cue-hidden .play-card .ap-media-pill { opacity: 0; transform: scale(.86); width: 0; margin-right: 0; pointer-events: none; transition: opacity 1200ms cubic-bezier(.22, .61, .36, 1), transform 1200ms cubic-bezier(.22, .61, .36, 1), width 700ms cubic-bezier(.4, 0, .2, 1) 550ms, margin-right 700ms cubic-bezier(.4, 0, .2, 1) 550ms; }
+
+/* Seamless tucked drawer puller (78x10px tucked 4px behind z-index:2 card/tray; desktop rollover uses :has(:focus-visible) ONLY) */
+.ap-drawer-puller { position: relative; z-index: 1; width: 78px; height: 10px; margin: -4px auto 0; background: #e7e7e7; border: .5px solid rgba(0,0,0,.1); border-top: 0; border-radius: 0 0 9px 9px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; box-sizing: border-box; opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity 260ms ease, transform 260ms cubic-bezier(.22, 1, .36, 1), background 160ms ease; }
+.ap-drawer-puller::after { content: ""; width: 24px; height: 2px; border-radius: 2px; background: rgba(0,0,0,.22); transition: background 160ms ease; }
+.ap-drawer-puller-hit { position: absolute; z-index: 4; left: 50%; bottom: -10px; transform: translateX(-50%); width: 106px; height: 24px; padding: 0; border: 0; background: transparent; cursor: pointer; appearance: none; pointer-events: none; -webkit-tap-highlight-color: transparent; }
+@media (hover: none) and (pointer: coarse) {
+  .ap-drawer-puller { opacity: 1; transform: translateY(0); }
+  .ap-drawer-puller-hit { pointer-events: auto; }
+}
+.ap-card-shell:hover .ap-drawer-puller,
+.ap-card-shell:has(:focus-visible) .ap-drawer-puller { opacity: 1; transform: translateY(0); }
+.ap-card-shell:hover .ap-drawer-puller-hit,
+.ap-card-shell:has(:focus-visible) .ap-drawer-puller-hit { pointer-events: auto; }
+.ap-card-shell:not(:has(> .ce-tray-drawer:not([hidden]), > .ce-video-drawer:not([hidden]), > .ce-tl:not([hidden]))):has(.ap-drawer-puller-hit:hover) .ap-drawer-puller { transform: translateY(1.5px); background: #dfdfdf; }
+.ap-card-shell:has(> .ce-tray-drawer:not([hidden]), > .ce-video-drawer:not([hidden]), > .ce-tl:not([hidden])):has(.ap-drawer-puller-hit:hover) .ap-drawer-puller { transform: translateY(-1px); background: #dfdfdf; }
+.ap-card-shell:has(.ap-drawer-puller-hit:hover) .ap-drawer-puller::after { background: rgba(0,0,0,.44); }
+.ap-card-shell.is-puller-off .ap-drawer-puller,
+.ap-card-shell.is-puller-off .ap-drawer-puller-hit { display: none !important; }
+
+/* Visible tracks cap with hidden native scrollbars and fading macOS overlay scroll thumb */
+.ap-card-shell .ce-tracks.ap-tracks-capped { max-height: calc(var(--ap-track-cap, 3) * 44px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; -ms-overflow-style: none; }
+.ap-card-shell .ce-tracks.ap-tracks-capped::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.ap-scroll-thumb { position: absolute; right: 2px; top: 8px; width: 4px; height: 28px; border-radius: 999px; background: rgba(0,0,0,.28); pointer-events: none; opacity: 0; transition: opacity 280ms ease; z-index: 2; }
+.ap-scroll-thumb.is-scrolling { opacity: 1; transition: opacity 80ms ease; }
+
+/* Muted video hover preview on closed thumbnails and open video posters */
+.ap-card-shell .play-card .hm-art.is-wide video.ap-hover-video { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; opacity: 0; transition: opacity 180ms ease; }
+.ap-card-shell .play-card .hm-art.is-wide video.ap-hover-video.is-ready { opacity: 1; }
+.ap-card-shell .play-card.is-playing .hm-art.is-wide video.ap-hover-video { display: none; }
+.ap-card-shell .ce-video-slot video.ap-hover-video { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; opacity: 0; transition: opacity 180ms ease; }
+.ap-card-shell .ce-video-slot video.ap-hover-video.is-ready { opacity: 1; }
+.ap-card-shell .ce-video-slot.has-video video.ap-hover-video { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-card-shell .play-card .ap-media-pill,
+  .ap-card-shell.is-cue-hidden .play-card .ap-media-pill,
+  .ap-drawer-puller,
+  .ap-scroll-thumb { transition: none !important; }
+}

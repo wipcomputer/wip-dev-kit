@@ -73,6 +73,7 @@ export function buildShowcase({ outDir = path.join(SITE_DIR, 'dist'), baseUrl = 
   // 1. Copy showcase source files (index, styles, script, isolated demos, three themes)
   for (const rel of [
     'index.html', 'site.css', 'site.js',
+    'aptik/index.html', 'aptik/aptik-docs.css', 'aptik/aptik-docs.js',
     'demos/gestures.html', 'demos/aptik.html', 'demos/network-graph.html',
     'themes/photographer.html', 'themes/musician.html', 'themes/newspaper.html',
   ]) {
@@ -98,6 +99,9 @@ export function buildShowcase({ outDir = path.join(SITE_DIR, 'dist'), baseUrl = 
     ['web/connect-mcp/connect-mcp.js', 'kit/connect-mcp.js'],
     ['web/connect-mcp/connect-mcp.css', 'kit/connect-mcp.css'],
     ['web/ai-disclosure/ai-disclosure.js', 'kit/ai-disclosure.js'],
+    ['web/phone-handoff/phone-handoff.js', 'kit/phone-handoff.js'],
+    ['web/phone-handoff/phone-handoff.css', 'kit/phone-handoff.css'],
+    ['web/phone-handoff/qr-svg.js', 'kit/qr-svg.js'],
   ];
   for (const [srcRel, destRel] of kitFiles) {
     copyFile(path.join(REPO_ROOT, srcRel), path.join(outDir, destRel));
@@ -191,7 +195,7 @@ export function buildShowcase({ outDir = path.join(SITE_DIR, 'dist'), baseUrl = 
 
   const surfaces = buildAgentSurfaces({
     name: catalog.kit.name,
-    description: `${catalog.kit.tagline} Interactive showcase and machine-readable catalog for all 16 open-source MIT web features.`,
+    description: `${catalog.kit.tagline} Interactive showcase and machine-readable catalog for all ${catalog.features.length} open-source MIT web features.`,
     baseUrl: rootUrl,
     entries,
     hasGraph: true,
@@ -230,9 +234,10 @@ export function buildShowcase({ outDir = path.join(SITE_DIR, 'dist'), baseUrl = 
         },
       ],
       sections: [
-        { label: 'Interactive Feature Gallery', url: '/#features', description: 'All 16 MIT features with live demos and click-to-mount prompts.' },
+        { label: 'Interactive Feature Gallery', url: '/#features', description: `All ${catalog.features.length} MIT features with live demos and click-to-mount prompts.` },
+        { label: 'Aptik Music Player Docs & Playground', url: '/aptik/', description: 'Complete Aptik Music Player reference, interactive card constraint playground, and live mock Phone Handoff flow.' },
         { label: 'Three Websites', url: '/#three-websites', description: 'Photographer, Musician, and Newspaper sites running the same kit modules.' },
-        { label: 'Recipes', url: '/#recipes', description: 'Five tested multi-component combinations.' },
+        { label: 'Recipes', url: '/#recipes', description: `${catalog.recipes.length} tested multi-component combinations.` },
         { label: 'Connections Summary', url: '/connections.md', description: 'How features connect across recipes.' },
       ],
       data: [
@@ -241,7 +246,7 @@ export function buildShowcase({ outDir = path.join(SITE_DIR, 'dist'), baseUrl = 
       ],
       skills: [
         { name: 'Master Agent Guide', url: '/SKILL.md', license: 'MIT', description: 'How an AI coding assistant adopts and verifies any kit feature.' },
-        { name: 'Recipes Guide', url: '/RECIPES.md', license: 'MIT', description: 'Five tested multi-component integration recipes.' },
+        { name: 'Recipes Guide', url: '/RECIPES.md', license: 'MIT', description: `${catalog.recipes.length} tested multi-component integration recipes.` },
       ],
     },
   });
@@ -256,13 +261,14 @@ export function buildShowcase({ outDir = path.join(SITE_DIR, 'dist'), baseUrl = 
     '',
     `> ${catalog.kit.tagline}`,
     '',
-    'This static site demonstrates all 16 MIT-licensed web features in WIP Computer Dev Kit using the kit modules themselves. It does not host a live `/mcp` server; read `/catalog.json` for one-pass structured discovery.',
+    `This static site demonstrates all ${catalog.features.length} MIT-licensed web features in WIP Computer Dev Kit using the kit modules themselves. It does not host a live \`/mcp\` server; read \`/catalog.json\` for one-pass structured discovery.`,
     '',
     '## Key files for agents',
     '',
-    `- [Machine-readable catalog](${rootUrl}/catalog.json): all 16 features, readiness tiers, compatibility matrix, verification commands, and 5 recipes`,
+    `- [Machine-readable catalog](${rootUrl}/catalog.json): all ${catalog.features.length} features, readiness tiers, compatibility matrix, verification commands, and ${catalog.recipes.length} recipes`,
+    `- [Aptik Music Player reference & constraint playground](${rootUrl}/aptik/): complete player views, embedded constraints, and Phone Handoff (Send to Aptik Music) docs`,
     `- [Master agent guide](${rootUrl}/SKILL.md): installation workflow and compatibility assumptions`,
-    `- [Recipes](${rootUrl}/RECIPES.md): five multi-component recipes`,
+    `- [Recipes](${rootUrl}/RECIPES.md): ${catalog.recipes.length} multi-component recipes`,
     `- [Static discovery API](${rootUrl}/api.json): machine-readable site index`,
     `- [Markdown index](${rootUrl}/sitemap.md): full catalog with themes and through-lines`,
     `- [Connections summary](${rootUrl}/connections.md): feature-to-recipe graph summary`,
@@ -297,7 +303,13 @@ export function buildShowcase({ outDir = path.join(SITE_DIR, 'dist'), baseUrl = 
       `- Agent guide: \`${f.agentGuide}\``,
       `- Dependencies: ${f.dependencies}`,
       `- Verification: \`${f.verification.command}\``,
-      ...(f.liveExample ? [`- Live implementation: ${f.liveExample}`] : [f.id === 'page-dictate' ? '- Live implementation: Local owner tool only' : '- Live implementation: Self-hosted server kit']),
+      ...(f.liveExample
+        ? [`- Live implementation: ${f.liveExample}`]
+        : [f.id === 'page-dictate'
+          ? '- Live implementation: Local owner tool only'
+          : (f.id === 'phone-handoff'
+            ? '- Live implementation: Companion iPhone app + relay (see live mock demo at /aptik/#phone-handoff)'
+            : '- Live implementation: Self-hosted server kit')]),
       ''
     );
   }
@@ -308,7 +320,7 @@ export function buildShowcase({ outDir = path.join(SITE_DIR, 'dist'), baseUrl = 
   writeFile(path.join(outDir, 'index.md'), indexMdLines.join('\n').trimEnd() + '\n');
 
   const sitemapUrls = [
-    '/', '/catalog.json', '/llms.txt', '/api.json', '/sitemap.md', '/skills.md',
+    '/', '/aptik/', '/catalog.json', '/llms.txt', '/api.json', '/sitemap.md', '/skills.md',
     '/connections.md', '/index.md', '/rss.xml', '/SKILL.md', '/RECIPES.md',
     '/demos/gestures.html', '/demos/aptik.html', '/demos/network-graph.html',
     '/themes/photographer.html', '/themes/musician.html', '/themes/newspaper.html',

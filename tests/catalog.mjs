@@ -50,7 +50,7 @@ assertRepoFile(catalog.kit.trademarkFile, 'kit.trademarkFile');
 assertRepoFile(catalog.kit.agentGuide, 'kit.agentGuide');
 assertRepoFile(catalog.kit.recipesFile, 'kit.recipesFile');
 
-assert.equal(catalog.features.length, 17, 'expected exactly 17 supported features');
+assert.equal(catalog.features.length, 18, 'expected exactly 18 supported features');
 const ids = new Set();
 for (const f of catalog.features) {
   assert.ok(f.id && /^[a-z0-9-]+$/.test(f.id), `invalid feature id: ${f.id}`);
@@ -98,7 +98,7 @@ const recipeHeadings = new Set(
   )
 );
 
-assert.equal(catalog.recipes.length, 6, 'expected 6 recipes');
+assert.equal(catalog.recipes.length, 7, 'expected 7 recipes');
 const recipeIds = new Set();
 for (const r of catalog.recipes) {
   assert.ok(r.id && !recipeIds.has(r.id), `duplicate/invalid recipe id: ${r.id}`);

@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbor Tape · Phone Handoff Demo</title>
+<link rel="stylesheet" href="phone-handoff.css">
+<style>
+  body { max-width: 36rem; margin: 10vh auto; padding: 1.25rem; font: 16px/1.5 system-ui, sans-serif; color: #111; }
+  .card { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #f4f4f4; border: 1px solid rgba(0,0,0,.08); }
+  .play-main { flex: 1; display: flex; align-items: center; gap: 12px; text-align: left; border: 0; background: none; padding: 0; color: inherit; cursor: pointer; font: inherit; }
+  .art { width: 48px; height: 48px; border-radius: 7px; background: #263238; flex: none; }
+  .meta { min-width: 0; }
+  .title { font-weight: 600; font-size: 15px; }
+  .artist { font-size: 13px; color: #666; }
+  #log { margin-top: 16px; font: 13px/1.4 ui-monospace, monospace; color: #555; }
+</style>
+</head>
+<body>
+<h1>Harbor Tape</h1>
+<p>Standalone invented-data demo for <code>WipHandoff</code>. Sibling native buttons prevent nested interactive elements.</p>
+<div class="card">
+  <button type="button" class="play-main" id="play-btn">
+    <span class="art" aria-hidden="true"></span>
+    <span class="meta">
+      <span class="title">Low Tide Tape</span><br>
+      <span class="artist">Harbor Tape</span>
+    </span>
+  </button>
+  <button type="button" class="hm-phone" id="phone-btn" aria-label="Send Low Tide Tape to phone">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>
+  </button>
+</div>
+<p id="log">Ready.</p>
+
+<script src="qr-svg.js"></script>
+<script src="phone-handoff.js"></script>
+<script>
+  // In-page mock relay for offline demonstration and automated tests (no network required).
+  let mockState = { pairId: 'pair_demo_1', phonePub: null, phoneDevicePub: null, phoneName: 'Demo iPhone', status: 'idle', matchCode: null, nextDecision: 'approved', tamperDecision: false, revokeNextRequest: false, abortNextRequest: false, expireNextPairStatus: false, confirmDelayMs: 0, requestDelayMs: 0, statusDelayMs: 0, requestCount: 0, reqStatus: 'pending' };
+  const held = {};
+  function holdEntry(path) {
+    if (!held[path]) held[path] = { arm: false, arrived: false, waiters: [], release: null, promise: null };
+    return held[path];
+  }
+  async function maybeHold(path) {
+    const h = held[path];
+    if (!h || !h.arm) return;
+    h.arm = false;
+    let release;
+    const promise = new Promise(r => { release = r; });
+    h.release = release;
+    h.promise = promise;
+    h.arrived = true;
+    while (h.waiters.length) h.waiters.shift()();
+    await promise;
+    h.promise = null;
+    h.release = null;
+    h.arrived = false;
+  }
+  const mockApproval = crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const mockDevice = crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  let playing = true;
+  const log = t => { document.getElementById('log').textContent = t; };
+
+  async function mockFetch(url, init) {
+    const body = JSON.parse(init.body || '{}');
+    const path = new URL(url).pathname;
+    const ok = data => new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (path === '/v1/pair/start') {
+      const kp = await mockApproval;
+      const dp = await mockDevice;
+      mockState.phonePub = WipHandoff.crypto.toB64u(await crypto.subtle.exportKey('raw', kp.publicKey));
+      mockState.phoneDevicePub = WipHandoff.crypto.toB64u(await crypto.subtle.exportKey('raw', dp.publicKey));
+      mockState.browserPub = body.msg.browserPubKey;
+      mockState.matchCode = await WipHandoff.crypto.computeMatchCode(mockState.pairId, mockState.browserPub, mockState.phonePub);
+      mockState.status = 'awaiting_confirm';
+      return ok({ pairId: mockState.pairId, token: 'tok_' + 'a'.repeat(40), fp: await WipHandoff.crypto.computeFingerprint(mockState.browserPub), exp: body.msg.iat + 120 });
+    }
+    if (path === '/v1/pair/status') {
+      if (mockState.expireNextPairStatus) {
+        mockState.expireNextPairStatus = false;
+        mockState.status = 'expired';
+        return ok({ pairId: body.msg.pairId, status: 'expired' });
+      }
+      return ok({ pairId: mockState.pairId, status: mockState.status, matchCode: mockState.matchCode, phoneName: mockState.phoneName, phoneDevicePubKey: mockState.phoneDevicePub, phoneApprovalPubKey: mockState.phonePub });
+    }
+    if (path === '/v1/pair/confirm') {
+      await maybeHold('/v1/pair/confirm');
+      if (mockState.confirmDelayMs > 0) {
+        await new Promise(r => setTimeout(r, mockState.confirmDelayMs));
+      }
+      mockState.status = 'active';
+      return ok({ pairId: body.msg.pairId, status: 'active' });
+    }
+    if (path === '/v1/requests') {
+      mockState.requestCount++;
+      const shouldRevoke = mockState.revokeNextRequest;
+      mockState.revokeNextRequest = false;
+      const shouldAbort = mockState.abortNextRequest;
+      mockState.abortNextRequest = false;
+      await maybeHold('/v1/requests');
+      if (shouldRevoke) {
+        mockState.status = 'revoked';
+        return new Response(JSON.stringify({ error: 'pair_not_active' }), { status: 403, headers: { 'content-type': 'application/json' } });
+      }
+      if (shouldAbort) {
+        throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
+      }
+      if (mockState.requestDelayMs > 0) {
+        await new Promise(r => setTimeout(r, mockState.requestDelayMs));
+      }
+      const signer = mockState.nextDecision === 'approved' ? await mockApproval : await mockDevice;
+      const digestBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(WipHandoff.crypto.canonicalStringify(body.msg)));
+      const requestDigest = WipHandoff.crypto.toB64u(digestBytes);
+      mockState.reqStatus = mockState.nextDecision;
+      mockState.lastDecisionMsg = {
+        v: 1,
+        type: 'wip.handoff.decision.v1',
+        pairId: body.msg.pairId,
+        requestId: body.msg.requestId,
+        requestDigest,
+        appId: body.msg.appId,
+        action: body.msg.action,
+        exp: body.msg.exp,
+        decision: mockState.nextDecision,
+        iat: Math.floor(Date.now() / 1000),
+        nonce: 'demo_dec_' + Math.random().toString(36).slice(2, 12),
+      };
+      mockState.lastDecisionSig = await WipHandoff.crypto.signCanonical(signer.privateKey, mockState.lastDecisionMsg);
+      if (mockState.tamperDecision) {
+        mockState.lastDecisionMsg = { ...mockState.lastDecisionMsg, decision: 'declined' };
+      }
+      return ok({ requestId: body.msg.requestId, status: 'pending', exp: body.msg.exp, apns: { attempted: false, ok: false, reason: 'demo_mode' } });
+    }
+    if (path === '/v1/requests/status') {
+      await maybeHold('/v1/requests/status');
+      if (mockState.statusDelayMs > 0) {
+        await new Promise(r => setTimeout(r, mockState.statusDelayMs));
+      }
+      return ok({
+        requestId: body.msg.requestId,
+        status: mockState.reqStatus,
+        decision: mockState.reqStatus,
+        decisionMsg: mockState.lastDecisionMsg,
+        decisionSig: mockState.lastDecisionSig,
+        exp: Math.floor(Date.now() / 1000) + 60,
+      });
+    }
+    if (path === '/v1/pair/revoke') {
+      await maybeHold('/v1/pair/revoke');
+      mockState.status = 'idle';
+      return ok({ pairId: body.msg.pairId, status: 'revoked' });
+    }
+    return new Response(JSON.stringify({ error: 'not_found' }), { status: 404 });
+  }
+
+  window.__demo = {
+    setNextDecision: d => { mockState.nextDecision = d; mockState.tamperDecision = false; },
+    setTamperDecision: t => { mockState.tamperDecision = !!t; },
+    setRevokeNextRequest: r => { mockState.revokeNextRequest = !!r; },
+    setAbortNextRequest: a => { mockState.abortNextRequest = !!a; },
+    setExpireNextPairStatus: e => { mockState.expireNextPairStatus = !!e; },
+    setConfirmDelayMs: ms => { mockState.confirmDelayMs = Number(ms || 0); },
+    setRequestDelayMs: ms => { mockState.requestDelayMs = Number(ms || 0); },
+    setStatusDelayMs: ms => { mockState.statusDelayMs = Number(ms || 0); },
+    setNextPhone: (name, pairId) => { mockState.phoneName = name; mockState.pairId = pairId; mockState.status = 'idle'; },
+    holdNext: path => { const h = holdEntry(path); h.arm = true; h.arrived = false; },
+    waitHeld: path => {
+      const h = holdEntry(path);
+      if (h.arrived) return Promise.resolve();
+      return new Promise(r => h.waiters.push(r));
+    },
+    releaseHeld: path => {
+      const h = holdEntry(path);
+      if (h.release) h.release();
+    },
+    getRequestCount: () => mockState.requestCount,
+    resetRequestCount: () => { mockState.requestCount = 0; },
+    getStorageName: () => storageName,
+    disconnect: () => handoff.disconnect(),
+    setPlaying: p => { playing = !!p; },
+    isPlaying: () => playing,
+  };
+
+  const storageName = new URLSearchParams(location.search).get('storage') || ('wip-handoff-demo-' + Math.random().toString(36).slice(2, 8));
+  const handoff = WipHandoff.install({
+    appId: 'harbor-demo',
+    appName: 'Harbor Player',
+    relayUrl: 'https://relay.example.invalid',
+    storageName,
+    pollIntervalMs: 80,
+    fetch: mockFetch,
+  });
+
+  document.getElementById('play-btn').addEventListener('click', () => {
+    playing = !playing;
+    log(playing ? 'Playing in browser.' : 'Paused in browser.');
+  });
+  document.getElementById('phone-btn').addEventListener('click', () => {
+    WipHandoff.send({
+      action: 'play',
+      title: 'Low Tide Tape',
+      subtitle: 'Harbor Tape',
+      capture: () => {
+        const wasPlaying = playing;
+        if (wasPlaying) { playing = false; log('Paused here, sending to phone...'); }
+        return {
+          wasPlaying,
+          payload: { v: 1, mediaId: 'low-tide-tape', positionMs: 12000 },
+          resume: () => { if (wasPlaying) { playing = true; log('Resumed in browser.'); } },
+        };
+      },
+    });
+  });
+</script>
+</body>
+</html>
