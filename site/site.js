@@ -8,7 +8,7 @@
   const GOAL_CATEGORIES = [
     { id: 'reading-sharing', label: 'Reading & sharing', features: ['highlight-to-share', 'type-size'] },
     { id: 'photos-galleries', label: 'Photos & galleries', features: ['photo-viewer', 'gallery-badge'] },
-    { id: 'music', label: 'Music', features: ['aptik-music-player', 'player-handoff', 'playlist-insights'] },
+    { id: 'music', label: 'Music', features: ['aptik-music-player', 'phone-handoff', 'player-handoff', 'playlist-insights'] },
     { id: 'navigation', label: 'Navigation', features: ['page-gestures', 'lesa-web-orb'] },
     { id: 'connections', label: 'Connections', features: ['network-graph', 'ask', 'barbary'] },
     { id: 'ai-developer-tools', label: 'AI & developer tools', features: ['web-mcp', 'connect-mcp', 'ai-disclosure', 'generated-files', 'page-dictate'] },
@@ -98,7 +98,9 @@
       ? `Live implementation: ${feature.liveExample}`
       : (feature.id === 'page-dictate'
         ? 'Local-only owner tool (never deploy publicly).'
-        : 'Self-hosted server kit (see guide for local demo and sidecar setup).');
+        : (feature.id === 'phone-handoff'
+          ? 'Requires a companion iPhone app and relay (mock demo at https://kit.wip.computer/aptik/#phone-handoff).'
+          : 'Self-hosted server kit (see guide for local demo and sidecar setup).'));
     return [
       `Add ${feature.name} to my website using WIP Computer Dev Kit (MIT).`,
       `Read the feature guide first: ${rawUrl(feature.agentGuide)}`,
@@ -267,6 +269,18 @@
       const wrap = el('div', { class: 'aptik-stage', id: 'showcase-aptik-albums' });
       box.appendChild(wrap);
       box.appendChild(el('p', { class: 'demo-note', text: 'Click any track above. The mini bar docks at the bottom and stays active when you switch to Photos & galleries or Connections.' }));
+      box.appendChild(el('div', { class: 'stage-actions' }, [
+        el('a', { class: 'btn btn-secondary btn-sm', href: 'aptik/' }, ['Open full docs & constraint playground', svgIcon('arrow-right')]),
+      ]));
+      return box;
+    }
+
+    if (feature.id === 'phone-handoff') {
+      box.appendChild(el('span', { class: 'demo-box-label', text: 'WebCrypto ECDSA P-256 pairing · QR + mutual 6-digit code · Face ID handoff' }));
+      box.appendChild(el('p', { class: 'demo-note', text: 'Wired into the Aptik Music Player ... menu on phones and pop-out via opts.handoff or AptikPlayback.setHandoff(cfg). Try the live offline mock flow inside the Aptik docs page.' }));
+      box.appendChild(el('div', { class: 'stage-actions' }, [
+        el('a', { class: 'btn btn-secondary btn-sm', href: 'aptik/#phone-handoff' }, ['Try mock Phone Handoff in Aptik docs', svgIcon('arrow-right')]),
+      ]));
       return box;
     }
 
@@ -462,7 +476,9 @@
     } else {
       actions.appendChild(el('span', {
         class: 'pill pill-spec',
-        text: feature.id === 'page-dictate' ? 'Local owner tool only' : 'Self-hosted server kit',
+        text: feature.id === 'page-dictate'
+          ? 'Local owner tool only'
+          : (feature.id === 'phone-handoff' ? 'Companion iPhone app + relay' : 'Self-hosted server kit'),
       }));
     }
     stage.appendChild(actions);

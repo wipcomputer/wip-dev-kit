@@ -37,8 +37,12 @@ function startStaticServer(rootDir) {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-      const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
-      const full = path.resolve(rootDir, rel);
+      let rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+      let full = path.resolve(rootDir, rel);
+      if (fs.existsSync(full) && fs.statSync(full).isDirectory()) {
+        rel = path.join(rel, 'index.html');
+        full = path.resolve(rootDir, rel);
+      }
       if (!full.startsWith(rootDir + path.sep) && full !== rootDir) {
         res.writeHead(403);
         res.end('Forbidden');
@@ -136,6 +140,11 @@ try {
   ]) {
     checkAiDisclosures({ root: distA, html });
   }
+  checkAiDisclosures({
+    root: distA,
+    html: 'aptik/index.html',
+    scanFiles: ['aptik/aptik-docs.js'],
+  });
 
   // 5. Browser tests over loopback HTTP on desktop and phone
   const started = await startStaticServer(distA);
@@ -154,7 +163,7 @@ try {
       const sectionOrder = await page.ev(`[...document.querySelectorAll('main > section')].map(s => s.id)`);
       assert.deepEqual(sectionOrder, ['intro', 'three-websites', 'features', 'recipes', 'for-developers']);
 
-      // Initial state: 17 features in DOM (1 visible at a time), 6 goal tabs, 6 recipes, 17 developer rows, zero mounted prompts
+      // Initial state: 18 features in DOM (1 visible at a time), 6 goal tabs, 7 recipes, 18 developer rows, zero mounted prompts
       const init = await page.ev(`(() => ({
         features: document.querySelectorAll('.feature-stage').length,
         visibleFeatures: [...document.querySelectorAll('.feature-stage')].filter(c => !c.hidden && getComputedStyle(c).display !== 'none').length,
@@ -168,12 +177,12 @@ try {
         aptikTracks: document.querySelectorAll('#showcase-aptik-albums .ce-tracks li').length,
       }))()`);
       assert.deepEqual(init, {
-        features: 17,
+        features: 18,
         visibleFeatures: 1,
         goalTabs: 6,
-        recipes: 6,
-        devRows: 17,
-        triggers: 24, // 1 hero + 17 features + 6 recipes
+        recipes: 7,
+        devRows: 18,
+        triggers: 26, // 1 hero + 18 features + 7 recipes
         expanded: 0,
         mounted: 0,
         badges: 3, // 3 plates in gallery-badge panel
@@ -421,7 +430,367 @@ try {
     }
   }
 
-  // 6. Verify all 3 standalone themed websites and 3 isolated demos directly
+  // 6. Verify dedicated Aptik Player docs & live Constraint Playground page (/aptik/) on desktop and phone
+  const centerOf = (pg, sel) => pg.ev(`(() => {
+    const el = [...document.querySelectorAll(${JSON.stringify(sel)})].find(x => {
+      const r = x.getBoundingClientRect();
+      const cs = getComputedStyle(x);
+      return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden';
+    });
+    if (!el) return null;
+    el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+  })()`);
+  const pointerActivate = async (pg, sel, phoneMode) => {
+    const pt = await centerOf(pg, sel);
+    assert.ok(pt, `expected visibly rendered element for ${sel}`);
+    if (phoneMode) await pg.tap(pt.x, pt.y);
+    else await pg.click(pt.x, pt.y);
+    return pt;
+  };
+  const waitForText = async (pg, sel, pattern, tries = 40) => {
+    for (let i = 0; i < tries; i++) {
+      const txt = await pg.ev(`document.querySelector(${JSON.stringify(sel)})?.textContent || ''`);
+      if (pattern.test(txt)) return txt;
+      await sleep(80);
+    }
+    return await pg.ev(`document.querySelector(${JSON.stringify(sel)})?.textContent || ''`);
+  };
+
+  for (const phone of [false, true]) {
+    const p = await browser.page(phone ? { width: 390, height: 844, mobile: true, touch: true } : { width: 1280, height: 860 });
+    try {
+      await p.nav(`${origin}/aptik/`, 450);
+      for (let i = 0; i < 40 && !(await p.ev('!!window.__aptikDocsReady')); i++) await sleep(50);
+      assert.equal(await p.ev('!!window.__aptikDocsReady'), true, 'aptik docs page must initialize cleanly');
+
+      const overflow = await p.ev(`({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth })`);
+      assert.ok(overflow.scrollWidth <= overflow.clientWidth, `horizontal overflow on /aptik/ (${phone ? 'phone' : 'desktop'}): ${JSON.stringify(overflow)}`);
+
+      // Zero static mounted AI prompts and zero nested interactive controls
+      assert.equal(await p.ev(`document.querySelectorAll('[data-ai-mounted], .ai-prompt, .ai-explain').length`), 0);
+      assert.equal(await p.ev(`document.querySelectorAll('button button, button [role="button"]').length`), 0);
+
+      // Generated Phone Handoff snippet actually calls WipHandoff.install() and returns a track-specific payload
+      const snippetCheck = await p.ev(`(() => {
+        const code = document.getElementById('ap-config-output')?.textContent || '';
+        let installed = null;
+        let sent = null;
+        let captured = null;
+        const fakeCtx = {
+          entryId: 'works-first-light',
+          workId: 'works-first-light',
+          trackId: 'first-light-t1',
+          trackIndex: 0,
+          title: 'Morning',
+          artist: 'Harbor Ensemble',
+          video: false,
+          capture: () => ({ active: true, workId: 'works-first-light', trackId: 'first-light-t2', trackIndex: 1, title: 'Low Sun', artist: 'Harbor Ensemble', wasPlaying: true, positionMs: 4200, resume: () => {} }),
+        };
+        const fakeLists = { renderCard() {}, previews: () => ({ albums: {}, songs: {} }) };
+        let mountedOpts = null;
+        const fakePlayer = { mount: o => { mountedOpts = o; } };
+        const fakeHandoff = {
+          install: cfg => { installed = cfg; },
+          send: req => { sent = req; captured = req.capture(); },
+        };
+        const fn = new Function('AptikLists', 'AptikPlayer', 'WipHandoff', 'data', 'entry', 'document', code);
+        fn(fakeLists, fakePlayer, fakeHandoff, { owner: 'Harbor Ensemble', albums: [] }, { id: 'works-first-light' }, { getElementById: () => ({}) });
+        mountedOpts.handoff.onSend(fakeCtx);
+        return {
+          installed: !!(installed && installed.appId),
+          hasPayload: !!(captured && captured.payload && captured.payload.v === 1),
+          mediaId: captured && captured.payload && captured.payload.mediaId,
+          title: captured && captured.title,
+          subtitle: captured && captured.subtitle,
+          positionMs: captured && captured.payload && captured.payload.positionMs,
+          wasPlaying: captured && captured.wasPlaying,
+          hasResume: typeof (captured && captured.resume) === 'function',
+        };
+      })()`);
+      assert.deepEqual(snippetCheck, {
+        installed: true,
+        hasPayload: true,
+        mediaId: 'first-light-t2',
+        title: 'Low Sun',
+        subtitle: 'Harbor Ensemble',
+        positionMs: 4200,
+        wasPlaying: true,
+        hasResume: true,
+      }, 'generated Phone Handoff snippet must install WipHandoff and capture live track identity and title atomically');
+
+      // Toggle hamburger menu off and on
+      await p.ev(`document.querySelector('[data-opt="menu"][data-val="false"]').click()`);
+      assert.equal(await p.ev(`!!document.querySelector('#ap-playground-card .hm-list')`), false);
+      await p.ev(`document.querySelector('[data-opt="menu"][data-val="true"]').click()`);
+      assert.equal(await p.ev(`!!document.querySelector('#ap-playground-card .hm-list')`), true);
+
+      // Toggle puller off and back on, then verify puller opens drawer without starting playback
+      await p.ev(`document.querySelector('[data-opt="puller"][data-val="false"]').click()`);
+      assert.equal(await p.ev(`!!document.querySelector('#ap-playground-card .ap-drawer-puller-hit')`), false);
+      await p.ev(`document.querySelector('[data-opt="puller"][data-val="true"]').click()`);
+      assert.equal(await p.ev(`document.querySelector('#ap-playground-card .ce-tray-drawer').hidden`), true);
+      await p.ev(`document.querySelector('#ap-playground-card .ap-drawer-puller-hit').click()`);
+      await sleep(80);
+      assert.equal(await p.ev(`document.querySelector('#ap-playground-card .ce-tray-drawer').hidden`), false);
+      assert.equal(await p.ev(`window.AptikPlayback.player.audio.paused`), true);
+
+      // Visible tracks cap = 2 with overlay scroll thumb on scroll
+      await p.ev(`document.querySelector('[data-opt="open"][data-val="true"]').click()`);
+      await p.ev(`document.querySelector('[data-opt="tracks"][data-val="2"]').click()`);
+      await sleep(120);
+      const capState = await p.ev(`(() => {
+        const ol = document.querySelector('#ap-playground-card ol.ce-tracks');
+        ol.scrollTop = 20;
+        ol.dispatchEvent(new Event('scroll'));
+        const thumb = document.querySelector('#ap-playground-card .ap-scroll-thumb');
+        return {
+          capped: ol.classList.contains('ap-tracks-capped'),
+          overflows: ol.scrollHeight > ol.clientHeight,
+          thumbScrolling: !!(thumb && thumb.classList.contains('is-scrolling')),
+          notesHidden: getComputedStyle(document.querySelector('#ap-playground-card .ce-release-tl')).display === 'none',
+        };
+      })()`);
+      assert.deepEqual(capState, { capped: true, overflows: true, thumbScrolling: true, notesHidden: true });
+
+      // Start track 2 with a real pointer click, verify it is playing, then toggle presentation options and verify track 2 stays connected & playing
+      await pointerActivate(p, '#ap-playground-card ol.ce-tracks li:nth-child(2) .tp', phone);
+      await sleep(350);
+      const beforeToggles = await p.ev(`({ state: window.AptikPlayback.player.state(), paused: window.AptikPlayback.player.audio.paused, src: window.AptikPlayback.player.audio.src })`);
+      await p.ev(`document.querySelector('[data-opt="notes"][data-val="true"]').click()`);
+      await p.ev(`document.querySelector('[data-opt="tracks"][data-val="3"]').click()`);
+      await p.ev(`document.querySelector('[data-opt="menu"][data-val="false"]').click()`);
+      await p.ev(`document.querySelector('[data-opt="menu"][data-val="true"]').click()`);
+      await p.ev(`document.querySelector('[data-opt="puller"][data-val="false"]').click()`);
+      await p.ev(`document.querySelector('[data-opt="puller"][data-val="true"]').click()`);
+      await p.ev(`document.querySelector('[data-opt="tray"][data-val="false"]').click()`);
+      await p.ev(`document.querySelector('[data-opt="tray"][data-val="true"]').click()`);
+      await sleep(120);
+      const preserved = await p.ev(`(() => {
+        const row2 = document.querySelectorAll('#ap-playground-card ol.ce-tracks li')[1];
+        const st = window.AptikPlayback.player.state();
+        return {
+          rowConnected: !!(row2 && row2.isConnected),
+          rowPlaying: !!(row2 && row2.classList.contains('is-playing')),
+          idx: st && st.index,
+          entryId: st && st.entryId,
+          playing: !!(st && st.playing),
+          notesVisible: getComputedStyle(document.querySelector('#ap-playground-card .ce-release-tl')).display !== 'none',
+          cueHidden: document.querySelector('#ap-playground-card .ap-card-shell').classList.contains('is-cue-hidden'),
+        };
+      })()`);
+      assert.equal(beforeToggles.paused, false, `track 2 must start playing before toggles: ${JSON.stringify(beforeToggles)}`);
+      assert.deepEqual(preserved, {
+        rowConnected: true,
+        rowPlaying: true,
+        idx: 1,
+        entryId: 'works-first-light',
+        playing: true,
+        notesVisible: true,
+        cueHidden: true,
+      }, 'presentation toggles must preserve active track 2 playback');
+
+      // Video card preset renders 16:9 thumbnail, camera pill, honest layout fixture caption, and configurable hoverPreview
+      await p.ev(`document.querySelector('[data-opt="mode"][data-val="video"]').click()`);
+      await sleep(120);
+      await p.ev(`document.querySelector('[data-opt="hoverPreview"][data-val="false"]').click()`);
+      const vidOffAttr = await p.ev(`document.querySelector('#ap-playground-card .ap-card-shell').dataset.hoverPreview || ''`);
+      const vidOffCode = await p.ev(`document.getElementById('ap-config-output').textContent`);
+      await p.ev(`document.querySelector('[data-opt="hoverPreview"][data-val="true"]').click()`);
+      const vidState = await p.ev(`({
+        wide: !!document.querySelector('#ap-playground-card .hm-art.is-wide'),
+        drawer: !!document.querySelector('#ap-playground-card .ce-video-drawer'),
+        cue: !!document.querySelector('#ap-playground-card .ap-media-pill'),
+        hoverOn: document.querySelector('#ap-playground-card .ap-card-shell').dataset.hoverPreview === '1',
+        honestBadge: /layout fixture/i.test(document.getElementById('ap-stage-badge')?.textContent || ''),
+      })`);
+      assert.equal(vidOffAttr, '');
+      assert.ok(vidOffCode.includes('hoverPreview: false'));
+      assert.deepEqual(vidState, { wide: true, drawer: true, cue: true, hoverOn: true, honestBadge: true });
+
+      // Switching mode to Hosted single while Open=true opens the single's drawer to match snippet and control
+      await p.ev(`document.querySelector('[data-opt="mode"][data-val="single"]').click()`);
+      await sleep(100);
+      assert.equal(await p.ev(`document.querySelector('#ap-playground-card .ce-tray-drawer').hidden`), false, 'switching to Hosted single while open=true must open its drawer');
+
+      // Switch back to Album mode, verify shareWork toggle updates DOM and snippet cleanly
+      await p.ev(`document.querySelector('[data-opt="mode"][data-val="album"]').click()`);
+      await sleep(120);
+      await p.ev(`document.querySelector('[data-opt="shareWork"][data-val="works-salt-roads"]').click()`);
+      assert.equal(await p.ev(`document.querySelector('#ap-playground-card article').dataset.shareWork`), 'works-salt-roads');
+      assert.ok((await p.ev(`document.getElementById('ap-config-output').textContent`)).includes("shareWork: 'works-salt-roads'"));
+      await p.ev(`document.querySelector('[data-opt="shareWork"][data-val=""]').click()`);
+      assert.equal(await p.ev(`document.querySelector('#ap-playground-card article').dataset.shareWork || ''`), '');
+      await pointerActivate(p, '#ap-open-handoff-btn', phone);
+
+      if (!phone) {
+        const pop1 = await p.popup({ width: 440, height: 820 });
+        assert.ok(pop1, 'desktop Phone Handoff walkthrough must open the real ?popout window');
+        try {
+          for (let i = 0; i < 40 && !(await pop1.ev(`!!document.querySelector('.p-sheet.is-ph.is-open')`)); i++) await sleep(60);
+          await sleep(600);
+          const popTrack1 = await pop1.ev(`document.querySelector('.p-sheet .ps-title')?.textContent || ''`);
+          assert.match(popTrack1, /Low Sun/, 'pop-out must keep track 2 without resetting to track 1');
+          await pointerActivate(pop1, '.p-sheet .ps-pmore', false);
+          await sleep(250);
+          await pointerActivate(pop1, '.p-sheet .ps-msend', false);
+          await sleep(200);
+          assert.equal(await pop1.ev(`(() => { const b = document.querySelector('.wph-backdrop'); return !!b && !b.hidden; })()`), true, '.wph-backdrop must exist and be visible');
+          await pointerActivate(pop1, '[data-wph-action="start-pair"]', false);
+          for (let i = 0; i < 40 && !(await pop1.ev(`!!document.querySelector('[data-wph-action="confirm-pair"]')`)); i++) await sleep(80);
+          assert.match(await pop1.ev(`document.querySelector('.wph-code')?.textContent || ''`), /^\d{6}$/);
+          await pointerActivate(pop1, '[data-wph-action="confirm-pair"]', false);
+          assert.match(await waitForText(pop1, '#wph-title', /Playing on Demo iPhone/), /Playing on Demo iPhone/);
+          await pointerActivate(pop1, '[data-wph-action="done"]', false);
+          assert.deepEqual(pop1.errors, [], 'unexpected errors in desktop pop-out (Approve)');
+        } finally {
+          await pop1.close();
+        }
+
+        // Reload /aptik/, choose Decline, play track 2, open pop-out again, and send WITHOUT re-pairing
+        await p.nav(`${origin}/aptik/`, 450);
+        for (let i = 0; i < 40 && !(await p.ev('!!window.__aptikDocsReady')); i++) await sleep(50);
+        await pointerActivate(p, '[data-opt="decision"][data-val="declined"]', false);
+        await pointerActivate(p, '[data-opt="open"][data-val="true"]', false);
+        await sleep(100);
+        await pointerActivate(p, '#ap-playground-card ol.ce-tracks li:nth-child(2) .tp', false);
+        await sleep(250);
+        await pointerActivate(p, '#ap-open-handoff-btn', false);
+        const pop2 = await p.popup({ width: 440, height: 820 });
+        assert.ok(pop2, 'second desktop ?popout after reload must open');
+        try {
+          for (let i = 0; i < 40 && !(await pop2.ev(`!!document.querySelector('.p-sheet.is-ph.is-open')`)); i++) await sleep(60);
+          await sleep(600);
+          await pointerActivate(pop2, '.p-sheet .ps-pmore', false);
+          await sleep(250);
+          await pointerActivate(pop2, '.p-sheet .ps-msend', false);
+          assert.match(await waitForText(pop2, '#wph-title', /Declined on iPhone/), /Declined on iPhone/, 'second send after reload must stay paired and verify Declined signature');
+          await pointerActivate(pop2, '[data-wph-action="resume"]', false);
+          await sleep(250);
+          assert.equal(await p.ev(`window.AptikPlayback.player.audio.paused`), false, 'Resume here must resume playback after Declined');
+          assert.deepEqual(pop2.errors, [], 'unexpected errors in desktop pop-out (Decline after reload)');
+        } finally {
+          await pop2.close();
+        }
+
+        // Verify toggling Handoff Off propagates to desktop ?popout (.ps-mphone stays hidden)
+        await pointerActivate(p, '[data-opt="handoff"][data-val="false"]', false);
+        await pointerActivate(p, '#ap-open-sheet-btn', false);
+        const popOff = await p.popup({ width: 440, height: 820 });
+        assert.ok(popOff, 'desktop ?popout with handoff off must open');
+        try {
+          for (let i = 0; i < 40 && !(await popOff.ev(`!!document.querySelector('.p-sheet.is-ph.is-open')`)); i++) await sleep(60);
+          await sleep(600);
+          assert.equal(await popOff.ev(`!!document.querySelector('.p-sheet .ps-mphone')?.hidden`), true, 'desktop ?popout must respect Handoff Off');
+          assert.deepEqual(popOff.errors, [], 'unexpected errors in desktop pop-out (Handoff Off)');
+        } finally {
+          await popOff.close();
+        }
+        await pointerActivate(p, '[data-opt="handoff"][data-val="true"]', false);
+
+        // Verify shareWork propagates to desktop ?popout (canonical share URL and self-exclusion) and deferred title displays captured track
+        await pointerActivate(p, '[data-opt="decision"][data-val="approved"]', false);
+        await pointerActivate(p, '[data-opt="shareWork"][data-val="works-salt-roads"]', false);
+        await pointerActivate(p, '#ap-open-sheet-btn', false);
+        const popSw = await p.popup({ width: 440, height: 820 });
+        assert.ok(popSw, 'desktop ?popout with shareWork must open');
+        try {
+          for (let i = 0; i < 40 && !(await popSw.ev(`!!document.querySelector('.p-sheet.is-ph.is-open')`)); i++) await sleep(60);
+          await sleep(600);
+          await pointerActivate(popSw, '.p-sheet .ps-share', false);
+          await sleep(200);
+          const swCheck = await popSw.ev(`({
+            shareHref: document.querySelector('.ps-smenu .ps-scopy')?.getAttribute('href') || '',
+            recIds: [...document.querySelectorAll('.p-sheet .ps-albums .ps-acard')].map(c => c._id),
+          })`);
+          assert.match(swCheck.shareHref, /#works-salt-roads$/, 'desktop ?popout must share canonical shareWork URL');
+          assert.equal(swCheck.recIds.includes('works-salt-roads'), false, 'desktop ?popout must exclude canonical shareWork from recommendations');
+          // Live update while Share menu remains open must refresh the anchor href without reopening
+          await pointerActivate(p, '[data-opt="shareWork"][data-val=""]', false);
+          await sleep(250);
+          const updatedShareHref = await popSw.ev(`document.querySelector('.ps-smenu.is-open .ps-scopy')?.getAttribute('href') || ''`);
+          assert.match(updatedShareHref, /#works-first-light$/, 'open Share menu anchor must refresh live on shareWork change');
+          // Verify deferred handoff confirmation displays the captured track title instead of the stale trigger title
+          await popSw.ev(`window.WipHandoff.send({
+            action: 'play',
+            title: 'Morning',
+            subtitle: 'Harbor Ensemble',
+            capture: () => ({ wasPlaying: false, title: 'Low Sun', subtitle: 'Harbor Ensemble', payload: { v: 1, mediaId: 'first-light-t2', positionMs: 1200 } }),
+          })`);
+          assert.match(await waitForText(popSw, '.wph-lead', /Low Sun/), /Low Sun/, 'deferred confirmation must display captured track title');
+          assert.deepEqual(popSw.errors, [], 'unexpected errors in desktop pop-out (shareWork & captured title)');
+        } finally {
+          await popSw.close();
+        }
+
+        // Verify ?popout resolves hosted single and video presets cleanly via findRow()
+        for (const [query, expected] of [
+          ['?popout&audio=../media/audio/tone-2.m4a&i=0', /Signal Lantern/],
+          ['?popout&video=../media/audio/tone-1.m4a&entry=pg-studio-film&i=0', /Boatyard Session/],
+        ]) {
+          const pp = await browser.page({ width: 440, height: 820 });
+          try {
+            await pp.nav(`${origin}/aptik/${query}`, 500);
+            for (let i = 0; i < 40 && !(await pp.ev(`!!document.querySelector('.p-sheet.is-open')`)); i++) await sleep(60);
+            assert.match(await pp.ev(`document.querySelector('.p-sheet .ps-title')?.textContent || ''`), expected, `?popout ${query} must resolve via findRow()`);
+            assert.deepEqual(pp.errors, [], `unexpected errors in standalone ${query}`);
+          } finally {
+            await pp.close();
+          }
+        }
+      } else {
+        for (let i = 0; i < 40 && !(await p.ev(`!!document.querySelector('.p-sheet.is-ph.is-open')`)); i++) await sleep(60);
+        await sleep(600);
+        const sheetTrack1 = await p.ev(`document.querySelector('.p-sheet .ps-title')?.textContent || ''`);
+        assert.match(sheetTrack1, /Low Sun/, 'phone sheet must keep track 2 without resetting to track 1');
+        await pointerActivate(p, '.p-sheet .ps-pmore', true);
+        await sleep(250);
+        await pointerActivate(p, '.p-sheet .ps-msend', true);
+        await sleep(200);
+        assert.equal(await p.ev(`(() => { const b = document.querySelector('.wph-backdrop'); return !!b && !b.hidden; })()`), true, '.wph-backdrop must exist and be visible');
+        await pointerActivate(p, '[data-wph-action="start-pair"]', true);
+        for (let i = 0; i < 40 && !(await p.ev(`!!document.querySelector('[data-wph-action="confirm-pair"]')`)); i++) await sleep(80);
+        assert.match(await p.ev(`document.querySelector('.wph-code')?.textContent || ''`), /^\d{6}$/);
+        await pointerActivate(p, '[data-wph-action="confirm-pair"]', true);
+        assert.match(await waitForText(p, '#wph-title', /Playing on Demo iPhone/), /Playing on Demo iPhone/);
+        await pointerActivate(p, '[data-wph-action="done"]', true);
+
+        // Reload /aptik/, toggle Decline, play track 2, send again WITHOUT re-pairing, then Resume here
+        await p.nav(`${origin}/aptik/`, 450);
+        for (let i = 0; i < 40 && !(await p.ev('!!window.__aptikDocsReady')); i++) await sleep(50);
+        await pointerActivate(p, '[data-opt="decision"][data-val="declined"]', true);
+        await pointerActivate(p, '[data-opt="open"][data-val="true"]', true);
+        await sleep(100);
+        await pointerActivate(p, '#ap-playground-card ol.ce-tracks li:nth-child(2) .tp', true);
+        await sleep(250);
+        await pointerActivate(p, '#ap-open-handoff-btn', true);
+        for (let i = 0; i < 40 && !(await p.ev(`!!document.querySelector('.p-sheet.is-ph.is-open')`)); i++) await sleep(60);
+        await sleep(600);
+        await pointerActivate(p, '.p-sheet .ps-pmore', true);
+        await sleep(250);
+        await pointerActivate(p, '.p-sheet .ps-msend', true);
+        assert.match(await waitForText(p, '#wph-title', /Declined on iPhone/), /Declined on iPhone/, 'second phone send after reload must stay paired and verify Declined signature');
+        await pointerActivate(p, '[data-wph-action="resume"]', true);
+        await sleep(250);
+        assert.equal(await p.ev(`window.AptikPlayback.player.audio.paused`), false, 'Resume here must resume playback after Declined on phone');
+        await p.ev(`document.querySelector('.p-sheet .ps-down')?.click()`);
+        await sleep(120);
+      }
+
+      // Click-to-mount AI prompt works cleanly on /aptik/
+      await p.ev(`document.querySelector('[data-ai-fold="aptik-configured-prompt"] .fold-toggle').click()`);
+      assert.equal(await p.ev(`document.querySelectorAll('.ai-prompt').length`), 1);
+      assert.ok((await p.ev(`document.querySelector('.ai-prompt').textContent`)).includes('AptikLists.renderCard'));
+
+      assert.deepEqual(p.errors, [], `unexpected errors on /aptik/ (${phone ? 'phone' : 'desktop'})`);
+      console.log('PASS site /aptik/', phone ? 'phone' : 'desktop');
+    } finally {
+      await p.close();
+    }
+  }
+
+  // 7. Verify all 3 standalone themed websites and 3 isolated demos directly
   for (const [route, expr, expected] of [
     ['/themes/photographer.html', `document.querySelectorAll('.gallery-badge svg').length === 3 && !!window.PhotoViewer && !!window.HighlightToShare`, true],
     ['/themes/musician.html', `document.querySelectorAll('.ce-tracks li').length === 4 && !!window.AptikPlayback && !!window.HighlightToShare`, true],

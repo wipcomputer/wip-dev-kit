@@ -52,8 +52,15 @@ These sit under `tools/web-player/`. Every feature below now runs from `player/a
 ## Player cards
 
 | Feature | Where |
-|---|---|
-| A small card (cover, title, artist, play) for a mix, the home page, or an album drawn as a card. | `player.js`, `player.css` |
+| --- | --- |
+| A small card (cover, title, artist, play) for a mix, the home page, or an album drawn as a card. | `player.js`, `player.css`, `player/aptik-lists.js` (`AptikLists.card`) |
+| Configurable embedded card constraints via `AptikLists.card(album, options)`: connected tray vs. open hairline (`tray`), hamburger toggle (`menu`), centered tucked drawer puller (`puller`), initial drawer state (`open`), visible tracks cap (`tracks`), closed-state media cue (`cue`), Liner notes & Also on toggle (`notes`), muted video hover preview (`hoverPreview`), canonical share/self-exclusion (`shareWork`), and optional Connect row (`connect`). | `player/aptik-lists.js`, `player.js`, `player.css` |
+| Closed-state playback cue: square `48x48` audio vs. `84x48` (`16:9`) video thumbnails and a `22x17` icon-only audio/video pill (`.ap-media-pill`) that dissolves over `1.2s` on play and returns after `cueReturnMs` paused (default `15s`; resuming cancels the timer). | `player.js` (`syncCardCue`), `player.css` (`.ap-media-pill`) |
+| Seamless tucked drawer puller: `78x10px` tab tucked `4px` behind the `z-index: 2` card/tray (zero seam) with a `106x24px` hit target (`.ap-drawer-puller-hit`). Desktop reveals on `:hover` or `:has(:focus-visible)` only (never `:focus-within`); touch displays quietly. | `player.js` (`syncPullerFor`), `player.css` (`.ap-drawer-puller`) |
+| Visible tracks cap (`data-track-cap`): measures exact N-row height in multi-track audio trays, keeps all tracks scrollable, hides native scrollbars, and shows a fading macOS-style overlay scroll thumb (`.ap-scroll-thumb`). | `player.js` (`syncTrackCaps`), `player.css` (`.ap-tracks-capped`, `.ap-scroll-thumb`) |
+| Muted video hover preview (`data-hover-preview="1"`): fine-pointer desktop plays a silent looping preview on closed `16:9` thumbnails and open video posters; blocked by reduced motion, lightbox, sheet, or active playback. | `player.js` (`bindHoverPreviews`), `player.css` (`.ap-hover-video`) |
+| Canonical `data-share-work` ID: mirrored cards (such as Home) share the canonical release URL, inherit release metadata and film backdrop, and exclude their canonical self from "More by / Also in" rows. | `player.js` (`shareTarget`, `paintAbout`, `entryArtist`) |
+| Interactive documentation and live constraint playground for all options above plus Phone Handoff. | `https://kit.wip.computer/aptik/` (`../site/aptik/index.html`) |
 | The card plays and pauses; its cover plays and opens the pop-out player (the sheet on a phone, the pop-up on desktop). | `player.js` |
 | A list button opens and closes the tracks (or video drawer, for `data-video` cards) below the card without playing. It shows for two tracks or more, or for a single-track card that carries a release block, gallery link, or service links below it. | `player.js` (`toggleCardList`), `player.css` |
 | Video cards (`data-video`) open a downward video drawer on both the list button and Play (no track row shown), and move the live `<video>` element seamlessly into the pop-up sheet or hand off playback to the pop-out window. | `player.js` (`placeVideo`, `attachVideo`, `openVideoDrawer`), `player.css` (`.ce-video-drawer`, `.p-sheet.is-video`) |
@@ -288,13 +295,24 @@ These sit under `tools/web-player/`. Every feature below now runs from `player/a
 | Button motion is off. | `player.css` |
 | Menus open without growing. | `player.css` |
 
+## Phone Handoff (`Send to Aptik Music`)
+
+Paired with [web/phone-handoff/SKILL.md](../web/phone-handoff/SKILL.md). Interactive mock walkthrough at [kit.wip.computer/aptik/#phone-handoff](https://kit.wip.computer/aptik/#phone-handoff).
+
+| Feature | Where |
+| --- | --- |
+| Optional `Send to Aptik Music` row inside the `...` menu on phones and desktop pop-out (configured via `opts.handoff` or `AptikPlayback.setHandoff(cfg)`). Automatically hidden on video entries. | `player.js` (`paintSignRow`, `setHandoff`, `.ps-mphone`) |
+| `AptikPlayback.player.captureAndPause(entryId)` captures absolute millisecond position (delegating to `?popout` when open), pauses local playback only when active, and returns a track-fenced `resume()`. | `player.js` (`captureAndPause`) |
+| Non-extractable WebCrypto ECDSA P-256 browser keypair in per-origin IndexedDB, MIT SVG QR fingerprint scan, mutual 6-digit confirmation code (`pair.confirm`), signed `wip.handoff.*.v1` requests with trusted `mediaId` + `positionMs`, short polling, and Face ID decision verification. | `../web/phone-handoff/phone-handoff.js`, `../web/phone-handoff/qr-svg.js`, `../web/phone-handoff/phone-handoff.css` |
+| Declined, expired, tampered, or revoked requests preserve **Resume here** without losing playback position. | `../web/phone-handoff/phone-handoff.js` |
+
 ## Other
 
 | Feature | Where |
 |---|---|
 | Optional `--ts` on `:root` scales every font size. | `player.css` |
 | Classes on `<html>` for the site: `is-sheet-open`, `is-bar-resizing`, `am-can`. | `player.js` |
-| An API on `window.AptikPlayback`: `openPlayer`, `openTrack`, `cueTrack`, `miniPlay`, `signInNow`, `signOut`, `amNote`, `player.state()` and more. | `player.js` |
+| An API on `window.AptikPlayback`: `openPlayer`, `openPopout`, `cueTrack`, `miniPlay`, `signInNow`, `signOut`, `amNote`, `player.state()` and more. | `player.js` |
 | The mini player carries `data-hts-avoid`, so a highlight-to-share pill keeps clear of it. | `player.js` |
 | In the pop-out window, a selected track can link to that track on the site, if the site has a highlight-to-share script. | `the pop-out page` |
 

@@ -1,8 +1,8 @@
 # WIP Computer Dev Kit: Recipes
 
-Each component in [WIP Computer Dev Kit](README.md) works on its own, and the machine-readable [catalog.json](catalog.json) lists all 17 supported features individually. Some of the most useful website experiences happen when two or three components are combined.
+Each component in [WIP Computer Dev Kit](README.md) works on its own, and the machine-readable [catalog.json](catalog.json) lists all 18 supported features individually. Some of the most useful website experiences happen when two or three components are combined.
 
-These six recipes show tested, concrete ways to wire components together without adopting a full framework. Keep your own visual design, routes, and content.
+These seven recipes show tested, concrete ways to wire components together without adopting a full framework. Keep your own visual design, routes, and content.
 
 ---
 
@@ -118,3 +118,23 @@ These six recipes show tested, concrete ways to wire components together without
 ### Verification
 
 - Run `node barbary/tests/run.mjs` and confirm `PASS barbary` (covering Unix-socket permissions, fail-closed `403` on missing or unconfirmed identity, SSRF/redirect/IPv6 checks, bearer-only heartbeats, live SSE stream termination on revoke, and `checkAiDisclosures()`).
+
+---
+
+## Send playback from your website to iPhone with Face ID
+
+**Components:** [Aptik Music Player](apple/tools/web-player/SKILL.md) + [Phone Handoff](web/phone-handoff/SKILL.md)
+**Readiness:** Requires integration (companion iPhone app and relay speaking `wip.handoff.*.v1`; offline mock demo included)
+
+### How they fit together
+
+1. Load `qr-svg.js`, `phone-handoff.js`, and `phone-handoff.css` alongside `aptik-player.js`, `aptik-player.css`, and `aptik-lists.js`.
+2. Call `WipHandoff.install({ appId, appName, relayUrl })` to initialize a non-extractable WebCrypto ECDSA P-256 keypair inside per-origin IndexedDB.
+3. Pass `handoff: { label, subtitle, canSend, onSend }` to `AptikPlayer.mount(...)` (or call `AptikPlayback.setHandoff(cfg)`). The row appears inside the player `...` menu on phones and desktop pop-out and hides automatically for video entries.
+4. Inside `onSend(ctx)`, call `ctx.capture()` inside the `capture` callback passed to `WipHandoff.send(...)` (so unpaired sends never pause playback early), read `const src = snap.active ? snap : ctx;` so deferred sends after pairing always pair the live track identity with its captured position, and return `{ wasPlaying: snap.wasPlaying, title: src.title || ctx.title || 'Track', subtitle: src.artist || ctx.artist || '', payload: { v: 1, mediaId, positionMs: snap.positionMs }, resume: snap.resume }` with a trusted track-specific `mediaId` (`src.trackId` or `${src.workId || src.entryId}:t${(src.trackIndex || 0) + 1}`).
+5. Never send arbitrary playback URLs. Signed decisions verify approval; declined, expired, tampered, or revoked requests preserve **Resume here** so playback restores smoothly.
+
+### Verification
+
+- Open [kit.wip.computer/aptik/#phone-handoff](https://kit.wip.computer/aptik/#phone-handoff) to walk through the live offline mock flow inside the real Aptik `...` menu.
+- Run `node apple/tests/run.mjs` and `node web/tests/run.mjs`.

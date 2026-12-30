@@ -447,12 +447,13 @@
       "id": "aptik-music-player",
       "name": "Aptik Music Player",
       "category": "music",
-      "intent": "Play albums, DJ mixes, playlists, and hosted audio inside your own website design with a desktop mini bar, phone pill, full sheet, pop-out window, and lock-screen controls.",
+      "intent": "Play albums, DJ mixes, playlists, hosted audio, and video cards inside your own website design with configurable card constraints (hamburger, tucked puller, track cap, media cue, Liner notes), desktop mini bar, phone pill, full sheet, pop-out window, lock-screen controls, and optional Phone Handoff.",
       "aliases": [
         "web audio player",
         "album tracklist player",
         "apple music preview player",
-        "persistent music bar"
+        "persistent music bar",
+        "embedded player constraints"
       ],
       "readiness": "requires-integration",
       "runtimeRequirement": "Browser only for local/preview tracks (optional MusicKit sign-in remains unverified)",
@@ -464,9 +465,9 @@
         "wordpress": "requires-adaptation",
         "routing": "Appends mini bar and sheet to document.body; pass a unique storagePrefix and optional popoutUrl (?popout).",
         "clientNav": "Playback continues across hash or client-side page changes as long as the player mount stays alive.",
-        "notes": "Plays 30-second public previews or hosted audio with no account. Optional MusicKit sign-in for full tracks is wired in code but unverified."
+        "notes": "Plays 30-second public previews or hosted audio/video with no account. Configure card constraints via AptikLists.card(album, options) and wire Send to Aptik Music with opts.handoff. Optional MusicKit sign-in for full tracks is wired in code but unverified."
       },
-      "hostRequirements": "CSS theme tokens, album/track JSON data, and AptikLists.render() + AptikPlayer.mount() wiring.",
+      "hostRequirements": "CSS theme tokens, album/track JSON data, and AptikLists.render() or AptikLists.card() + AptikPlayer.mount() wiring.",
       "sourceFiles": [
         "apple/tools/web-player/player/aptik-player.js",
         "apple/tools/web-player/player/aptik-player.css",
@@ -480,22 +481,79 @@
         "path": "demos/aptik.html",
         "anchor": "feature-aptik-music-player"
       },
+      "referencePage": "aptik/",
       "liveExample": "https://parkertoddbrooks.com/#works/works-in-country",
       "verification": {
         "command": "node apple/tests/run.mjs",
-        "expected": "Track playback, mini bar, phone pill, full sheet, pop-out window, and multi-page handoff checks pass."
+        "expected": "Track playback, card constraints (hamburger, puller, track cap, cue timer, shareWork), mini bar, phone pill, full sheet, pop-out window, and multi-page handoff checks pass."
       },
       "related": [
+        "phone-handoff",
         "player-handoff",
         "photo-viewer",
         "page-gestures",
         "playlist-insights"
       ],
-      "version": "1.0.0",
+      "version": "1.2.0",
       "acceptanceCriteria": [
         "Clicking any track row starts playback and opens the desktop mini bar or phone pill.",
+        "Embedded cards honor menu, puller, open, tracks cap with overlay scroll thumb, cue dissolve/return, notes, and shareWork options.",
         "Advancing tracks, seeking, volume/mute, and Media Session metadata work without console errors.",
         "Player styles inherit the host site's CSS variables and preserve apple/LICENSE."
+      ]
+    },
+    {
+      "id": "phone-handoff",
+      "name": "Phone Handoff (Send to Aptik Music)",
+      "category": "music",
+      "intent": "Pair a browser origin with a native iPhone app using WebCrypto ECDSA P-256 keys, QR fingerprint scanning, a mutual 6-digit matching code, and Face ID handoff directly from the Aptik player ... menu or a standalone button.",
+      "aliases": [
+        "send to iphone",
+        "send to aptik music",
+        "web to native handoff",
+        "qr phone pairing"
+      ],
+      "readiness": "requires-integration",
+      "runtimeRequirement": "Browser WebCrypto + IndexedDB, companion iPhone app, and relay speaking wip.handoff.*.v1 (offline mock demo included)",
+      "dependencies": "None",
+      "compatibility": {
+        "staticHtml": "verified",
+        "spaReact": "requires-adaptation",
+        "ssgAstroNext": "requires-adaptation",
+        "wordpress": "requires-adaptation",
+        "routing": "Per-origin IndexedDB keypair and pairing state; pass opts.handoff to AptikPlayer.mount() or call AptikPlayback.setHandoff(cfg).",
+        "clientNav": "Handoff dialog appends to document.body and persists pairing per browser origin across route changes.",
+        "notes": "Ships a zero-dependency MIT SVG QR encoder and sends compact trusted media IDs (never arbitrary playback URLs). Preserves Resume here on decline, expiry, or revocation."
+      },
+      "hostRequirements": "HTTPS origin (or localhost), compatible wip.handoff.*.v1 relay URL, companion iPhone app, and optional Aptik player handoff callback.",
+      "sourceFiles": [
+        "web/phone-handoff/phone-handoff.js",
+        "web/phone-handoff/phone-handoff.css",
+        "web/phone-handoff/qr-svg.js"
+      ],
+      "licenseFile": "LICENSE",
+      "agentGuide": "web/phone-handoff/SKILL.md",
+      "demoPath": "web/phone-handoff/demo.html",
+      "showcaseDemo": {
+        "mode": "walkthrough",
+        "anchor": "feature-phone-handoff"
+      },
+      "referencePage": "aptik/#phone-handoff",
+      "liveExample": null,
+      "verification": {
+        "command": "node web/tests/run.mjs",
+        "expected": "Offline Harbor Tape demo completes pairing, signature verification, decline recovery, expiry, revocation, and focus checks on desktop and phone."
+      },
+      "related": [
+        "aptik-music-player",
+        "player-handoff"
+      ],
+      "version": "1.0.0",
+      "acceptanceCriteria": [
+        "Browser keys are non-extractable ECDSA P-256 keys kept in per-origin IndexedDB with mutual QR fingerprint and 6-digit matching code confirmation.",
+        "Requests send trusted item identifiers and playback positions (never arbitrary URLs) and verify signed phone decisions.",
+        "Declined, expired, tampered, or revoked requests preserve Resume here without losing playback position.",
+        "MIT license notice is preserved alongside qr-svg.js, phone-handoff.js, and phone-handoff.css."
       ]
     },
     {
@@ -1031,6 +1089,19 @@
       "guideAnchor": "host-a-barbary-room-behind-your-website",
       "notes": "Keep Ask replies strictly status-only (never put invite links or secrets in Ask), confirm each member's Tailscale-User-Login explicitly on the owner console, and keep guest traffic on a dedicated sidecar node.",
       "verification": "Run node barbary/tests/run.mjs and verify PASS barbary, including Unix-socket permissions, SSRF blocks, SSE revocation, and checkAiDisclosures()."
+    },
+    {
+      "id": "send-to-phone",
+      "title": "Send playback from your website to iPhone with Face ID",
+      "goal": "Add a Send to Aptik Music action inside the Aptik player ... menu so visitors pair their browser origin with a native iPhone app via QR and 6-digit code and hand off playback at the exact millisecond.",
+      "features": [
+        "aptik-music-player",
+        "phone-handoff"
+      ],
+      "readiness": "requires-integration",
+      "guideAnchor": "send-playback-from-your-website-to-iphone-with-face-id",
+      "notes": "Requires a compatible relay speaking wip.handoff.*.v1 and a companion native app. Video entries are automatically excluded from handoff.",
+      "verification": "Run node apple/tests/run.mjs and node web/tests/run.mjs, or walk through the live mock relay on kit.wip.computer/aptik/#phone-handoff."
     }
   ]
 }

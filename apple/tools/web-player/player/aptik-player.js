@@ -35,9 +35,15 @@
 //                album row). Default '#' + id.
 //   popoutUrl    the page the expand arrows open in its own window (default './?popout'): the same page, marked with
 //                html.is-popout before anything draws (see SKILL.md).
+//   handoff      optional { label, subtitle, canSend(ctx), onSend(ctx) } adding a phone-handoff row to the ... menu
+//                on phones and the desktop pop-out (also updatable at runtime via window[global].setHandoff(cfg)).
+//   cueReturnMs  milliseconds paused before a card's closed-state media pill (.ap-media-pill) fades back in (default 15000).
 //
 // Markup it adds to the contract: a track list with data-whole holds whole songs hosted on the site (no "(preview)" after
-// their titles, no Connect to Apple Music for them; the format under the scrubber is the list's data-quality, or none). aptik-lists.js sets it unless an album says its tracks are previews.
+// their titles, no Connect to Apple Music for them; the format under the scrubber is the list's data-quality, or none).
+// aptik-lists.js sets it unless an album says its tracks are previews. Embedded player cards may also set data-share-work
+// (canonical share and self-exclusion ID), data-track-cap (visible rows cap with overlay scroll thumb), .ap-card-shell
+// (media pill, tucked drawer puller, muted [data-hover-preview="1"] video preview), and data-notes="off".
 //
 // The markup it reads and fills (track lists, entries, playlist cards, player cards), the CSS it needs (aptik-player.css),
 // and the hooks for a site's own touch gestures are in SKILL.md. What each element does and why: DESIGN.md.
@@ -67,38 +73,123 @@
     const LINK = opts.linkTo || (id => '#' + (id || ''));
     const POPOUT = opts.popoutUrl || './?popout';
     const HOSTED = '.ce-previews[data-audio], .ce-previews[data-video], .ce-previews[data-whole]';   // songs and videos hosted on the site, played whole
+    const CUE_RETURN_MS = Number.isFinite(opts.cueReturnMs) && opts.cueReturnMs >= 0 ? opts.cueReturnMs : 15000;
+    const FINE_HOVER_MQ = matchMedia('(hover: hover) and (pointer: fine)');
+    const REDUCED_MOTION_MQ = matchMedia('(prefers-reduced-motion: reduce)');
+    let HANDOFF = opts.handoff || null;
     if (!API.amIcon) API.amIcon = AM_ICON;
 
       // The filled, rounded play and pause of the players (Apple Music's shapes, drawn here), on every row too.
       const D_PLAY = 'M7.2 4.7v14.6c0 1 1.1 1.6 1.9 1.1l11.4-7.3c.8-.5.8-1.7 0-2.2L9.1 3.6c-.8-.5-1.9.1-1.9 1.1z', D_PAUSE = '<rect x="5.6" y="4" width="4.6" height="16" rx="1.6"/><rect x="13.8" y="4" width="4.6" height="16" rx="1.6"/>';
       const PLAY = `<svg class="pl" viewBox="0 0 24 24" aria-hidden="true"><path d="${D_PLAY}"/></svg><svg class="pz" viewBox="0 0 24 24" aria-hidden="true">${D_PAUSE}</svg>`;
       const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-      const len = ms => { if (!ms) return ''; const s = Math.round(ms / 1000); return `<span class="tp-len">${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span>`; };
+      const byId = id => (id ? document.getElementById(String(id)) : null);
+      const inEntry = (el, id) => { const t = byId(id); return !!(el && t && t.contains(el)); };
+      const firstTpIn = id => { const t = byId(id); return t ? t.querySelector('.ce-previews li .tp') : null; };
+      const findAlbumOl = (album, only, scope) => [...(scope || document).querySelectorAll('.ce-previews[data-album]')].find(o => o.dataset.album === String(album) && (only ? !!o.dataset.only : !o.dataset.only)) || null;
+      const safeAspect = v => { const m = String(v || '').trim().match(/^(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+(?:\.\d+)?))?$/); if (!m) return '16 / 9'; const w = parseFloat(m[1]), h = m[2] ? parseFloat(m[2]) : null; if (!(w > 0 && isFinite(w)) || (h !== null && !(h > 0 && isFinite(h)))) return '16 / 9'; return h !== null ? `${w} / ${h}` : String(w); };
+      const len = ms => { const n = Number(ms); if (!(n > 0 && isFinite(n))) return ''; const s = Math.round(n / 1000); return `<span class="tp-len">${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span>`; };
       API.trackLen = len;
       const btn = (src, name) => `<button type="button" class="tp" data-src="${esc(src)}" aria-label="Play a preview of ${esc(name)}">${PLAY}</button>`;
-      let P = null;
+      let P = null, previewsGen = 0, initRestored = false;
+      let beforeReplaceOl = null, afterReplaceOl = null;
       // Playlist rows (li[data-song]): the button goes before the title.
       // Playlist rows: number, then the play button, then the title with the artist under it (both in one column).
-      const addPlayButtons = root => { if (!P) return; root.querySelectorAll('li[data-song]').forEach(li => { if (li.querySelector('.tp, .tp-gap')) return; const src = P.songs && P.songs[li.dataset.song]; const n = li.querySelector('.n'); if (!n) return;
+      const addPlayButtons = (root, replace) => { if (!P) return; root.querySelectorAll('li[data-song]').forEach(li => {
+        const existing = li.querySelector('.tp, .tp-gap');
+        const src = P.songs && P.songs[li.dataset.song];
+        if (existing && !replace) return;
+        if (existing) {
+          if (src && existing.classList.contains('tp')) { existing.dataset.src = src; return; }
+          if (!src && existing.classList.contains('tp-gap')) return;
+          existing.outerHTML = src ? btn(src, li.dataset.name || li.querySelector('.t').textContent) : '<span class="tp-gap"></span>';
+          li.classList.add('has-tp');
+          return;
+        }
+        const n = li.querySelector('.n'); if (!n) return;
         n.insertAdjacentHTML('afterend', src ? btn(src, li.dataset.name || li.querySelector('.t').textContent) : '<span class="tp-gap"></span>'); li.classList.add('has-tp'); }); };
       API.addPlayButtons = addPlayButtons;
-      loadPreviews().then(data => { P = data; API.P = data;
-        document.querySelectorAll('[data-rb]').forEach(el => { const it = RB().item(el.dataset.rb); if (it) el.innerHTML = RB().html(it, P, { lines: !el.classList.contains('ce-release-col'), part: el.dataset.rbPart || '' }); });   /* the release blocks; the desktop right column has the links only, not the date lines */
+      const populateEntries = (scope, opt) => {
+        if (!P) return;
+        const replace = !!(opt && opt.replace);
+        const rootEl = scope || document;
+        const pendingAfter = [];
+        if (typeof RB === 'function' && RB()) {
+          rootEl.querySelectorAll('[data-rb]').forEach(el => { const it = RB().item(el.dataset.rb); if (it) el.innerHTML = RB().html(it, P, { lines: !el.classList.contains('ce-release-col'), part: el.dataset.rbPart || '' }); });   /* the release blocks; the desktop right column has the links only, not the date lines */
+        }
         // Albums: the same track list as the site's others, numbered, a play button on each.
-        for (const ol of document.querySelectorAll('.ce-previews[data-album]')) { const al = P.albums[ol.dataset.album]; if (!al || !al.tracks.length) continue;
-          const tracks = ol.dataset.only ? al.tracks.filter(t => t.name === ol.dataset.only) : al.tracks; if (!tracks.length) continue;
+        for (const ol of rootEl.querySelectorAll('.ce-previews[data-album]')) {
+          if (!replace && ol.children.length) continue;
+          const al = P.albums && P.albums[ol.dataset.album];
+          const wasPopulated = ol.classList.contains('tp-list');
+          const wasHidden = ol.hidden;
+          const saved = replace && beforeReplaceOl ? beforeReplaceOl(ol) : null;
+          if (!al || !al.tracks.length) {
+            if (replace && wasPopulated) { ol.innerHTML = ''; pendingAfter.push([ol, saved]); }
+            continue;
+          }
+          const tracks = ol.dataset.only ? al.tracks.filter(t => t.name === ol.dataset.only) : al.tracks;
+          if (!tracks.length) {
+            if (replace && wasPopulated) { ol.innerHTML = ''; pendingAfter.push([ol, saved]); }
+            continue;
+          }
           ol.classList.add('tp-list');
-          ol.innerHTML = tracks.map((t, i) => `<li${t.id ? ` data-id="${t.id}"` : ''}${t.art ? ` data-art="${esc(t.art)}"` : ''}><span class="n">${String(ol.dataset.only ? i + 1 : (t.n || i + 1)).padStart(2, '0')}</span>${t.preview ? btn(t.preview, t.name) : '<span class="tp-gap"></span>'}<span class="tp-name">${esc(t.name)}${t.artist ? `<span class="tp-artist"> · ${esc(t.artist)}</span>` : ''}</span>${len(t.ms)}</li>`).join('');
-          if (ol.dataset.collapsed) { const tl = ol.closest('.ce-tl'); const open = !!ol.dataset.open; if (tl) tl.hidden = !open; ol.hidden = !open; } else ol.hidden = false; }   // data-open: a card explicitly set to open on load; otherwise loads closed
-        document.querySelectorAll('.ce-previews[data-audio]').forEach(ol => { ol.classList.add('tp-list'); ol.innerHTML = `<li><span class="n">01</span>${btn(ol.dataset.audio, ol.dataset.name)}<span class="tp-name">${esc(ol.dataset.name)}</span></li>`; if (ol.dataset.collapsed) { const tl = ol.closest('.ce-tl'); const open = !!ol.dataset.open; if (tl) tl.hidden = !open; ol.hidden = !open; } else ol.hidden = false;
-          fetch(ol.dataset.audio).then(r => r.text()).then(m => { const ms = [...m.matchAll(/#EXTINF:([\d.]+)/g)].reduce((a, x) => a + parseFloat(x[1]) * 1000, 0); if (ms) ol.querySelector('li').insertAdjacentHTML('beforeend', len(ms)); }).catch(() => {}); });   // a track hosted here (not on Apple Music)
-        document.querySelectorAll('.ce-previews[data-video]').forEach(ol => { ol.classList.add('tp-list'); ol.innerHTML = `<li><span class="n">01</span>${btn(ol.dataset.video, ol.dataset.name)}<span class="tp-name">${esc(ol.dataset.name)}</span></li>`; ol.hidden = true; });   // a video hosted here: row stays hidden so only the video plays
-        document.querySelectorAll('.pl-tracklist').forEach(addPlayButtons);   // any tracklist already open
-        document.querySelectorAll('.ce-aptik[data-album]').forEach(a => { if (!(P.albums[a.dataset.album] || {}).tracks?.length) a.hidden = true; });
-        document.querySelectorAll('.mix-card[data-album]').forEach(c => { const al = P.albums[c.dataset.album] || {}; const n = (al.tracks || []).length; c.hidden = !n; const lb = c.querySelector('.hm-list'); if (lb) { const wrap = c.nextElementSibling, hasExtra = !!(wrap && wrap.querySelector('.ce-release-tl, .ce-gallery-link, .ce-tl-links')); lb.hidden = !n || (n < 2 && !hasExtra); const open = lb.getAttribute('aria-expanded') === 'true'; lb.setAttribute('aria-label', open ? 'Hide the tracks' : 'Show the tracks'); } if (al.art) { const im = c.querySelector('img'); if (im && !im.src.endsWith(al.art)) im.src = al.art; } });   // Apple has no tracks for it: no Aptik Music
+          ol.innerHTML = tracks.map((t, i) => {
+            const nNum = !ol.dataset.only && Number.isInteger(Number(t.n)) && Number(t.n) > 0 ? Number(t.n) : (i + 1);
+            return `<li${t.id ? ` data-id="${esc(t.id)}"` : ''}${t.art ? ` data-art="${esc(t.art)}"` : ''}><span class="n">${esc(String(nNum).padStart(2, '0'))}</span>${t.preview ? btn(t.preview, t.name) : '<span class="tp-gap"></span>'}<span class="tp-name">${esc(t.name)}${t.artist ? `<span class="tp-artist"> · ${esc(t.artist)}</span>` : ''}</span>${len(t.ms)}</li>`;
+          }).join('');
+          if (ol.dataset.collapsed) { const tl = ol.closest('.ce-tl'); const open = wasPopulated ? !wasHidden : !!ol.dataset.open; if (tl) tl.hidden = !open; ol.hidden = !open; } else ol.hidden = false;
+          if (replace) pendingAfter.push([ol, saved]);
+        }
+        rootEl.querySelectorAll('.ce-previews[data-audio]').forEach(ol => {
+          if (!replace && ol.children.length) return;
+          const wasPopulated = ol.classList.contains('tp-list');
+          const wasHidden = ol.hidden;
+          if (replace && wasPopulated && ol.children.length === 1) {
+            const curSrc = ol.querySelector('.tp')?.dataset.src || '';
+            const curName = ol.querySelector('.tp-name')?.textContent || '';
+            if (curSrc === (ol.dataset.audio || '') && curName === (ol.dataset.name || '')) return;
+          }
+          const saved = replace && beforeReplaceOl ? beforeReplaceOl(ol) : null;
+          ol.classList.add('tp-list'); ol.innerHTML = `<li><span class="n">01</span>${btn(ol.dataset.audio, ol.dataset.name)}<span class="tp-name">${esc(ol.dataset.name)}</span></li>`; if (ol.dataset.collapsed) { const tl = ol.closest('.ce-tl'); const open = wasPopulated ? !wasHidden : !!ol.dataset.open; if (tl) tl.hidden = !open; ol.hidden = !open; } else ol.hidden = false;
+          if (replace) pendingAfter.push([ol, saved]);
+          if (/\.m3u8$/i.test(ol.dataset.audio)) fetch(ol.dataset.audio).then(r => r.text()).then(m => { const ms = [...m.matchAll(/#EXTINF:([\d.]+)/g)].reduce((a, x) => a + parseFloat(x[1]) * 1000, 0); if (ms && ol.querySelector('li') && !ol.querySelector('.tp-len')) ol.querySelector('li').insertAdjacentHTML('beforeend', len(ms)); }).catch(() => {});
+        });   // a track hosted here (not on Apple Music)
+        if (replace && afterReplaceOl) {
+          for (const [ol, saved] of pendingAfter) afterReplaceOl(ol, saved);
+          if (pendingAfter.length && API.refreshAbout) API.refreshAbout();
+        }
+        rootEl.querySelectorAll('.ce-previews[data-video]').forEach(ol => {
+          if (!ol.children.length) { ol.classList.add('tp-list'); ol.innerHTML = `<li><span class="n">01</span>${btn(ol.dataset.video, ol.dataset.name)}<span class="tp-name">${esc(ol.dataset.name)}</span></li>`; }
+          ol.hidden = true;
+        });   // a video hosted here: row stays hidden so only the video plays
+        rootEl.querySelectorAll('.pl-tracklist').forEach(r => addPlayButtons(r, replace));   // any tracklist already open
+        rootEl.querySelectorAll('.ce-aptik[data-album]').forEach(a => { if (!(P.albums && P.albums[a.dataset.album] || {}).tracks?.length) a.hidden = true; });
+        rootEl.querySelectorAll('.mix-card[data-album]').forEach(c => {
+          const al = (P.albums && P.albums[c.dataset.album]) || {}; const n = (al.tracks || []).length; c.hidden = !n;
+          const lb = c.querySelector('.hm-list');
+          if (lb) {
+            const wrap = c.nextElementSibling, hasExtra = !!(wrap && (wrap.querySelector('.ce-release-tl, .ce-release-tray, .ce-gallery-link, .ce-tl-links')));
+            lb.hidden = !n || (n < 2 && !hasExtra);
+            const open = wrap ? !wrap.hidden : lb.getAttribute('aria-expanded') === 'true';
+            lb.setAttribute('aria-expanded', String(open));
+            lb.setAttribute('aria-label', open ? 'Hide the tracks' : 'Show the tracks');
+          }
+          if (al.art) { const im = c.querySelector('img'); if (im && !im.src.endsWith(al.art)) im.src = al.art; }
+        });   // Apple has no tracks for it: no Aptik Music
         if (API.addArtPlay) API.addArtPlay();   // the play button on covers, now Aptik Music's links are settled
-        restoreNow();   // phones: the pill back as it was before the reload, paused
-        if (POP) popoutOpen();   /* the pop-out window: its track, and the player open */
+        if (API.syncCards) API.syncCards(rootEl);
+      };
+      const initGen = ++previewsGen;
+      loadPreviews().then(data => {
+        if (initGen !== previewsGen) return;
+        P = data; API.P = data;
+        populateEntries(document, { replace: true });
+        if (!initRestored) {
+          initRestored = true;
+          restoreNow();   // phones: the pill back as it was before the reload, paused
+          if (POP) popoutOpen();   /* the pop-out window: its track, and the player open */
+        }
       }).catch(() => {});
       // The pop-out (this page in its own window, index.html?popout, opened by the mini player's expand arrows) runs this
       // same player. Opened from the site, it borrows the site's audio element and its Apple Music player instead of making
@@ -128,7 +219,188 @@
         if (typeof hostEl.moveBefore === 'function') { try { hostEl.moveBefore(el, null); return; } catch (e) {} }
         const wasPlaying = !el.paused; hostEl.appendChild(el); if (wasPlaying && el.paused) el.play().catch(() => {}); };
       const openVideoDrawer = entry => { if (!entry) return; const wrap = entry.querySelector('.ce-video-drawer'); if (!wrap) return; wrap.hidden = false;
-        const lb = entry.querySelector('.play-card .hm-list'); if (lb) { lb.setAttribute('aria-expanded', 'true'); lb.setAttribute('aria-label', 'Hide video'); } };
+        const lb = entry.querySelector('.play-card .hm-list'); if (lb) { lb.setAttribute('aria-expanded', 'true'); lb.setAttribute('aria-label', 'Hide video'); }
+        syncPullerFor(wrap); };
+      const syncPullerFor = wrap => {
+        if (!wrap) return;
+        const shell = wrap.closest('.ap-card-shell');
+        if (!shell) return;
+        const hit = shell.querySelector('.ap-drawer-puller-hit');
+        if (!hit) return;
+        const open = !wrap.hidden;
+        const vid = wrap.classList.contains('ce-video-drawer');
+        hit.setAttribute('aria-expanded', String(open));
+        hit.setAttribute('aria-label', vid ? (open ? 'Close video tray' : 'Open video tray') : (open ? 'Close tracklist tray' : 'Open tracklist tray'));
+      };
+      const syncPullers = scope => { (scope || document).querySelectorAll('.ap-card-shell .ce-tray-drawer, .ap-card-shell .ce-video-drawer, .ap-card-shell .ce-tl').forEach(syncPullerFor); };
+      const bindTrackScrollThumb = ol => {
+        if (!ol || ol.dataset.apScrollBound) return;
+        ol.dataset.apScrollBound = '1';
+        let hideTimer = 0;
+        const paintThumb = show => {
+          const tray = ol.closest('.ce-audio-tray') || ol.closest('.ce-tl');
+          if (!tray) return;
+          let thumb = tray.querySelector('.ap-scroll-thumb');
+          if (!thumb) { thumb = document.createElement('span'); thumb.className = 'ap-scroll-thumb'; thumb.setAttribute('aria-hidden', 'true'); tray.appendChild(thumb); }
+          const clientH = ol.clientHeight, scrollH = ol.scrollHeight;
+          if (scrollH <= clientH + 1) { thumb.classList.remove('is-scrolling'); return; }
+          const thumbH = Math.max(24, Math.round((clientH / scrollH) * clientH));
+          const maxScroll = Math.max(1, scrollH - clientH);
+          const thumbTop = ol.offsetTop + Math.round((ol.scrollTop / maxScroll) * (clientH - thumbH));
+          thumb.style.height = thumbH + 'px';
+          thumb.style.top = thumbTop + 'px';
+          if (show) {
+            thumb.classList.add('is-scrolling');
+            if (hideTimer) clearTimeout(hideTimer);
+            hideTimer = setTimeout(() => { hideTimer = 0; thumb.classList.remove('is-scrolling'); }, 700);
+          }
+        };
+        ol.addEventListener('scroll', () => paintThumb(true), { passive: true });
+      };
+      const syncTrackCaps = scope => {
+        (scope || document).querySelectorAll('.ce-tracks[data-track-cap], .ce-previews[data-track-cap]').forEach(ol => {
+          const cap = parseInt(ol.dataset.trackCap, 10);
+          const items = ol.children;
+          if (!Number.isInteger(cap) || cap < 1 || items.length <= cap) {
+            ol.classList.remove('ap-tracks-capped');
+            ol.style.maxHeight = '';
+            const thumb = (ol.closest('.ce-audio-tray') || ol.closest('.ce-tl'))?.querySelector('.ap-scroll-thumb');
+            if (thumb) thumb.classList.remove('is-scrolling');
+            return;
+          }
+          ol.classList.add('ap-tracks-capped');
+          ol.style.setProperty('--ap-track-cap', String(cap));
+          bindTrackScrollThumb(ol);
+          if (ol.hidden || !ol.offsetParent) return;
+          const exactH = Math.ceil(items[cap - 1].getBoundingClientRect().bottom - items[0].getBoundingClientRect().top);
+          if (exactH > 0) ol.style.maxHeight = exactH + 'px';
+        });
+      };
+      const cueState = new Map();
+      const pruneCardState = () => {
+        for (const [k, st] of cueState) {
+          const el = byId(k);
+          if (!el || !el.isConnected) {
+            if (st.timer) clearTimeout(st.timer);
+            cueState.delete(k);
+          } else if (!st.hidden && !st.wasPlaying && !st.timer) {
+            cueState.delete(k);
+          }
+        }
+        for (const h of [...activeHoverHosts]) {
+          const sh = h && h.closest && h.closest('.ap-card-shell');
+          if (!h || !h.isConnected || !sh || sh.dataset.hoverPreview !== '1') stopHoverPreview(h);
+        }
+      };
+      const syncCardCue = (btn, playing) => {
+        const shell = btn && btn.closest('.ap-card-shell');
+        if (!shell) return;
+        const entry = btn.closest('.credit-entry[id]');
+        const key = (entry && entry.id) || btn.dataset.playNow;
+        if (!key) return;
+        let st = cueState.get(key);
+        if (!st) {
+          if (!playing) { shell.classList.remove('is-cue-hidden'); return; }
+          st = { timer: 0, hidden: false, wasPlaying: false };
+          cueState.set(key, st);
+        }
+        if (playing) {
+          if (st.timer) { clearTimeout(st.timer); st.timer = 0; }
+          st.hidden = true;
+          st.wasPlaying = true;
+          shell.classList.add('is-cue-hidden');
+        } else if (st.wasPlaying) {
+          st.wasPlaying = false;
+          if (st.timer) clearTimeout(st.timer);
+          st.timer = setTimeout(() => {
+            st.timer = 0;
+            st.hidden = false;
+            const liveShell = byId(key)?.querySelector('.ap-card-shell') || (shell.isConnected ? shell : null);
+            if (liveShell && !liveShell.querySelector('.play-card.is-playing')) liveShell.classList.remove('is-cue-hidden');
+            if (!liveShell || !liveShell.querySelector('.play-card.is-playing')) cueState.delete(key);
+          }, CUE_RETURN_MS);
+        } else {
+          shell.classList.toggle('is-cue-hidden', !!st.hidden);
+        }
+      };
+      const activeHoverHosts = new Set();
+      let hoverGlobalBound = false;
+      const hoverBlocked = () => {
+        if (!FINE_HOVER_MQ.matches || REDUCED_MOTION_MQ.matches) return true;
+        const de = document.documentElement;
+        if (de.classList.contains('is-pic-open') || de.classList.contains('is-sheet-open')) return true;
+        return !!(cur && !shownPaused());
+      };
+      const stopHoverPreview = host => {
+        if (!host) return;
+        host.dataset.apHoverActive = '';
+        activeHoverHosts.delete(host);
+        const vid = host.querySelector('video.ap-hover-video');
+        if (!vid) return;
+        vid.classList.remove('is-ready');
+        try { vid.pause(); } catch (e) {}
+      };
+      const stopEntryHoverPreviews = entry => { if (entry) entry.querySelectorAll('.hm-art.is-wide, .ce-video-slot').forEach(stopHoverPreview); };
+      const stopAllHoverPreviews = () => { [...activeHoverHosts].forEach(stopHoverPreview); };
+      const startHoverPreview = host => {
+        if (!host || hoverBlocked()) return;
+        const shell = host.closest('.ap-card-shell');
+        if (!shell || shell.dataset.hoverPreview !== '1') return;
+        const entry = host.closest('.ap-video-entry');
+        if (!entry) return;
+        const cardBtn = entry.querySelector('.play-card[data-play-now]');
+        if (cardBtn && cardBtn.classList.contains('is-playing')) return;
+        if (host.classList.contains('ce-video-slot') && host.classList.contains('has-video')) return;
+        const src = entry.querySelector('ol[data-video]')?.dataset.video;
+        if (!src) return;
+        let vid = host.querySelector('video.ap-hover-video');
+        if (!vid) {
+          vid = document.createElement('video');
+          vid.className = 'ap-hover-video';
+          vid.muted = true; vid.defaultMuted = true; vid.volume = 0; vid.loop = true; vid.playsInline = true; vid.preload = 'auto';
+          vid.setAttribute('muted', ''); vid.setAttribute('playsinline', ''); vid.setAttribute('aria-hidden', 'true');
+          vid.src = src;
+          const markReady = () => { if (host.dataset.apHoverActive === '1' && !hoverBlocked()) vid.classList.add('is-ready'); };
+          vid.addEventListener('playing', markReady); vid.addEventListener('loadeddata', markReady);
+          const before = host.classList.contains('ce-video-slot') ? host.querySelector('.ce-video-hit') : null;
+          if (before) host.insertBefore(vid, before); else host.appendChild(vid);
+        }
+        vid.muted = true; vid.volume = 0; host.dataset.apHoverActive = '1'; activeHoverHosts.add(host);
+        if (vid.readyState >= 2) vid.classList.add('is-ready');
+        const pr = vid.play(); if (pr && typeof pr.catch === 'function') pr.catch(() => { if (host.dataset.apHoverActive === '1') vid.classList.remove('is-ready'); });
+      };
+      const bindHoverPreviews = scope => {
+        (scope || document).querySelectorAll('.ap-card-shell[data-hover-preview="1"]').forEach(shell => {
+          shell.querySelectorAll('.play-card.is-video-card .hm-art.is-wide, .ce-video-slot').forEach(host => {
+            if (host.dataset.apHoverBound) return;
+            host.dataset.apHoverBound = '1';
+            host.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') startHoverPreview(host); });
+            host.addEventListener('pointerleave', () => stopHoverPreview(host));
+          });
+        });
+        if (!hoverGlobalBound) {
+          hoverGlobalBound = true;
+          document.addEventListener('visibilitychange', () => { if (document.hidden) stopAllHoverPreviews(); });
+          window.addEventListener('hashchange', stopAllHoverPreviews);
+          if (REDUCED_MOTION_MQ.addEventListener) REDUCED_MOTION_MQ.addEventListener('change', () => { if (REDUCED_MOTION_MQ.matches) stopAllHoverPreviews(); });
+          if (FINE_HOVER_MQ.addEventListener) FINE_HOVER_MQ.addEventListener('change', () => { if (!FINE_HOVER_MQ.matches) stopAllHoverPreviews(); });
+          new MutationObserver(() => { if (hoverBlocked()) stopAllHoverPreviews(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+        }
+      };
+      window.addEventListener('resize', () => requestAnimationFrame(() => syncTrackCaps()));
+      API.syncTrackCaps = syncTrackCaps;
+      API.syncCards = scope => { pruneCardState(); syncTrackCaps(scope); syncPullers(scope); paintPlayNow(); bindHoverPreviews(scope); if (API.refreshAbout) API.refreshAbout(); };
+      API.refresh = scope => populateEntries(scope || document, { replace: false });
+      API.setPreviews = data => {
+        previewsGen++;
+        P = data; API.P = data;
+        populateEntries(document, { replace: true });
+        if (!initRestored) {
+          initRestored = true;
+          restoreNow();
+          if (POP) popoutOpen();
+        }
+      };
       let sheetMovedAt = 0;
       video.addEventListener('click', e => { if (!curVideo() || Date.now() - sheetMovedAt < 350) return; e.preventDefault(); e.stopPropagation(); toggle(); });
       const AW = audio.ownerDocument.defaultView || window;   /* the window the audio element belongs to: its Media Source must come from there */
@@ -222,7 +494,7 @@
           <div class="ps-qhead"><div class="ps-qart"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" aria-hidden="true" hidden><svg class="ps-glyph" viewBox="0 0 24 24" aria-hidden="true">${I_NOTE}</svg></div><div class="ps-qmeta"><div class="ps-qtitle"></div><div class="ps-qartist"></div></div></div>
           <div class="ps-queue" role="list" aria-label="Tracks"><div class="ps-qlist"></div><ol></ol></div>
           <span class="ps-gap"></span>
-          <div class="ps-meta"><div class="ps-title"></div><div class="ps-artist"></div><button type="button" class="ps-more" aria-label="More" aria-haspopup="menu" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg></button><div class="ps-menu" role="menu" aria-label="More"><div class="ps-mgal ps-mgroup"><button type="button" class="ps-mrow ps-mgallery" role="menuitem"><svg class="ps-mico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 15.5l-4.6-4.6-9.4 8.6"/></svg><span class="ps-mname">Open Gallery</span></button></div><div class="ps-mout ps-mgroup"><div class="ps-mhead" aria-hidden="true">Available on</div><div class="ps-mlist" role="group" aria-label="Available on"></div></div><div class="ps-msign ps-mgroup" hidden><button type="button" class="ps-mrow ps-mlogout" role="menuitem"><svg class="ps-mico" viewBox="0 0 24 24" aria-hidden="true"><g class="i-out"><path d="M13.5 4.5h-6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h6"/><path d="M11 12h9.5M17 8.5l3.5 3.5-3.5 3.5"/></g><g class="i-in"><path d="M10.5 4.5h6a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-6"/><path d="M3.5 12H13M9.5 8.5 13 12l-3.5 3.5"/></g></svg><span class="ps-mname"><span class="ps-mlbl">Disconnect</span><small>Apple Music</small></span></button></div></div></div>
+          <div class="ps-meta"><div class="ps-title"></div><div class="ps-artist"></div><button type="button" class="ps-more" aria-label="More" aria-haspopup="menu" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg></button><div class="ps-menu" role="menu" aria-label="More"><div class="ps-mgal ps-mgroup"><button type="button" class="ps-mrow ps-mgallery" role="menuitem"><svg class="ps-mico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 15.5l-4.6-4.6-9.4 8.6"/></svg><span class="ps-mname">Open Gallery</span></button></div><div class="ps-mout ps-mgroup"><div class="ps-mhead" aria-hidden="true">Available on</div><div class="ps-mlist" role="group" aria-label="Available on"></div></div><div class="ps-msign ps-mgroup" hidden><button type="button" class="ps-mrow ps-mlogout" role="menuitem"><svg class="ps-mico" viewBox="0 0 24 24" aria-hidden="true"><g class="i-out"><path d="M13.5 4.5h-6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h6"/><path d="M11 12h9.5M17 8.5l3.5 3.5-3.5 3.5"/></g><g class="i-in"><path d="M10.5 4.5h6a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-6"/><path d="M3.5 12H13M9.5 8.5 13 12l-3.5 3.5"/></g></svg><span class="ps-mname"><span class="ps-mlbl">Disconnect</span><small>Apple Music</small></span></button></div><div class="ps-mphone ps-mgroup" hidden><button type="button" class="ps-mrow ps-msend" role="menuitem"><svg class="ps-mico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><span class="ps-mname"><span class="ps-msend-lbl">Send to Aptik Music</span><small class="ps-msend-sub">iPhone</small></span></button></div></div></div>
           <div class="ps-scrub" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><div class="ps-track"><b><i></i></b></div><div class="ps-times"><span class="ps-el">0:00</span><span class="ps-q" aria-label="Audio format"></span><span class="ps-rem">-:--</span></div></div>
           <div class="ps-ctl"><button type="button" class="ps-prev" aria-label="Previous track"><svg viewBox="0 0 24 24">${I_BACK}</svg></button><button type="button" class="ps-pp" aria-label="Play"><svg class="i-play" viewBox="0 0 24 24">${I_PLAY}</svg><svg class="i-pause" viewBox="0 0 24 24">${I_PAUSE}</svg></button><button type="button" class="ps-next" aria-label="Next track"><svg viewBox="0 0 24 24">${I_FWD}</svg></button></div>
           <button type="button" class="ps-connect" data-state="off"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span class="ps-cl">Connect Apple Music</span><span class="ps-cn"></span></button>
@@ -241,7 +513,7 @@
         if (!curVideo()) { if (video.parentElement) video.remove(); sheet.classList.remove('is-video'); if (art) art.style.removeProperty('--va'); if (vOpen) vOpen.hidden = true; return; }
         const ol = cur.closest('ol'), entry = cur.closest('.credit-entry');
         sheet.classList.add('is-video');
-        if (art) art.style.setProperty('--va', (ol && ol.dataset.aspect) || '16/9');
+        if (art) art.style.setProperty('--va', safeAspect(ol && ol.dataset.aspect));
         if (vOpen) vOpen.hidden = !(entry && entry.querySelector('.ce-video-open'));
         if (video.closest && video.closest('.pic-view')) return;
         if (POP || sheet.classList.contains('is-open')) moveEl(video, art);
@@ -264,7 +536,7 @@
         const al = ol && ol.dataset.album && P && P.albums[ol.dataset.album]; if (al && al.art) return al.art;
         if (item && item.image && !/hedcut/.test(item.image)) return item.image;
         let src = cov(own);
-        if (!src && ol && ol.dataset.album) for (const e of document.querySelectorAll(`.credit-entry:has(.ce-previews[data-album="${ol.dataset.album}"])`)) if ((src = cov(e))) break;
+        if (!src && ol && ol.dataset.album) for (const e of document.querySelectorAll('.credit-entry')) { const o = e.querySelector('.ce-previews[data-album]'); if (o && o.dataset.album === ol.dataset.album && (src = cov(e))) break; }
         return src; };
       const motionOf = li => { if (isVideo(li)) return null; const own = li && li.closest('.credit-entry'); if (!own) return null;
         const W = SITE().works, item = allWorks(W).find(it => ENTRY_ID(it, 'works-', it.title) === own.id);
@@ -287,7 +559,25 @@
       const OUTS = [['Apple Music', /\/\/music\.apple\.com\//], ['Spotify', /\/\/open\.spotify\.com\//], ['Bandcamp', /bandcamp\.com\//], ['[untitled]', /\/\/untitled\.stream\//]];
       const entryOf = li => { const card = li.closest('.playlist-card'), S = SITE();
         if (card) return (S.playlists || []).find(p => ENTRY_ID(p, 'pl-', p.title) === card.id);
-        const own = li.closest('.credit-entry'), W = S.works; return own && allWorks(W).find(it => ENTRY_ID(it, 'works-', it.title) === own.id); };
+        const own = li.closest('.credit-entry'), W = S.works;
+        const wid = own && ((own.dataset && own.dataset.shareWork) || own.id);
+        return own && allWorks(W).find(it => ENTRY_ID(it, 'works-', it.title) === wid); };
+      const handoffCtx = li => {
+        if (!li) return null;
+        const ent = li.closest('.credit-entry, .playlist-card');
+        const ol = li.closest('ol');
+        const inf = rowInfo(li);
+        const entryId = (ent && ent.id) || '';
+        const shareWorkId = (ent && ent.dataset && ent.dataset.shareWork) || '';
+        const trackId = (li.dataset && (li.dataset.song || li.dataset.id)) || '';
+        const trackIndex = ol ? [...ol.children].indexOf(li) : 0;
+        return {
+          li, entryId, shareWorkId, workId: shareWorkId || entryId,
+          trackId, trackIndex,
+          title: inf.track || inf.list || '', artist: inf.artist || '', list: inf.list || '',
+          hosted: !!li.closest(HOSTED), video: isVideo(li),
+        };
+      };
       const outLinks = li => { const it = li && entryOf(li); if (!it) return [];
         const urls = [it.href, it.altHref, ...(it.extraLinks || []).map(x => x && x.href), ...(it.links || []).map(x => typeof x === 'string' ? x : x && x.href)].filter(u => typeof u === 'string');
         return OUTS.map(([name, re]) => [name, urls.find(u => re.test(u))]).filter(x => x[1]); };
@@ -311,10 +601,29 @@
       // hosted on the site needs neither.
       const paintSignRow = () => { const on = typeof API.signedIn === 'function' && API.signedIn(), ready = !!(MKC() && MKC().developerToken);
         const show = (on || ready) && !(moreLi && moreLi.closest(HOSTED));
+        const hCtx = handoffCtx(moreLi);
+        const canHandoff = !!(HANDOFF && hCtx && !hCtx.video && (typeof HANDOFF.canSend === 'function' ? HANDOFF.canSend(hCtx) : true));
         $s('.ps-msign').hidden = !show; $s('.ps-mlogout').dataset.on = on ? '1' : ''; $s('.ps-mlogout .ps-mlbl').textContent = on ? 'Disconnect' : 'Connect';
+        $s('.ps-mphone').hidden = !canHandoff;
+        if (HANDOFF) {
+          $s('.ps-msend-lbl').textContent = HANDOFF.label || 'Send to Aptik Music';
+          const subText = HANDOFF.subtitle === undefined ? 'iPhone' : String(HANDOFF.subtitle || '');
+          const subEl = $s('.ps-msend-sub');
+          subEl.textContent = subText;
+          subEl.hidden = !subText;
+        }
         sheet.classList.toggle('is-signed', !!on);   /* the pop-out: connected, its top right Connect steps aside (Disconnect is here, in the menu) */
-        moreBtn.hidden = !outLinks(moreLi).length && !galleryOf(moreLi) && !show; };
+        moreBtn.hidden = !outLinks(moreLi).length && !galleryOf(moreLi) && !show && !canHandoff; };
       API.paintSignRow = paintSignRow;
+      API.setHandoff = cfg => { HANDOFF = cfg || null; if (moreLi) paintSignRow(); };
+      $s('.ps-msend').addEventListener('click', () => {
+        const ctx = handoffCtx(moreLi || cur);
+        const trigger = moreMenu.closest('.ps-pill') ? sheet.querySelector('.ps-pmore') : moreBtn;
+        setMore(false);
+        if (trigger && !trigger.hidden && trigger.focus) trigger.focus({ preventScroll: true });
+        if (!ctx || !HANDOFF || typeof HANDOFF.onSend !== 'function') return;
+        HANDOFF.onSend({ ...ctx, capture: () => API.player.captureAndPause(ctx.entryId || ctx.workId) });
+      });
       $s('.ps-mlogout').addEventListener('click', () => { const on = $s('.ps-mlogout').dataset.on === '1'; setMore(false);
         if (on) { API.signOut && API.signOut(); } else if (API.signInNow) API.signInNow(); });   // Connect: straight to Apple's window, inside the tap
       let backToSheet = false;   // set when the ⋯ menu opened a gallery: the photo viewer's close brings the pop-out player back
@@ -374,10 +683,10 @@
         ['pointerdown', 'mousedown', 'touchstart'].forEach(t => document.addEventListener(t, e => { const el = qEl(); if (el && e.target.closest && el.contains(e.target)) e.stopPropagation(); }, { capture: true, passive: true }));
         document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && qEl() && qEl() === document.activeElement) { e.preventDefault(); qTap({ target: qEl(), stopPropagation() {} }); } }); }
       API.paintQ = paintQ;
-      const nowShow = (li, i) => { paintMore(li); artNow = artOf(li); const motNow = motionOf(li); setArt(mini.querySelector('.mp-art'), artNow, motNow); setArt($s('.ps-art'), artNow, motNow); setArt($s('.ps-qart'), artNow);
+      const nowShow = (li, i, keepTime) => { paintMore(li); artNow = artOf(li); const motNow = motionOf(li); setArt(mini.querySelector('.mp-art'), artNow, motNow); setArt($s('.ps-art'), artNow, motNow); setArt($s('.ps-qart'), artNow);
         $s('.ps-qtitle').textContent = i.track; $s('.ps-qartist').textContent = i.artist; paintQueue(li, i);
         $s('.ps-bg').style.backgroundImage = artNow ? `url("${abs(artNow).replace(/"/g, '%22')}")` : '';
-        paintQ(li); { const d = API.slideDir || 0; API.slideDir = 0; slideMq($s('.ps-title'), shownTitle(li, i.track), d); slideMq($s('.ps-artist'), i.artist || '', d); }   /* each scrolls on its own, only when it doesn't fit */ $s('.ps-list').textContent = i.list; paintTime(0, 0);
+        paintQ(li); { const d = API.slideDir || 0; API.slideDir = 0; slideMq($s('.ps-title'), shownTitle(li, i.track), d); slideMq($s('.ps-artist'), i.artist || '', d); }   /* each scrolls on its own, only when it doesn't fit */ $s('.ps-list').textContent = i.list; if (keepTime) tick(); else paintTime(0, 0);
         setMeta(i); };
       // Lock screen and Dynamic Island: the cover at a size iPhone accepts (a 512px copy of Apple's artwork, made with sips
       // into images/covers/512), with its size and type stated, and set again once playback starts (Safari can drop
@@ -718,7 +1027,7 @@
       // Share: the entry on this site (the album, mix or playlist that's playing), through the phone's share sheet; else the link is copied.
       // Share, as the ⋯ menu looks: a small card under the share button with Copy link and Open Apple share pane. The link is
       // always the entry's own place on this site (#works/<entry>, #playlists/<card>), never Apple Music or [untitled].
-      const shareTarget = () => { const ent = cur && cur.closest('.credit-entry, .playlist-card'), id = ent && ent.id, inf = cur ? rowInfo(cur) : {};
+      const shareTarget = () => { const ent = cur && cur.closest('.credit-entry, .playlist-card'), id = ent && ((ent.dataset && ent.dataset.shareWork) || ent.id), inf = cur ? rowInfo(cur) : {};
         return { url: location.origin + location.pathname + LINK(id), title: [inf.list || inf.track, inf.artist].filter(Boolean).join(' by ') }; };
       const shareMenu = document.createElement('div'); shareMenu.className = 'ps-menu ps-smenu'; shareMenu.setAttribute('role', 'menu'); shareMenu.setAttribute('aria-label', 'Share'); shareMenu.inert = true;
       shareMenu.innerHTML = '<div class="ps-mgroup"><div class="ps-mhead" aria-hidden="true">Share</div>'
@@ -784,20 +1093,28 @@
         psIn.addEventListener('scroll', () => { if (!plxQ) { plxQ = true; requestAnimationFrame(plx); } }, { passive: true }); API.plx = plx; }
       const FADE = POP ? ['rgba(255,255,255,0)', '#fff'] : ['rgba(28,28,30,0)', '#1c1c1e'];
       API.paintAbout = li => { const ol = li && li.closest('ol'); if (!ol || ol === aboutOl) return; aboutOl = ol;
-        { const en = ol.closest('.credit-entry'), W2 = SITE().works, it2 = en && allWorks(W2).find(x => ENTRY_ID(x, 'works-', x.title) === en.id);
+        { const en = ol.closest('.credit-entry'), canonId = en && ((en.dataset && en.dataset.shareWork) || en.id), W2 = SITE().works, it2 = canonId && allWorks(W2).find(x => ENTRY_ID(x, 'works-', x.title) === canonId);
           const bd = it2 && it2.playerBackdrop; sheet.classList.toggle('has-backdrop', !!bd); backdrop.style.backgroundImage = bd ? `linear-gradient(180deg, ${FADE[0]} 38%, ${FADE[1]} 94%), url("${encodeURI(bd)}")` : ''; backdrop.style.transform = backdrop.style.opacity = backdrop.style.height = ''; if (bd) requestAnimationFrame(API.plx);
           /* the box takes the poster's own shape at full width (never cropped at the sides), up to 85% of the player's top */
           if (bd) { const im = new Image(); im.onload = () => { if (!backdrop.style.backgroundImage.includes(encodeURI(bd))) return; backdrop.style.height = Math.min(psNow.offsetWidth * im.naturalHeight / im.naturalWidth, psNow.offsetHeight * 0.85) + 'px';
             if (im.naturalHeight < im.naturalWidth * 1.2) backdrop.style.backgroundImage = `linear-gradient(180deg, ${FADE[0]} 62%, ${FADE[1]} 100%), url("${encodeURI(bd)}")`; };   /* a squarer poster ends above the words: fade only its foot */ im.src = bd; } }   /* a film poster that isn't square: the pop-out's backdrop, players only */
-        const rows = [...ol.children].filter(r => r.querySelector('.tp')), al = ol.dataset.album && P && P.albums[ol.dataset.album], ent = ol.closest('.credit-entry');
+        const rows = [...ol.children].filter(r => r.querySelector('.tp')), al = ol.dataset.album && P && P.albums[ol.dataset.album], ent = ol.closest('.credit-entry'), canonId = ent && ((ent.dataset && ent.dataset.shareWork) || ent.id);
+        const canonEnt = canonId && document.getElementById(String(canonId));
+        const canonOl = canonEnt && canonEnt.querySelector('.ce-previews[data-album]');
+        const canonAl = canonOl && P && P.albums && P.albums[canonOl.dataset.album];
         const secs = rows.reduce((a, r) => a + toSec((r.querySelector('.tp-len') || {}).textContent), 0), mins = Math.round(secs / 60);
-        const lines = [], itm = ent && allWorks(SITE().works).find(it => ENTRY_ID(it, 'works-', it.title) === ent.id);
-        // Only what Apple's catalogue gives (date, songs and minutes, ℗), or a copyright line the entry itself states; otherwise nothing.
-        if (al) { if (al.released) lines.push(fmtDate(al.released));        const hrs = Math.floor(mins / 60), rem = mins % 60, span = hrs ? `${hrs} ${hrs === 1 ? 'hour' : 'hours'}${rem ? ` ${rem} ${rem === 1 ? 'minute' : 'minutes'}` : ''}` : `${mins} ${mins === 1 ? 'minute' : 'minutes'}`;   // as Apple Music writes it
-        lines.push(`${rows.length} ${rows.length === 1 ? 'song' : 'songs'}${mins ? `, ${span}` : ''}`);
-          if (al.copyright) lines.push(al.copyright); }
-        else if (itm && itm.released) { lines.push(fmtDate(itm.released)); lines.push(`${rows.length} ${rows.length === 1 ? 'song' : 'songs'}${mins ? `, ${mins} ${mins === 1 ? 'minute' : 'minutes'}` : ''}`); if (itm.copyright) lines.push(itm.copyright); }   /* a release of the owner's own, its date and line as the entry states them */
-        else if (itm && itm.copyright) lines.push(itm.copyright);
+        const lines = [], itm = canonId && allWorks(SITE().works).find(it => ENTRY_ID(it, 'works-', it.title) === canonId);
+        const relDate = (al && al.released) || (canonAl && canonAl.released) || (itm && itm.released) || '';
+        const copyLine = (al && al.copyright) || (canonAl && canonAl.copyright) || (itm && itm.copyright) || '';
+        // Only what Apple's catalogue gives (date, songs and minutes, ℗), or a copyright line the canonical entry itself states; otherwise nothing.
+        if (al || relDate) {
+          if (relDate) lines.push(fmtDate(relDate));
+          const hrs = Math.floor(mins / 60), rem = mins % 60, span = hrs ? `${hrs} ${hrs === 1 ? 'hour' : 'hours'}${rem ? ` ${rem} ${rem === 1 ? 'minute' : 'minutes'}` : ''}` : `${mins} ${mins === 1 ? 'minute' : 'minutes'}`;
+          lines.push(`${rows.length} ${rows.length === 1 ? 'song' : 'songs'}${mins ? `, ${span}` : ''}`);
+          if (copyLine) lines.push(copyLine);
+        } else if (copyLine) {
+          lines.push(copyLine);
+        }
         about.innerHTML = lines.map(t => `<div>${esc(t)}</div>`).join('');
         const g = galleryOf(li); if (g) { const b = document.createElement('button'); b.type = 'button'; b.className = 'ps-agal';
           b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 15.5l-4.6-4.6-9.4 8.6"/></svg><span></span>';
@@ -819,10 +1136,10 @@
         const W = SITE().works, items = [...(W.discography || []), ...(W.scores || []), ...(W.soundtracks || [])], mixIds = new Set((W.djMixes || []).map(it => ENTRY_ID(it, 'works-', it.title)));
         const byId = new Map(items.map(it => [ENTRY_ID(it, 'works-', it.title), it]));
         const who = it => { if (!it) return ''; const a = OWNER && (it.alias || '').includes(OWNER) ? OWNER : (it.artist || ''); return a.split(/\s+(?:&|feat\.?|and)\s+/i)[0].trim(); };
-        const me = ent && (byId.get(ent.id) || [...(W.djMixes || [])].find(it => ENTRY_ID(it, 'works-', it.title) === ent.id)), artist = who(me);
+        const me = canonId && (byId.get(canonId) || [...(W.djMixes || [])].find(it => ENTRY_ID(it, 'works-', it.title) === canonId)), artist = who(me);
         const yr = e => parseInt(((e.querySelector('.ce-year') || {}).textContent || '0').replace(/\D.*$/, ''), 10) || 0;
-        /* every row in date order, newest first, whatever the release (album, EP, single, score, film) */
-        const ents = [...document.querySelectorAll(`${WORKS} .credit-entry`)].filter(e => e !== ent && byId.has(e.id) && e.querySelector('.ce-previews li .tp')).sort((a, b) => yr(b) - yr(a));
+        /* every row in date order, newest first, whatever the release (album, EP, single, score, film); exclude canonical self for mirrored cards */
+        const ents = [...document.querySelectorAll(`${WORKS} .credit-entry`)].filter(e => e !== ent && (!canonId || e.id !== canonId) && byId.has(e.id) && e.querySelector('.ce-previews li .tp')).sort((a, b) => yr(b) - yr(a));
         const discIds = new Set((W.discography || []).map(it => ENTRY_ID(it, 'works-', it.title)));
         const scoreIds = new Set((W.scores || []).map(it => ENTRY_ID(it, 'works-', it.title)));
         /* films and scores sit only in their own rows, never in More by the artist */
@@ -840,8 +1157,8 @@
         albumsBox.querySelector('.ps-amore .ps-ah').textContent = 'More by ' + artist;
         albumsBox.querySelector('.ps-asnd .ps-ah').textContent = (W.scores || []).length ? 'Soundtracks' : 'Soundtracks & Scores';
         // A DJ mix playing: only the other DJ mixes (A&R), kept apart from the owner's own music.
-        const isMix = !!ent && mixIds.has(ent.id);
-        const mixes = isMix ? [...document.querySelectorAll(`${WORKS} .credit-entry`)].filter(e => e !== ent && mixIds.has(e.id) && e.querySelector('.ce-previews li .tp')).sort((a, b) => yr(b) - yr(a)) : [];
+        const isMix = !!canonId && mixIds.has(canonId);
+        const mixes = isMix ? [...document.querySelectorAll(`${WORKS} .credit-entry`)].filter(e => e !== ent && (!canonId || e.id !== canonId) && mixIds.has(e.id) && e.querySelector('.ce-previews li .tp')).sort((a, b) => yr(b) - yr(a)) : [];
         fill(albumsBox.querySelector('.ps-amore'), isMix ? [] : more); fill(albumsBox.querySelector('.ps-adisc'), isMix ? [] : disc); fill(albumsBox.querySelector('.ps-ascores'), isMix ? [] : scoresList); fill(albumsBox.querySelector('.ps-asnd'), isMix ? [] : snd);
         fill(albumsBox.querySelector('.ps-amix'), mixes);
         albumsBox.querySelector(':scope > .ps-aalso-label').hidden = isMix || (!disc.length && !scoresList.length && !snd.length);
@@ -853,9 +1170,10 @@
       psIn.addEventListener('scroll', () => {
         psIn.toggleAttribute('data-can-scroll-back', psIn.scrollTop > 0);
         const sc = psIn.scrollTop > 8; if (sc !== sheet.classList.contains('is-scrolled') && moreMenu.classList.contains('is-open')) setMore(false); sheet.classList.toggle('is-scrolled', sc); paintOver(); }, { passive: true });
-      document.addEventListener('keydown', e => { if (e.key === 'Escape' && !POP && sheet.classList.contains('is-open') && !document.documentElement.classList.contains('is-pic-open')) closeSheet(); });
+      const modalOpen = () => !!document.querySelector('.wph-backdrop:not([hidden])');
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && !POP && sheet.classList.contains('is-open') && !document.documentElement.classList.contains('is-pic-open') && !modalOpen()) closeSheet(); });
       // Desktop: Space plays and pauses while the full player is open (and never presses the button that has the focus).
-      const sheetSpace = e => { if (e.key !== ' ' || phone.matches || !sheet.classList.contains('is-open') || e.metaKey || e.ctrlKey || e.altKey) return;
+      const sheetSpace = e => { if (e.key !== ' ' || phone.matches || !sheet.classList.contains('is-open') || e.metaKey || e.ctrlKey || e.altKey || modalOpen()) return;
         e.preventDefault(); e.stopPropagation(); if (e.type === 'keydown' && !e.repeat) toggle(); };
       document.addEventListener('keydown', sheetSpace, true); document.addEventListener('keyup', sheetSpace, true);
       // Desktop: drag the bar anywhere by its empty space or its words (a short drag doesn't count as a click);
@@ -878,8 +1196,8 @@
         const artist = ((li.querySelector('.a, .tp-artist') || {}).textContent || '').replace(/^\s*·\s*/, '').trim() || (card && card.querySelector('.ce-meta strong') ? card.querySelector('.ce-meta strong').textContent.trim() : '')   // albums: the entry's artist
           || entryArtist(card);   // films and scores: the artist named in the entry's data (the page shows no artist line for them)
         return { list, track, artist }; };
-      const entryArtist = card => { if (!card || !card.classList.contains('credit-entry')) return ''; const W = SITE().works;
-        const it = allWorks(W).find(x => ENTRY_ID(x, 'works-', x.title) === card.id); return (it && it.artist) || ''; };
+      const entryArtist = card => { if (!card || !card.classList.contains('credit-entry')) return ''; const W = SITE().works, cid = (card.dataset && card.dataset.shareWork) || card.id;
+        const it = allWorks(W).find(x => ENTRY_ID(x, 'works-', x.title) === cid); return (it && it.artist) || ''; };
       // Signed in to Apple Music (MusicKit, with the developer token in js/musickit-config.js), the same rows play the
       // full tracks, in order; otherwise the 30-second previews. Both players' sign-in buttons use this one sign-in.
       let mk = null, mkBusy = false;
@@ -894,11 +1212,12 @@
       const rowsOf = li => [...li.closest('ol').children].filter(r => r.querySelector('.tp'));
       const idOf = li => li.dataset.song || li.dataset.id;
       const stepFrom = (li, dir) => { let n = li && (dir > 0 ? li.nextElementSibling : li.previousElementSibling); while (n && !n.querySelector('.tp')) n = dir > 0 ? n.nextElementSibling : n.previousElementSibling; return n; };
-      const stop = () => { if (curVideo()) { try { video.pause(); } catch (e) {} } if (cur) { cur.classList.remove('is-playing'); label(cur, false); } cur = null; placeVideo(); paintMini(); };
-      const showRow = li => { const i = rowInfo(li); mini.querySelector('.mp-list').textContent = i.list;
+      let playGen = 0;
+      const stop = () => { playGen++; if (curVideo()) { try { video.pause(); } catch (e) {} } if (cur) { cur.classList.remove('is-playing'); label(cur, false); } cur = null; placeVideo(); paintMini(); };
+      const showRow = (li, keepTime) => { const i = rowInfo(li); mini.querySelector('.mp-list').textContent = i.list;
         const tr = mini.querySelector('.mp-track'); setMq(tr, shownTitle(li, i.track)); if (i.artist) { const by = document.createElement('span'); by.className = 'mp-by'; by.textContent = ` · ${i.artist}`; tr.appendChild(by); }
-        mini.querySelector('.mp-artist').textContent = i.artist; nowShow(li, i);
-        setWords(mini.querySelector('.mp-t1'), i.track); setWords(mini.querySelector('.mp-t2'), [i.artist, i.list].filter(Boolean).join(' · ')); requestAnimationFrame(marquee); requestAnimationFrame(phMarquee); mkModes(); paintAppleBtn(); saveNow(true, 0); };
+        mini.querySelector('.mp-artist').textContent = i.artist; nowShow(li, i, keepTime);
+        setWords(mini.querySelector('.mp-t1'), i.track); setWords(mini.querySelector('.mp-t2'), [i.artist, i.list].filter(Boolean).join(' · ')); requestAnimationFrame(marquee); requestAnimationFrame(phMarquee); mkModes(); paintAppleBtn(); if (!keepTime) saveNow(true, 0); };
       // Signed in to Apple Music: a list is handed to Apple once; a track in the same list then just moves Apple's
       // queue to it (fast), and only a different list builds a new queue. Apple tells us which song is on by its id.
       let mkOl = null, mkHold = 0;
@@ -912,17 +1231,69 @@
       // While the pop-out has the audio, the site's own plays, cues, play/pause and skips go to it: it follows the page.
       const lentTo = () => { if (mine()) return null; try { return bigWin && !bigWin.closed && bigWin[NS] && bigWin[NS].player ? bigWin : null; } catch (e) { return null; } };
       const sendOn = (li, how) => { const w = lentTo(), sp = w && specOf(li); if (!w) return false; if (sp) w[NS].miniPlay(sp.spec, sp.i, 0, how); return true; };
-      const play = li => { if (sendOn(li)) return; wantPlay = Date.now() + 8000; stop(); cur = li; showRow(li);
-        if (isVideo(li)) { audio.pause(); if (mk) { try { mk.pause(); } catch (e) {} } if (!POP) openVideoDrawer(li.closest('.credit-entry')); attachVideo(li.closest('ol')); placeVideo(); video.play().catch(() => { wantPlay = 0; paintMini(); }); }
+      const haltPlayback = () => {
+        gen++;
+        if (audio._endStream) { try { audio._endStream(); } catch (e) {} audio._endStream = null; audio._endStreamOwner = null; }
+        wantPlay = 0;
+        try { audio.pause(); } catch (e) {}
+        try { video.pause(); } catch (e) {}
+        if (mk) { try { mk.pause(); } catch (e) {} }
+        stop();
+      };
+      const play = li => { if (sendOn(li)) return; wantPlay = Date.now() + 8000; stop(); const myPlay = ++playGen; cur = li; showRow(li);
+        if (isVideo(li)) { audio.pause(); if (mk) { try { mk.pause(); } catch (e) {} } if (!POP) openVideoDrawer(li.closest('.credit-entry')); attachVideo(li.closest('ol')); placeVideo(); video.play().catch(() => { if (myPlay === playGen) { wantPlay = 0; paintMini(); } }); }
         else if (mk && onApple(li)) { video.pause(); audio.pause(); mkGo(li, true); }
-        else if (mk) { video.pause(); try { mk.pause(); } catch (e) {} attach(li.querySelector('.tp').dataset.src).then(() => audio.play()).catch(() => { wantPlay = 0; paintMini(); }); }
-        else { video.pause(); attach(li.querySelector('.tp').dataset.src).then(() => audio.play()).catch(() => { wantPlay = 0; paintMini(); }); }   // refused: stays loaded, paused
+        else if (mk) { video.pause(); try { mk.pause(); } catch (e) {} attach(li.querySelector('.tp').dataset.src).then(() => { if (myPlay === playGen && cur) return audio.play(); }).catch(() => { if (myPlay === playGen) { wantPlay = 0; paintMini(); } }); }
+        else { video.pause(); attach(li.querySelector('.tp').dataset.src).then(() => { if (myPlay === playGen && cur) return audio.play(); }).catch(() => { if (myPlay === playGen) { wantPlay = 0; paintMini(); } }); }   // refused: stays loaded, paused
         li.classList.add('is-playing'); label(li, true); paintMini(); };
       const cue = li => { if (sendOn(li, 'cue')) return; wantPlay = 0; stop(); cur = li; showRow(li);
         if (isVideo(li)) { audio.pause(); if (mk) { try { mk.pause(); } catch (e) {} } if (!POP) openVideoDrawer(li.closest('.credit-entry')); attachVideo(li.closest('ol')); video.pause(); placeVideo(); }
         else if (mk && onApple(li)) { video.pause(); audio.pause(); mkGo(li, false); }
         else { video.pause(); audio.pause(); attach(li.querySelector('.tp').dataset.src); }
         mini.querySelector('.mp-bar i').style.width = '0'; paintMini(); };
+      beforeReplaceOl = ol => {
+        if (!cur || cur.closest('ol') !== ol) return null;
+        const inf = rowInfo(cur);
+        return {
+          prevId: (cur.dataset && cur.dataset.id) || '',
+          prevName: inf.track || '',
+          prevIdx: [...ol.children].indexOf(cur),
+          prevSrc: cur.querySelector('.tp')?.dataset.src || '',
+          wasPlaying: !shownPaused(),
+        };
+      };
+      afterReplaceOl = (ol, saved) => {
+        if (qFrom === ol) qFrom = null;
+        if (aboutOl === ol) aboutOl = null;
+        if (!saved) return;
+        const rows = [...ol.children].filter(r => r.querySelector('.tp'));
+        let matched = saved.prevId ? rows.find(r => (r.dataset && r.dataset.id) === saved.prevId) : null;
+        if (!matched && saved.prevName) matched = rows.find(r => rowInfo(r).track === saved.prevName);
+        if (!matched && saved.prevIdx >= 0 && ol.children[saved.prevIdx] && ol.children[saved.prevIdx].querySelector('.tp')) matched = ol.children[saved.prevIdx];
+        if (!matched) {
+          haltPlayback();
+          return;
+        }
+        cur = matched;
+        const newSrc = matched.querySelector('.tp')?.dataset.src || '';
+        if (!am() && newSrc && newSrc !== saved.prevSrc) {
+          if (saved.wasPlaying) play(matched); else cue(matched);
+          return;
+        }
+        cur.classList.toggle('is-playing', !shownPaused());
+        label(cur, !shownPaused());
+        showRow(cur, true);
+        paintMini();
+      };
+      API.refreshAbout = () => {
+        aboutOl = null;
+        if (cur) {
+          if (API.paintAbout) API.paintAbout(cur);
+          paintMore(cur);
+          const sc = shareMenu.querySelector('.ps-scopy');
+          if (sc) sc.href = shareTarget().url;
+        }
+      };
       API.cueTrack = li => cue(li);
       const toggle = () => { if (lentTo()) { lentTo()[NS].player.toggle(); return; } if (!cur) return; const goingToPause = !shownPaused(); wantPlay = goingToPause ? 0 : Date.now() + 8000;
         if (curVideo()) { if (!goingToPause && !POP && !sheet.classList.contains('is-open')) openVideoDrawer(cur.closest('.credit-entry')); placeVideo(); goingToPause ? video.pause() : video.play().catch(() => { wantPlay = 0; paintMini(); }); }
@@ -1145,7 +1516,7 @@
         const ap = entry && entry.querySelector('.ce-aptik:not([hidden])');
         if (!ap) { const own = entry && entry.querySelector('.ce-previews li .tp'); return own ? own.closest('li') : null; }   // a card entry: its own tracks
         const find = () => { const own = entry.querySelector('.ce-previews li .tp'); if (own) return own.closest('li');
-          const ol = ap.dataset.album && document.querySelector(`.ce-previews[data-album="${ap.dataset.album}"]${ap.dataset.only ? '' : ':not([data-only])'}`); const t = ol && ol.querySelector('li .tp'); return t ? t.closest('li') : null; };
+          const ol = ap.dataset.album && findAlbumOl(ap.dataset.album, !!ap.dataset.only); const t = ol && ol.querySelector('li .tp'); return t ? t.closest('li') : null; };
         let li = null; for (let k = 0; k < 40 && !li; k++) { li = find(); if (!li) await new Promise(r => setTimeout(r, 100)); } return li; };
       const artList = b => (b._ol && b._ol.isConnected) ? b._ol : (b.closest('.credit-entry')?.querySelector('.ce-previews') || null);
       const paintArtPlay = () => document.querySelectorAll('.art-play-btn').forEach(b => { const ol = artList(b), on = !!cur && !shownPaused() && !!ol && cur.closest('ol') === ol;
@@ -1164,20 +1535,22 @@
           return { key, q: key + '&title=' + E(inf.list || inf.track) + '&name=' + E(inf.track) + '&artist=' + E(inf.artist || '') + (art ? '&cover=' + E(art) : ''), i: 0, spec: { audio: ol.dataset.audio } }; }
         if (ol && ol.dataset.album) { const al = P && P.albums[ol.dataset.album];
           const i = ol.dataset.only && al ? al.tracks.findIndex(t => t.name === ol.dataset.only) : [...ol.children].indexOf(li), ent = ol.dataset.only && li.closest('.credit-entry');
-          if (ent && ent.id) return { q: 'album=' + ol.dataset.album + '&entry=' + encodeURIComponent(ent.id), i, spec: { album: ol.dataset.album, entry: ent.id } };   /* a film's one song: its own entry (its poster, its links) */
-          return { q: 'album=' + ol.dataset.album, i, spec: { album: ol.dataset.album } }; }
+          if (ent && ent.id) return { q: 'album=' + encodeURIComponent(ol.dataset.album) + '&entry=' + encodeURIComponent(ent.id), i, spec: { album: ol.dataset.album, entry: ent.id } };   /* a film's one song: its own entry (its poster, its links) */
+          return { q: 'album=' + encodeURIComponent(ol.dataset.album), i, spec: { album: ol.dataset.album } }; }
         const tg = card && card.querySelector('.pl-tracks-toggle'); return tg ? { q: 'pl=' + encodeURIComponent(tg.dataset.tracks), i: [...ol.children].indexOf(li), spec: { pl: tg.dataset.tracks } } : null; };
       // The pop-out: the small player steps aside while it's open; when it hands back with Small player, or its window
       // closes, the small player comes back where it was (bottom centre if it never moved) and this page has its audio again.
       let bigWin = null, bigWatch = 0;
       const backToSmall = () => { clearInterval(bigWatch); bigWin = null; mini.classList.remove('is-big'); if (!mine()) audio._owner = window; msWire(); placeVideo(); paintMini(); };
       const watchBig = () => { mini.classList.add('is-big'); clearInterval(bigWatch); bigWatch = setInterval(() => { if (!bigWin || bigWin.closed) backToSmall(); }, 500); };
-      const openBig = () => { if (!cur || POP) return; if (phone.matches) { openSheet(); return; }   // phones: the full player slides up in the page
-        const sp = specOf(cur); if (!sp) return;
+      const openBig = () => { if (!cur || POP) return null; if (phone.matches) { openSheet(); return true; }   // phones: the full player slides up in the page
+        const sp = specOf(cur); if (!sp) return null;
         const wasPlaying = !shownPaused(), at = pos().t || 0;
         if (curVideo()) { try { video.pause(); } catch (e) {} }
         bigWin = window.open(`${POPOUT}&${sp.q}&i=${sp.i}&t=${at.toFixed(1)}${wasPlaying ? '&play=1' : ''}`, PFX + 'player', 'width=440,height=820');
-        if (bigWin) watchBig(); };
+        if (bigWin) watchBig();
+        return bigWin; };
+      API.openPopout = openBig;
       // The same track, or load it: the audio (or Apple's player) already on this row carries on as it is, with no
       // restart; otherwise the row loads at moment t, playing or paused. The pop-out and the page both take a track this way.
       const carryOn = (li, t, playing) => {
@@ -1250,9 +1623,9 @@
         const go = () => { if (cur !== li || audio.currentTime > t - 1) return; try { audio.currentTime = t; } catch (e) {} tick(); };
         go(); onAudio('loadedmetadata', go, { once: true }); }   // before the audio loads it's where it starts; once loaded, it's there
       const findRow = async (spec, i) => { let ol = null;
-        if (spec.album && spec.entry) { const e = document.getElementById(spec.entry), o = e && e.querySelector(`.ce-previews[data-album="${spec.album}"][data-only]`); if (o) return o.querySelector('li .tp') ? o.querySelector('li .tp').closest('li') : null; }
-        if (spec.album) ol = document.querySelector(`.ce-previews[data-album="${spec.album}"]:not([data-only])`);
-        else if (spec.video) { const e = spec.entry && document.getElementById(spec.entry); ol = (e && e.querySelector(`.ce-previews[data-video="${spec.video}"]`)) || [...document.querySelectorAll('.ce-previews[data-video]')].find(o => o.dataset.video === spec.video) || null; }
+        if (spec.album && spec.entry) { const e = byId(spec.entry), o = e && findAlbumOl(spec.album, true, e); if (o) return o.querySelector('li .tp') ? o.querySelector('li .tp').closest('li') : null; }
+        if (spec.album) ol = findAlbumOl(spec.album, false);
+        else if (spec.video) { const e = spec.entry && byId(spec.entry); ol = (e && [...e.querySelectorAll('.ce-previews[data-video]')].find(o => o.dataset.video === spec.video)) || [...document.querySelectorAll('.ce-previews[data-video]')].find(o => o.dataset.video === spec.video) || null; }
         else if (spec.audio) ol = [...document.querySelectorAll('.ce-previews[data-audio]')].find(o => o.dataset.audio === spec.audio) || null;
         else if (spec.pl) { const tg = [...document.querySelectorAll('.pl-tracks-toggle')].find(b => b.dataset.tracks === spec.pl);
           if (tg) { if (tg.getAttribute('aria-expanded') !== 'true') tg.click(); for (let k = 0; k < 40 && !tg.closest('.playlist-card').querySelector('.pl-tracklist li .tp'); k++) await new Promise(r => setTimeout(r, 100)); ol = tg.closest('.playlist-card').querySelector('.pl-tracklist ol'); } }
@@ -1269,13 +1642,62 @@
         takeBack: async (spec, i, t, playing) => { if (typeof spec === 'string') { try { spec = JSON.parse(spec); } catch (e) { spec = null; } } backToSmall(); const li = spec && await findRow(spec, i);   /* Small player, or the pop-out closed: the track comes back here at the same moment */
           if (!li) { if (!cur) { audio.pause(); try { if (mk) mk.pause(); } catch (e) {} } paintMini(); return false; } carryOn(li, t, playing); return true; },
         mkGone: () => { mk = null; mkOl = null; mini.classList.remove('is-full'); paintAppleBtn(); },   /* disconnected in the pop-out */
-        state: () => { if (!cur) return null; const sp = specOf(cur), m = activeMedia(); return sp && { key: sp.key || sp.q, index: sp.i, time: am() ? mk.currentPlaybackTime || 0 : m.currentTime || 0, duration: am() ? mk.currentPlaybackDuration || 1 : m.duration || 30, playing: !isPaused(), full: !!mk }; },
+        state: () => { if (!cur) return null; const sp = specOf(cur), m = activeMedia(), ent = cur.closest('.credit-entry, .playlist-card'); return sp && { key: sp.key || sp.q, index: sp.i, entryId: (ent && ent.id) || '', time: am() ? mk.currentPlaybackTime || 0 : m.currentTime || 0, duration: am() ? mk.currentPlaybackDuration || 1 : m.duration || 30, playing: !isPaused(), full: !!mk }; },
         signIn: how => signIn(how), signedIn: () => !!mk, canSignIn: () => !!(MKC() && MKC().developerToken),
         playAt: (spec, i) => API.miniPlay(spec, i, 0),
         cueAt: (spec, i) => API.miniPlay(spec, i, 0, 'cue'),   // load it, paused, and show the small player
         backToSmall: () => backToSmall(),
         toggle: () => toggle(), next: () => step(1), prev: () => step(-1),
         seek: t => { seek(t); },
+        // Captures the active entry and absolute playback position (delegating to the desktop pop-out when it owns
+        // playback, and preserving track identity for resume()). Pauses local playback only when active.
+        captureAndPause: entryId => {
+          const remote = lentTo();
+          if (remote && remote[NS] && remote[NS].player && typeof remote[NS].player.captureAndPause === 'function') {
+            return remote[NS].player.captureAndPause(entryId);
+          }
+          const capturedLi = cur;
+          const own = capturedLi && capturedLi.closest('.credit-entry, .playlist-card');
+          const id = entryId || (own && own.id) || null;
+          const activeHere = !!(capturedLi && (!id || inEntry(capturedLi, id) || (own && own.dataset && own.dataset.shareWork === id)));
+          const capCtx = activeHere ? handoffCtx(capturedLi) : null;
+          let positionMs = 0;
+          let wasPlaying = false;
+          if (activeHere) {
+            if (am()) {
+              positionMs = Math.max(0, Math.round((mk.currentPlaybackTime || 0) * 1000));
+              wasPlaying = !isPaused();
+              if (wasPlaying) { try { mk.pause(); } catch (e) {} }
+            } else {
+              const m = activeMedia();
+              const segOffset = (!curVideo() && chain && chain.segs && chain.segs[chain.i]) ? chain.segs[chain.i].start : 0;
+              positionMs = Math.max(0, Math.round((segOffset + (m.currentTime || 0)) * 1000));
+              wasPlaying = !m.paused;
+              if (wasPlaying) { try { m.pause(); } catch (e) {} }
+            }
+            paintMini();
+            paintPlayNow();
+          }
+          return {
+            active: activeHere,
+            entryId: (capCtx && capCtx.entryId) || id,
+            workId: (capCtx && capCtx.workId) || id,
+            trackId: (capCtx && capCtx.trackId) || '',
+            trackIndex: capCtx ? capCtx.trackIndex : 0,
+            title: (capCtx && capCtx.title) || '',
+            artist: (capCtx && capCtx.artist) || '',
+            positionMs,
+            wasPlaying,
+            owner: POP ? 'popout' : 'inline',
+            resume: () => {
+              if (!activeHere || !wasPlaying || cur !== capturedLi) return;
+              if (am()) { try { mk.play(); } catch (e) {} }
+              else { try { activeMedia().play().catch(() => {}); } catch (e) {} }
+              paintMini();
+              paintPlayNow();
+            },
+          };
+        },
       };
       // The pop-out opens: the row named in its address (album, playlist or song hosted here, i, and t and play for when
       // it can't take the site's audio as it is), the site's Apple Music connection, then the player, open and white.
@@ -1300,7 +1722,7 @@
         addEventListener('pagehide', handBack);
         psFloat.querySelector('.pp-acct').addEventListener('click', e => { const b = e.currentTarget; if (b.getAttribute('aria-disabled') === 'true') return; if (mk) signOut(); else signInNow(); });
         // The arrow keys skip (the scrubber, focused, keeps them for seeking); Space plays and pauses (sheetSpace, above).
-        document.addEventListener('keydown', e => { if (!sheet.classList.contains('is-open') || document.documentElement.classList.contains('is-pic-open') || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return; const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+        document.addEventListener('keydown', e => { if (!sheet.classList.contains('is-open') || document.documentElement.classList.contains('is-pic-open') || modalOpen() || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return; const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
           if (!d || (e.target.closest && e.target.closest('input, textarea, [role="slider"]'))) return; e.preventDefault(); step(d); });
       }
       // The number, the triangle and the track's name are one target: a click on any of them plays or pauses that track.
@@ -1311,7 +1733,7 @@
         fetch(u, { mode: 'cors', credentials: 'omit' }).catch(() => {}); };   // into the browser's cache (Apple's previews allow it); iPhone Safari ignores preload on idle audio
       /* desktop: start loading a song as the pointer reaches its row or player card, so the click plays at once */
       document.addEventListener('pointerover', e => { if (!e.target.closest || e.pointerType === 'touch') return; const row = e.target.closest('.tp-list li, .ps-queue li'); if (row) { warm(row._row || row); return; }
-        const card = e.target.closest('[data-play-now]'); if (card) { const t = document.querySelector(`#${card.dataset.playNow} .ce-previews li .tp`); if (t) warm(t.closest('li')); } }, { passive: true });
+        const card = e.target.closest('[data-play-now]'); if (card) { const t = firstTpIn(card.dataset.playNow); if (t) warm(t.closest('li')); } }, { passive: true });
       document.addEventListener('pointerdown', e => { const row = e.target.closest && e.target.closest('.tp-list li'); if (row) warm(row);
         const q = e.target.closest && e.target.closest('.ps-queue li'); if (q && q._row) warm(q._row); }, { passive: true, capture: true });
       onAudio('playing', () => { wantPlay = 0; if (cur) { warm(stepFrom(cur, 1)); warm(stepFrom(cur, -1)); } });   /* both neighbours ready, so a swipe either way starts at once */
@@ -1339,35 +1761,62 @@
       // Words that play and go somewhere (the home page's "Listen to the cover while you read my proposal"): start the
       // cover, unless it's already playing, and let the link take you there; the music keeps going.
       document.addEventListener('click', e => { const a = e.target.closest('[data-play-also]'); if (!a) return;
-        const t = document.querySelector(`#${a.dataset.playAlso} .ce-previews li .tp`); if (!t) return; const li = t.closest('li');
+        const t = firstTpIn(a.dataset.playAlso); if (!t) return; const li = t.closest('li');
         if (cur !== li || isPaused()) play(li); }, true);
       // A play button outside a list (the home page's Hear the cover): plays that entry's first track, or pauses it.
       // A player card (Home, DJ mixes): the cover opens the full player and starts playing (it slides up over the page,
       // on phones and desktop alike); anywhere else on the card plays and pauses.
-      // The list button on a card: the tracks open below the card, on the page, and close again; it doesn't play.
-      const toggleCardList = btn => { const card = btn.closest('.play-card'); const wrap = card && card.nextElementSibling; if (!wrap) return;
-        if (wrap.classList.contains('ce-video-drawer')) { const open = wrap.hidden; wrap.hidden = !open; btn.setAttribute('aria-expanded', String(open)); btn.setAttribute('aria-label', open ? 'Hide video' : 'Show video'); return; }
-        const ol = wrap.querySelector('.ce-previews'); if (!ol) return;
-        const open = ol.hidden; wrap.hidden = !open; ol.hidden = !open; btn.setAttribute('aria-expanded', String(open)); btn.setAttribute('aria-label', open ? 'Hide the tracks' : 'Show the tracks'); };
-      document.addEventListener('click', e => { const btn = e.target.closest('.play-card .hm-list'); if (!btn) return; e.preventDefault(); e.stopPropagation(); toggleCardList(btn); }, true);
-      document.addEventListener('keydown', e => { const btn = e.target.closest && e.target.closest('.play-card .hm-list'); if (!btn || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); e.stopPropagation(); toggleCardList(btn); }, true);
+      // The list button and tucked puller share one drawer toggle implementation; it never starts playback.
+      const toggleCardDrawer = trigger => {
+        const shell = trigger.closest('.ap-card-shell');
+        const card = trigger.closest('.play-card') || (shell && shell.querySelector('.play-card'));
+        const wrap = (shell && shell.querySelector('.ce-tray-drawer, .ce-video-drawer, .ce-tl')) || (card && card.nextElementSibling);
+        if (!wrap) return;
+        const hm = (card && card.querySelector('.hm-list')) || (shell && shell.querySelector('.play-card .hm-list'));
+        if (wrap.classList.contains('ce-video-drawer')) {
+          const open = wrap.hidden;
+          wrap.hidden = !open;
+          if (hm) { hm.setAttribute('aria-expanded', String(open)); hm.setAttribute('aria-label', open ? 'Hide video' : 'Show video'); }
+          if (!open) stopEntryHoverPreviews(wrap.closest('.ap-video-entry'));
+        } else {
+          const ol = wrap.querySelector('.ce-previews'); if (!ol) return;
+          const open = ol.hidden;
+          wrap.hidden = !open; ol.hidden = !open;
+          if (hm) { hm.setAttribute('aria-expanded', String(open)); hm.setAttribute('aria-label', open ? 'Hide the tracks' : 'Show the tracks'); }
+          if (open) requestAnimationFrame(() => syncTrackCaps(wrap));
+        }
+        syncPullerFor(wrap);
+      };
+      document.addEventListener('click', e => { const hit = e.target.closest('.ap-drawer-puller-hit'); if (!hit) return; e.preventDefault(); e.stopPropagation(); toggleCardDrawer(hit); }, true);
+      document.addEventListener('click', e => { const btn = e.target.closest('.play-card .hm-list'); if (!btn) return; e.preventDefault(); e.stopPropagation(); toggleCardDrawer(btn); }, true);
+      document.addEventListener('keydown', e => { const btn = e.target.closest && e.target.closest('.play-card .hm-list'); if (!btn || btn.tagName === 'BUTTON' || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); e.stopPropagation(); toggleCardDrawer(btn); }, true);
       document.addEventListener('click', e => { const art = e.target.closest('.home-mini .hm-art, .play-card .hm-art'); if (!art) return;
         const b = art.closest('[data-play-now]'); if (!b) return; e.preventDefault(); e.stopPropagation();
-        const t = document.querySelector(`#${b.dataset.playNow} .ce-previews li .tp`); if (!t) return;
-        if (!(cur && cur.closest('#' + b.dataset.playNow))) play(t.closest('li')); else if (isPaused()) toggle();
+        const t = firstTpIn(b.dataset.playNow); if (!t) return;
+        if (!(cur && inEntry(cur, b.dataset.playNow))) play(t.closest('li')); else if (isPaused()) toggle();
         if (phone.matches) openSheet(); else openBig(); }, true);
       // A card entry's title: plays it, if it isn't already on, and opens the player: the pop-up big player
       // on desktop, the full player on phones.
       document.addEventListener('click', e => { const a = e.target.closest('[data-play-open]'); if (!a) return; e.preventDefault(); e.stopPropagation();
-        const id = a.dataset.playOpen, t = document.querySelector(`#${id} .ce-previews li .tp`); if (!t) return;
-        if (!(cur && cur.closest('#' + id))) play(t.closest('li')); else if (isPaused()) toggle();
+        const id = a.dataset.playOpen, t = firstTpIn(id); if (!t) return;
+        if (!(cur && inEntry(cur, id))) play(t.closest('li')); else if (isPaused()) toggle();
         if (phone.matches) openSheet(); else openBig(); }, true);
-      document.addEventListener('click', e => { const b = e.target.closest('[data-play-now]'); if (!b) return; e.preventDefault(); e.stopPropagation();
-        const t = document.querySelector(`#${b.dataset.playNow} .ce-previews li .tp`); if (!t) return; const li = t.closest('li');
-        if (cur && cur.closest('#' + b.dataset.playNow)) toggle(); else play(li); });
+      document.addEventListener('click', e => { if (e.target.closest('.hm-phone')) return; const b = e.target.closest('[data-play-now]'); if (!b) return; e.preventDefault(); e.stopPropagation();
+        const t = firstTpIn(b.dataset.playNow); if (!t) return; const li = t.closest('li');
+        if (cur && inEntry(cur, b.dataset.playNow)) toggle(); else play(li); });
       const paintPlayNow = () => document.querySelectorAll('[data-play-now]').forEach(b => {
-        const here = !!cur && !!cur.closest('#' + b.dataset.playNow), on = here && !shownPaused();
-        b.classList.toggle('is-playing', on); b.setAttribute('aria-label', on ? 'Pause the cover' : 'Play the cover');
+        const here = !!cur && inEntry(cur, b.dataset.playNow), on = here && !shownPaused();
+        b.classList.toggle('is-playing', on);
+        if (on) stopAllHoverPreviews();
+        syncCardCue(b, on);
+        const titleEl = b.querySelector('.hm-title');
+        const name = (b.dataset.playTitle || (titleEl && titleEl.textContent) || 'the cover').trim();
+        const labelText = (on ? 'Pause ' : 'Play ') + name;
+        const mainBtn = b.querySelector('.hm-main');
+        if (mainBtn) mainBtn.setAttribute('aria-label', labelText);
+        else if (b.tagName === 'BUTTON') b.setAttribute('aria-label', labelText);
+        const ppBtn = b.querySelector('button.hm-pp');
+        if (ppBtn) ppBtn.setAttribute('aria-label', labelText);
         const im = b.querySelector('.hm-art img');
         if (im && (im.dataset.baseArt || (here && cur.dataset.art))) {
           if (!im.dataset.baseArt) im.dataset.baseArt = im.getAttribute('src') || '';
@@ -1379,14 +1828,14 @@
       API.paintPlayButtons = () => { paintPlayNow(); paintArtPlay(); };   /* paintMini calls this, so every play button changes on the click, together */
       // "Hear the cover" and the like: open it in Aptik Music, the small player, right here (no leaving the page).
       document.addEventListener('click', e => { const b = e.target.closest('[data-play-entry]'); if (!b) return; e.preventDefault(); e.stopPropagation();
-        const t = document.querySelector(`#${b.dataset.playEntry} .ce-previews li .tp`); if (t) cue(t.closest('li')); }, true);
+        const t = firstTpIn(b.dataset.playEntry); if (t) cue(t.closest('li')); }, true);
       // Aptik Music (Works: albums, DJ mixes, films): open the entry's track list, then the small player paused on its first track.
       document.addEventListener('click', async e => { const b = e.target.closest('.ce-aptik'); if (!b) return; e.preventDefault(); e.stopPropagation();
         // The entry's own list, else that album's list elsewhere on the page (a cover in Design plays its Discography
         // album). DJ mixes keep their Tracklist closed: the small player loads, paused.
         const entry = b.closest('.credit-entry');
         const find = () => { const own = entry && entry.querySelector('.ce-previews li .tp'); if (own) return own.closest('li');
-          const ol = document.querySelector(`.ce-previews[data-album="${b.dataset.album}"]${b.dataset.only ? '' : ':not([data-only])'}`); const t = ol && ol.querySelector('li .tp'); return t ? t.closest('li') : null; };
+          const ol = b.dataset.album && findAlbumOl(b.dataset.album, !!b.dataset.only); const t = ol && ol.querySelector('li .tp'); return t ? t.closest('li') : null; };
         let li = null; for (let k = 0; k < 40 && !li; k++) { li = find(); if (!li) await new Promise(r => setTimeout(r, 100)); }
         if (li) cue(li); }, true);
       // Aptik Music (playlists): open the tracklist, then the small player paused on its first track.

@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Aptik Music Player · WIP Computer Dev Kit</title>
+  <link rel="icon" href="data:,">
+  <script>if (/[?&]popout(&|=|$)/.test(location.search)) document.documentElement.classList.add('is-popout');</script>
+  <meta name="description" content="Complete reference and interactive constraint playground for Aptik Music Player and Phone Handoff (Send to Aptik Music) in WIP Computer Dev Kit.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="../kit/type-size.css">
+  <link rel="stylesheet" href="../kit/aptik-player.css">
+  <link rel="stylesheet" href="../kit/phone-handoff.css">
+  <link rel="stylesheet" href="../site.css">
+  <link rel="stylesheet" href="aptik-docs.css">
+  <noscript><style>.site-header__cta { opacity: 1 !important; pointer-events: auto !important; }</style></noscript>
+</head>
+<body class="aptik-docs-page">
+  <header class="site-header is-scrolled has-cta" id="site-header">
+    <div class="site-header__inner">
+      <div class="ap-nav-left">
+        <a class="site-header__brand" href="../index.html" aria-label="WIP Computer Dev Kit home">
+          <span class="site-header__sprite" id="brandIcon" aria-hidden="true"></span>
+          <span class="site-header__wordmark">WORK IN PROGRESS</span>
+        </a>
+        <a class="ap-nav-back" href="../index.html#feature-aptik-music-player">Dev Kit</a>
+      </div>
+      <div class="site-header__cta">
+        <a class="btn btn-primary btn--sm" href="https://github.com/wipcomputer/wip-dev-kit" target="_blank" rel="noopener">
+          GitHub
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="ap-docs-main">
+    <!-- Hero -->
+    <section class="ap-hero" id="intro" data-hts-section="Aptik Music Player">
+      <div class="shell--wide">
+        <p class="hero-kicker">WIP Computer Dev Kit · Complete Player Reference · MIT</p>
+        <h1 class="ap-hero__title">Aptik Music Player</h1>
+        <p class="ap-hero__sub">
+          Every player view, interaction, constraint, and Phone Handoff flow in one place. Test options live on the real shared module below, copy the resulting config, or hand the guide directly to your AI.
+        </p>
+        <div class="ap-hero__actions">
+          <a class="btn btn-primary" href="#playground">
+            Try constraint playground
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path></svg>
+          </a>
+          <div class="ai-use" data-ai-fold="aptik-full-prompt">
+            <button type="button" class="link-btn fold-toggle" aria-expanded="false">
+              Copy AI prompt for full player
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path></svg>
+            </button>
+          </div>
+          <a class="link" href="#phone-handoff">
+            Send to Aptik Music
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+          </a>
+        </div>
+        <nav class="ap-toc" aria-label="On this page">
+          <a href="#playground">Playground</a>
+          <a href="#constraints">Constraints</a>
+          <a href="#views">Four Views</a>
+          <a href="#phone-handoff">Phone Handoff</a>
+          <a href="#specs">Media &amp; Specs</a>
+        </nav>
+      </div>
+    </section>
+
+    <!-- 01. Live Constraint Playground -->
+    <section id="playground" class="section ap-section" data-hts-section="Constraint Playground">
+      <div class="shell--wide">
+        <div class="section-head">
+          <div class="section-head__copy">
+            <p class="eyebrow">01 · Interactive Constraint Playground</p>
+            <h2>Configure every card constraint live.</h2>
+            <p class="section-desc">This card runs the real <code>aptik-player.js</code>, <code>aptik-player.css</code>, <code>aptik-lists.js</code>, and <code>phone-handoff.js</code> modules offline. Toggle any constraint below to see the exact UI and generated code update immediately.</p>
+          </div>
+        </div>
+
+        <div class="ap-playground">
+          <div class="ap-stage">
+            <div class="ap-stage-bar">
+              <span class="status-tag"><span class="dot dot-ready" aria-hidden="true"></span><span id="ap-stage-badge">Live shared kit module · Offline AAC 48 tones</span></span>
+              <span class="ap-cue-status" id="ap-cue-status" aria-live="polite">Cue: Visible</span>
+            </div>
+
+            <div class="ap-card-mount" id="ap-playground-card"></div>
+
+            <div class="ap-stage-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="ap-open-sheet-btn">Open full player</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="ap-open-handoff-btn">Test Send to Aptik Music</button>
+              <span class="ap-handoff-note" id="ap-handoff-log" aria-live="polite"></span>
+            </div>
+
+            <!-- Secondary catalog entry so "More by" populates in the full player sheet -->
+            <div class="ap-catalog-companion" id="ap-companion-entries" hidden></div>
+          </div>
+
+          <div class="ap-controls" aria-label="Player card constraints">
+            <div class="ap-ctrl-group">
+              <span class="ap-ctrl-label">Card type</span>
+              <div class="ap-seg" role="group" aria-label="Card type" data-opt-group="mode">
+                <button type="button" data-opt="mode" data-val="album" aria-pressed="true">Album (4)</button>
+                <button type="button" data-opt="mode" data-val="single" aria-pressed="false">Hosted single</button>
+                <button type="button" data-opt="mode" data-val="video" aria-pressed="false">Video (16:9)</button>
+              </div>
+            </div>
+
+            <div class="ap-ctrl-group" id="ap-ctrl-tray">
+              <span class="ap-ctrl-label">Drawer shell (<code>tray</code>)</span>
+              <div class="ap-seg" role="group" aria-label="Drawer shell" data-opt-group="tray">
+                <button type="button" data-opt="tray" data-val="true" aria-pressed="true">Connected tray</button>
+                <button type="button" data-opt="tray" data-val="false" aria-pressed="false">Open hairline</button>
+              </div>
+            </div>
+
+            <div class="ap-ctrl-group">
+              <span class="ap-ctrl-label">Hamburger button (<code>menu</code>)</span>
+              <div class="ap-seg" role="group" aria-label="Hamburger button" data-opt-group="menu">
+                <button type="button" data-opt="menu" data-val="true" aria-pressed="true">On</button>
+                <button type="button" data-opt="menu" data-val="false" aria-pressed="false">Off</button>
+              </div>
+            </div>
+
+            <div class="ap-ctrl-group">
+              <span class="ap-ctrl-label">Bottom drawer puller (<code>puller</code>)</span>
+              <div class="ap-seg" role="group" aria-label="Drawer puller" data-opt-group="puller">
+                <button type="button" data-opt="puller" data-val="true" aria-pressed="true">On</button>
+                <button type="button" data-opt="puller" data-val="false" aria-pressed="false">Off</button>
+              </div>
+            </div>
+
+            <div class="ap-ctrl-group">
+              <span class="ap-ctrl-label">Initial drawer state (<code>open</code>)</span>
+              <div class="ap-seg" role="group" aria-label="Initial drawer state" data-opt-group="open">
+                <button type="button" data-opt="open" data-val="false" aria-pressed="true">Closed</button>
+                <button type="button" data-opt="open" data-val="true" aria-pressed="false">Open</button>
+              </div>
+            </div>
+
+            <div class="ap-ctrl-group" id="ap-ctrl-tracks">
+              <span class="ap-ctrl-label">Visible tracks cap (<code>tracks</code>)</span>
+              <div class="ap-seg" role="group" aria-label="Visible tracks cap" data-opt-group="tracks">
+                <button type="button" data-opt="tracks" data-val="all" aria-pressed="true">All</button>
+                <button type="button" data-opt="tracks" data-val="1" aria-pressed="false">1</button>
+                <button type="button" data-opt="tracks" data-val="2" aria-pressed="false">2</button>
+                <button type="button" data-opt="tracks" data-val="3" aria-pressed="false">3</button>
+              </div>
+            </div>
+
+            <div class="ap-ctrl-group">
+              <span class="ap-ctrl-label">Closed-state media cue (<code>cue</code>)</span>
+              <div class="ap-seg" role="group" aria-label="Closed-state media cue" data-opt-group="cue">
+                <button type="button" data-opt="cue" data-val="true" aria-pressed="true">On</button>
+                <button type="button" data-opt="cue" data-val="false" aria-pressed="false">Off</button>
+              </div>
+            </div>
+
+            <div class="ap-ctrl-group">
+              <span class="ap-ctrl-label">Liner notes &amp; Also on (<code>notes</code>)</span>
+              <div class="ap-seg" role="group" aria-label="Liner notes and Also on" data-opt-group="notes">
+                <button type="button" data-opt="notes" data-val="false" aria-pressed="true">Off</button>
+                <button type="button" data-opt="notes" data-val="true" aria-pressed="false">On</button>
+              </div>
+            </div>
+
+            <div class="ap-ctrl-group" id="ap-ctrl-hover" hidden>
+              <span class="ap-ctrl-label">Video hover preview (<code>hoverPreview</code>)</span>
+              <div class="ap-seg" role="group" aria-label="Video hover preview" data-opt-group="hoverPreview">
+                <button type="button" data-opt="hoverPreview" data-val="true" aria-pressed="true">On</button>
+                <button type="button" data-opt="hoverPreview" data-val="false" aria-pressed="false">Off</button>
+              </div>
+            </div>
+
+            <div class="ap-ctrl-group" id="ap-ctrl-sharework">
+              <span class="ap-ctrl-label">Canonical work link (<code>shareWork</code>)</span>
+              <div class="ap-seg" role="group" aria-label="Canonical work link" data-opt-group="shareWork">
+                <button type="button" data-opt="shareWork" data-val="" aria-pressed="true">Off</button>
+                <button type="button" data-opt="shareWork" data-val="works-salt-roads" aria-pressed="false">Salt Roads</button>
+              </div>
+            </div>
+
+            <div class="ap-ctrl-group">
+              <span class="ap-ctrl-label">Phone Handoff in <code>...</code> menu (<code>handoff</code>)</span>
+              <div class="ap-seg" role="group" aria-label="Phone Handoff" data-opt-group="handoff">
+                <button type="button" data-opt="handoff" data-val="true" aria-pressed="true">On (mock)</button>
+                <button type="button" data-opt="handoff" data-val="false" aria-pressed="false">Off</button>
+              </div>
+            </div>
+
+            <div class="ap-ctrl-group" id="ap-ctrl-decision">
+              <span class="ap-ctrl-label">Mock iPhone decision</span>
+              <div class="ap-seg" role="group" aria-label="Mock iPhone decision" data-opt-group="decision">
+                <button type="button" data-opt="decision" data-val="approved" aria-pressed="true">Approve</button>
+                <button type="button" data-opt="decision" data-val="declined" aria-pressed="false">Decline</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ap-snippet-panel">
+          <div class="ap-snippet-head">
+            <span class="ap-ctrl-label">Generated configuration</span>
+            <div class="ap-snippet-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="ap-copy-config-btn">Copy config</button>
+              <div class="ai-use" data-ai-fold="aptik-configured-prompt">
+                <button type="button" class="btn btn-primary btn-sm fold-toggle" aria-expanded="false">
+                  Copy AI prompt for this config
+                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <pre class="demo-cmd ap-code-out"><code id="ap-config-output"></code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02. Constraints & API Reference -->
+    <section id="constraints" class="section ap-section" data-hts-section="Constraints and Configuration">
+      <div class="shell--wide">
+        <div class="section-head">
+          <div class="section-head__copy">
+            <p class="eyebrow">02 · Constraints &amp; API Reference</p>
+            <h2>Every toggle, mount option, and theme variable.</h2>
+            <p class="section-desc">Keep your own site data, routes, and visual tokens. Configure player cards individually through <code>AptikLists.card(album, options)</code> or author the same markup directly.</p>
+          </div>
+        </div>
+
+        <h3 class="ap-subhead">Embedded card constraints (<code>AptikLists.card</code>)</h3>
+        <div class="ap-table-wrap">
+          <table class="ap-table">
+            <thead>
+              <tr><th>Option</th><th>Type &amp; Default</th><th>What it controls</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>tray</code></td><td>boolean · <code>true</code></td><td>Uses the connected light-grey card drawer (<code>.ce-tray-drawer &gt; .ce-audio-tray</code>) with white active row pill, or an open hairline tracklist below the card.</td></tr>
+              <tr><td><code>menu</code></td><td>boolean · <code>true</code></td><td>Shows or hides the hamburger list button (<code>.hm-list</code>) independently of whether the drawer starts open or uses a puller.</td></tr>
+              <tr><td><code>puller</code></td><td>boolean · <code>true</code></td><td>Renders the centered <code>78x10px</code> tucked drawer puller (<code>4px</code> behind the <code>z-index: 2</code> card/tray for zero seam) with a <code>106x24px</code> click target. Desktop reveals on <code>:hover</code> or <code>:has(:focus-visible)</code> only (never <code>:focus-within</code>); touch shows it quietly.</td></tr>
+              <tr><td><code>open</code></td><td>boolean · <code>false</code></td><td>Sets whether the tracklist or video drawer loads open (<code>data-open="1"</code>) or collapsed.</td></tr>
+              <tr><td><code>tracks</code></td><td>number | null · <code>null</code></td><td>Caps visible rows in a multi-track audio tray (<code>1..N-1</code>) by measuring exact row height, keeping all songs scrollable with hidden native scrollbars and a fading macOS-style overlay thumb (<code>.ap-scroll-thumb</code>).</td></tr>
+              <tr><td><code>cue</code></td><td>boolean · <code>true</code></td><td>Shows the <code>22x17px</code> icon-only audio or video media pill (<code>.ap-media-pill</code>). Dissolves over <code>1.2s</code> on play and fades back in after <code>cueReturnMs</code> paused (default <code>15s</code>); resuming cancels the timer.</td></tr>
+              <tr><td><code>notes</code></td><td>boolean · <code>false</code></td><td>Shows or hides Liner notes and "Also on" links (<code>.ce-release-tl</code>) below an open card drawer. Always hidden while collapsed.</td></tr>
+              <tr><td><code>hoverPreview</code></td><td>boolean · <code>true</code> (video)</td><td>On fine-pointer desktop, plays a silent looping video preview on hover over closed <code>16:9</code> thumbnails and open video posters. Blocked under reduced motion, lightbox, sheet, or active playback.</td></tr>
+              <tr><td><code>shareWork</code></td><td>string · <code>""</code></td><td>Sets <code>data-share-work</code> so a card mirrored on another page (such as Home) shares its canonical release link, inherits release metadata/backdrop, and excludes itself from "More by / Also in" recommendations.</td></tr>
+              <tr><td><code>connect</code></td><td>boolean · <code>!!album.preview</code></td><td>Places the optional <em>Connect to Apple Music</em> row at the top of the audio tray when signed out and MusicKit is configured.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="ap-subhead">Mount options (<code>AptikPlayer.mount(options)</code>)</h3>
+        <div class="ap-table-wrap">
+          <table class="ap-table">
+            <thead>
+              <tr><th>Option</th><th>Default</th><th>Purpose</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>data</code></td><td><code>{}</code></td><td>Object or getter returning <code>{ albums, scores, mixes, soundtracks, playlists }</code>.</td></tr>
+              <tr><td><code>idOf</code></td><td><code>entry.id</code> or slug</td><td>Maps an entry to its DOM ID (prefixes <code>works-</code> or <code>pl-</code>).</td></tr>
+              <tr><td><code>previews</code></td><td><code>'data/previews.json'</code></td><td>URL or in-memory object from <code>AptikLists.previews(data)</code>.</td></tr>
+              <tr><td><code>owner</code></td><td><code>""</code></td><td>Site owner artist name used to group releases in <em>More by</em>.</td></tr>
+              <tr><td><code>global</code></td><td><code>'AptikPlayback'</code></td><td><code>window</code> namespace exposing runtime player controls.</td></tr>
+              <tr><td><code>musicKit</code></td><td><code>window.MUSICKIT_CONFIG</code></td><td>Optional developer token getter for Apple Music sign-in (wired, unverified).</td></tr>
+              <tr><td><code>appName</code></td><td><code>'Aptik Music'</code></td><td>App name shown by MusicKit during authorization.</td></tr>
+              <tr><td><code>release</code></td><td><code>null</code></td><td>Optional custom release block renderer for <code>[data-rb]</code> and pop-out metadata.</td></tr>
+              <tr><td><code>storagePrefix</code></td><td><code>'player-'</code></td><td>Prefix for <code>localStorage</code> keys and pop-out window name.</td></tr>
+              <tr><td><code>wordmark</code></td><td><code>""</code></td><td>Idle center text on the desktop mini bar.</td></tr>
+              <tr><td><code>entries</code></td><td><code>'body'</code></td><td>Selector scoping album entries used for pop-out recommendation rows.</td></tr>
+              <tr><td><code>linkTo</code></td><td><code>id =&gt; '#' + id</code></td><td>Builds canonical in-site links for Share and album cards.</td></tr>
+              <tr><td><code>popoutUrl</code></td><td><code>'./?popout'</code></td><td>URL opened by the desktop bar expand arrows (requires <code>html.is-popout</code> guard).</td></tr>
+              <tr><td><code>handoff</code></td><td><code>null</code></td><td><code>{ label, subtitle, canSend(ctx), onSend(ctx) }</code> row inside the <code>...</code> menu on phones and pop-out.</td></tr>
+              <tr><td><code>cueReturnMs</code></td><td><code>15000</code></td><td>Milliseconds paused before a card's closed-state media pill fades back in.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="ap-subhead">Runtime API (<code>window.AptikPlayback</code>) &amp; CSS variables</h3>
+        <div class="ap-grid-2">
+          <div class="ap-card">
+            <h4>Runtime methods</h4>
+            <ul class="ap-list">
+              <li><code>openPlayer()</code>, <code>openPopout()</code>, <code>cueTrack()</code>, <code>miniPlay()</code></li>
+              <li><code>setHandoff(cfg)</code>: enable, update, or clear the <code>...</code> menu handoff row.</li>
+              <li><code>player.captureAndPause(entryId)</code>: snapshot absolute ms position across inline or <code>?popout</code> and return <code>resume()</code>.</li>
+              <li><code>player.state()</code>, <code>player.toggle()</code>, <code>player.next()</code>, <code>player.prev()</code>, <code>player.seek(t)</code></li>
+              <li><code>refresh(scope)</code>, <code>setPreviews(data)</code>, <code>syncCards(scope)</code>, <code>syncTrackCaps(scope)</code></li>
+              <li><code>nearPlayer(x, y)</code> and <code>playerBusy()</code>: touch-ownership guards for host page gestures.</li>
+            </ul>
+          </div>
+          <div class="ap-card">
+            <h4>Host CSS variables</h4>
+            <ul class="ap-list">
+              <li>Typography: <code>--font-sans</code>, <code>--font-mono</code>, <code>--ts</code> (scales every size proportionally; default <code>1</code>).</li>
+              <li>Color &amp; surfaces: <code>--bg</code>, <code>--surface</code>, <code>--fg</code>, <code>--fg-heading</code>, <code>--fg-muted</code>, <code>--fg-faint</code>, <code>--border</code>.</li>
+              <li>Accent &amp; motion: <code>--ink</code>, <code>--ink-2</code>, <code>--ink-3</code>, <code>--ease</code>.</li>
+              <li>Host state classes on <code>&lt;html&gt;</code>: <code>is-popout</code>, <code>is-sheet-open</code>, <code>is-bar-resizing</code>, <code>is-pic-open</code>, <code>is-menu-open</code>, <code>am-can</code>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03. All Four Views -->
+    <section id="views" class="section ap-section" data-hts-section="Four Views">
+      <div class="shell--wide">
+        <div class="section-head">
+          <div class="section-head__copy">
+            <p class="eyebrow">03 · All Four Player Views</p>
+            <h2>One audio element, seamless across every view.</h2>
+            <p class="section-desc">Opening, closing, scrolling, turning pages, opening photos, or popping out a window moves one sound without restarting it. Nothing autoplays on links, reloads, or recommendation taps.</p>
+          </div>
+        </div>
+
+        <div class="ap-grid-2">
+          <article class="ap-card">
+            <span class="pill pill-ready">View 1</span>
+            <h3>Embedded player &amp; cards</h3>
+            <ul class="ap-list">
+              <li>Full-row click targets with track number, play/pause button, title, optional artist, length, and blank gap when a row has no preview.</li>
+              <li>Hover play button on desktop album and playlist covers; single-track deep links via <code>#page/entry/tN</code> load paused and highlight briefly.</li>
+              <li>Square <code>48x48</code> audio thumbnails and widescreen <code>84x48</code> (<code>16:9</code>) video thumbnails with optional muted hover preview.</li>
+              <li>Connected audio tray (white active row pill) or open hairline list, optional capped scroll with fading overlay thumb, tucked seamless puller, and closed-state media cue.</li>
+              <li>Video cards move the live <code>&lt;video&gt;</code> element directly into the full sheet using <code>moveBefore</code> (with play-state fallback).</li>
+            </ul>
+          </article>
+          <article class="ap-card">
+            <span class="pill pill-integration">View 2</span>
+            <h3>Mini player (bar &amp; pill)</h3>
+            <ul class="ap-list">
+              <li><strong>Desktop bar</strong> (<code>834px+</code> with hover): floats bottom-center, resizes from either edge (<code>340</code> to <code>1100px</code>, starts at <code>810px</code>), drags anywhere during the session, progressively reveals controls (previous, repeat, seek, volume, sign-in, close).</li>
+              <li>Hovering the middle swaps words for elapsed/remaining seek bar; upright volume capsule opens above (or below near the top edge) with wheel/arrow keys and click-to-mute.</li>
+              <li><strong>Phone pill</strong> (touch or <code>&lt;834px</code>): flat <code>#f2f2f2</code> floating pill. Swipe cover/words sideways to change track; swipe left over play/next to reveal the iOS Mail red <code>×</code> to stop and close.</li>
+              <li>Reload restores the phone pill paused at the same moment. Five idle paused minutes resets the mini player while keeping sign-in intact.</li>
+            </ul>
+          </article>
+          <article class="ap-card">
+            <span class="pill pill-integration">View 3</span>
+            <h3>Full-screen sheet (phone &amp; API)</h3>
+            <ul class="ap-list">
+              <li>Solid dark sheet (<code>#1c1c1e</code>) that pulls down from the top or swipes right away from the cover to dismiss (no back button on phone).</li>
+              <li>Parallax film poster backdrop (<code>playerBackdrop</code>) and player-only artwork (<code>playerArt</code>); cover scales down gently while paused.</li>
+              <li>Independent marquees on title, artist, and album heading; honest format line under scrubber (<code>AAC 256</code>, <code>AAC 64</code>, or measured hosted bitrate; never Lossless).</li>
+              <li>Live 5-band level bars read from a silent decoded copy (never hijacking the audible output), <code>℗</code> release lines, gallery link, and <em>More by / Also in</em> rows (with <code>data-share-work</code> self-exclusion).</li>
+              <li>Floating Share &amp; <code>...</code> pill morphs cleanly as you scroll, and a dark mini player fades up at the bottom once scrolled past controls.</li>
+            </ul>
+          </article>
+          <article class="ap-card">
+            <span class="pill pill-integration">View 4</span>
+            <h3>Desktop pop-out window (<code>?popout</code>)</h3>
+            <ul class="ap-list">
+              <li>Opened by the desktop bar's expand arrows in a <code>440x820</code> window running the same page with <code>html.is-popout</code>.</li>
+              <li>Borrows the opener window's audio element and MusicKit instance so switching between site and pop-out keeps one continuous sound.</li>
+              <li>Follows the site when another album starts; clicking <em>Small player</em> or closing the window hands playback back to the mini bar at the exact moment.</li>
+              <li>When opened standalone with no opener window, plays previews and hosted relative media on its own.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04. Phone Handoff -->
+    <section id="phone-handoff" class="section ap-section" data-hts-section="Phone Handoff">
+      <div class="shell--wide">
+        <div class="section-head">
+          <div class="section-head__copy">
+            <p class="eyebrow">04 · Phone Handoff (Send to Aptik Music)</p>
+            <h2>Move playback from the browser to a paired iPhone.</h2>
+            <p class="section-desc">Built from <code>web/phone-handoff/</code> and wired directly into the Aptik player <code>...</code> menu on mobile and pop-out via <code>opts.handoff</code> or <code>AptikPlayback.setHandoff(cfg)</code>.</p>
+          </div>
+          <a class="link" href="../kit/phone-handoff.js" target="_blank" rel="noopener">View phone-handoff.js <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg></a>
+        </div>
+
+        <div class="ap-flow">
+          <div class="ap-step">
+            <span class="ap-step-num">01</span>
+            <h4>Tap <code>Send to Aptik Music</code></h4>
+            <p>Appears inside the player <code>...</code> menu (mobile sheet and desktop pop-out) when <code>canSend(ctx)</code> returns true. Video entries are automatically excluded.</p>
+          </div>
+          <div class="ap-step">
+            <span class="ap-step-num">02</span>
+            <h4>Capture position cleanly</h4>
+            <p><code>captureAndPause()</code> reads the exact absolute millisecond position (delegating to <code>?popout</code> if it owns audio), pauses local playback only when active, and keeps a safe <code>resume()</code> callback.</p>
+          </div>
+          <div class="ap-step">
+            <span class="ap-step-num">03</span>
+            <h4>Pair with QR + 6-digit code</h4>
+            <p>Non-extractable WebCrypto ECDSA P-256 keypair in per-origin IndexedDB. The phone scans the MIT SVG QR fingerprint, then the browser confirms the mutual 6-digit code (<code>pair.confirm</code>).</p>
+          </div>
+          <div class="ap-step">
+            <span class="ap-step-num">04</span>
+            <h4>Face ID approval &amp; recovery</h4>
+            <p>Sends compact trusted identifiers (<code>mediaId</code>, <code>positionMs</code>), never arbitrary URLs, over short authenticated polling. Signed decisions verify approval; decline, expiry, or revocation preserves <strong>Resume here</strong>.</p>
+          </div>
+        </div>
+
+        <div class="ap-handoff-cta">
+          <div>
+            <h3>Walk through the live mock flow</h3>
+            <p class="section-desc">This page runs a persisted mock relay speaking <code>wip.handoff.*.v1</code>. Click below to open the <code>?popout</code> player window on desktop (or full-screen sheet on phone), tap <code>...</code>, choose <strong>Send to Aptik Music</strong>, pair with the QR and 6-digit code, and test Approve or Decline across reloads.</p>
+          </div>
+          <div class="ap-handoff-cta-btns">
+            <button type="button" class="btn btn-primary btn-sm" id="ap-handoff-section-btn">Open player for Phone Handoff</button>
+            <a class="btn btn-secondary btn-sm" href="https://github.com/wipcomputer/wip-dev-kit/blob/main/web/phone-handoff/SKILL.md" target="_blank" rel="noopener">Read phone-handoff SKILL.md</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05. Media, Lock Screen, Gestures, Accessibility & Limits -->
+    <section id="specs" class="section ap-section" data-hts-section="Media and Technical Specs">
+      <div class="shell--wide">
+        <div class="section-head">
+          <div class="section-head__copy">
+            <p class="eyebrow">05 · Media, Accessibility &amp; Limits</p>
+            <h2>Every interaction contract and honest limitation.</h2>
+          </div>
+        </div>
+
+        <div class="ap-grid-2">
+          <article class="ap-card">
+            <h3>Audio, video &amp; sign-in sources</h3>
+            <ul class="ap-list">
+              <li><strong>Apple 30s previews:</strong> public catalog lookup via <code>fetch-previews.mjs</code> (no key). Titles display <code>(preview)</code> honestly while signed out.</li>
+              <li><strong>Hosted HLS streaming:</strong> <code>.m3u8</code> playlists stream in 20-second chunks (native HLS on Safari, Media Source about 60s ahead elsewhere, chained fallback).</li>
+              <li><strong>Hosted video:</strong> MP4/MOV cards use <code>data-video</code> and move the single <code>&lt;video&gt;</code> element between tray drawer and sheet.</li>
+              <li><strong>MusicKit sign-in:</strong> optional full-track playback wired with <code>make-musickit-token.mjs</code>. <em>Status: built in code, unverified live until a key is supplied.</em></li>
+            </ul>
+          </article>
+          <article class="ap-card">
+            <h3>Lock screen, gestures &amp; keyboard</h3>
+            <ul class="ap-list">
+              <li><strong>Media Session:</strong> track, artist, album, <code>512px</code> artwork first, play/pause, seek, and previous/next track buttons (never ±10s, re-wired after MusicKit events).</li>
+              <li><strong>Gestures &amp; touch guards:</strong> hold previous/next to accelerate scrub; <code>nearPlayer(x, y)</code> and <code>playerBusy()</code> keep host page/menu swipes clear.</li>
+              <li><strong>Keyboard:</strong> <code>Esc</code> closes menus then sheet; <code>Space</code> plays/pauses in sheet or pop-out; arrow keys seek sliders and adjust volume; <code>Enter</code>/<code>Space</code> toggles card drawer.</li>
+              <li><strong>Reduced motion:</strong> stops title marquees, sheet slides, button springs, menu zoom, level bars, and video hover previews.</li>
+            </ul>
+          </article>
+          <article class="ap-card">
+            <h3>Accessibility &amp; honesty rules</h3>
+            <ul class="ap-list">
+              <li>Bar is a labeled <code>region</code>; sheet is a modal dialog (<code>inert</code> when closed) restoring desktop focus on close.</li>
+              <li>Greyed list ends keep <code>aria-disabled</code> (still holdable to scrub); active row sets <code>aria-current</code>; menus use <code>role="menu"</code> and <code>aria-expanded</code>.</li>
+              <li>All icons are kit-drawn SVGs (no SF Symbols, no Apple logos, no SF Pro). Copyright uses <code>℗</code> (sound recording). Format never claims Lossless.</li>
+            </ul>
+          </article>
+          <article class="ap-card">
+            <h3>Known limits</h3>
+            <ul class="ap-list">
+              <li>iOS Safari prevents web pages from changing volume, so phone views intentionally omit volume sliders.</li>
+              <li>MusicKit authorization and full-track streaming remain unverified until a developer token exists.</li>
+              <li>Hosted HLS chunks on static hosts slow casual saving but do not provide DRM (short-lived signed links are required for strong gating).</li>
+              <li><code>fetch-previews.mjs</code> generates <code>512px</code> covers with macOS <code>sips</code>. Level bars require CORS-readable audio; protected Apple Music streams fall back to drawn animation.</li>
+              <li>Phone Handoff pairing is per browser origin and requires a companion native app and relay speaking <code>wip.handoff.*.v1</code>.</li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="agent-links ap-doc-links">
+          <a href="https://github.com/wipcomputer/wip-dev-kit/blob/main/apple/tools/web-player/SKILL.md" target="_blank" rel="noopener"><strong>web-player SKILL.md</strong><span>Setup guide, options, and optional helper scripts</span></a>
+          <a href="https://github.com/wipcomputer/wip-dev-kit/blob/main/apple/FEATURES.md" target="_blank" rel="noopener"><strong>apple/FEATURES.md</strong><span>One-line inventory of every player feature and source location</span></a>
+          <a href="https://github.com/wipcomputer/wip-dev-kit/blob/main/apple/DESIGN.md" target="_blank" rel="noopener"><strong>apple/DESIGN.md</strong><span>Element-by-element design rationale and direction</span></a>
+          <a href="https://github.com/wipcomputer/wip-dev-kit/blob/main/web/phone-handoff/SKILL.md" target="_blank" rel="noopener"><strong>phone-handoff SKILL.md</strong><span>WebCrypto pairing, QR, Face ID approval, and security properties</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <div class="site-footer__cols">
+        <div class="site-footer__brand-col">
+          <a class="site-footer__brand-name" href="https://wip.computer/" target="_blank" rel="noopener">WIP Computer, Inc.</a>
+          <div class="site-footer__brand-tag">Learning Dreaming Machines</div>
+          <div class="site-footer__brand-tag">Made in California.</div>
+        </div>
+        <div class="site-footer__col">
+          <div class="site-footer__col-title">Aptik Player</div>
+          <ul>
+            <li><a href="#playground">Constraint playground</a></li>
+            <li><a href="#constraints">Constraints &amp; API</a></li>
+            <li><a href="#views">Four views</a></li>
+            <li><a href="#phone-handoff">Phone Handoff</a></li>
+          </ul>
+        </div>
+        <div class="site-footer__col">
+          <div class="site-footer__col-title">Dev Kit</div>
+          <ul>
+            <li><a href="../index.html">Showcase home</a></li>
+            <li><a href="../catalog.json">catalog.json</a></li>
+            <li><a href="../SKILL.md">SKILL.md</a></li>
+            <li><a href="../RECIPES.md">RECIPES.md</a></li>
+          </ul>
+        </div>
+        <div class="site-footer__col">
+          <div class="site-footer__col-title">Examples</div>
+          <ul>
+            <li><a href="../demos/aptik.html">Minimal one-album demo</a></li>
+            <li><a href="../themes/musician.html">Musician theme demo</a></li>
+            <li><a href="https://parkertoddbrooks.com/#works/works-in-country" target="_blank" rel="noopener">Live on parkertoddbrooks.com</a></li>
+            <li><a href="https://github.com/wipcomputer/wip-dev-kit" target="_blank" rel="noopener">GitHub repository</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="site-footer__bottom">
+        <span>MIT License (<a href="../LICENSE">LICENSE</a>) · Keep your own branding (<a href="../TRADEMARK.md">TRADEMARK.md</a>)</span>
+        <div class="right">
+          <a href="../index.md">Markdown</a>
+          <a href="../sitemap.md">Sitemap</a>
+          <a href="../llms.txt">llms.txt</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../kit/highlight-to-share.js"></script>
+  <script src="../kit/ai-disclosure.js"></script>
+  <script src="../kit/qr-svg.js"></script>
+  <script src="../kit/phone-handoff.js"></script>
+  <script src="../kit/aptik-player.js"></script>
+  <script src="../kit/aptik-lists.js"></script>
+  <script src="aptik-docs.js"></script>
+</body>
+</html>
