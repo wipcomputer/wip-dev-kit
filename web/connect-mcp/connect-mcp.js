@@ -141,8 +141,9 @@
         render(cap) {
           return {
             steps: [
-              ['Enable ', { strong: 'Developer mode' }, ' in ', { strong: 'Settings -> Connectors' }, '.'],
-              ['Choose ', { strong: 'Create' }, ', paste the MCP endpoint URL below, and select ', { strong: 'No authentication' }, '.'],
+              ['On ChatGPT web, open ', { strong: 'Plugins -> Add custom MCP server' }, ' (subject to account or workspace availability).'],
+              ['Paste the MCP endpoint URL below, select ', { strong: 'No authentication' }, ', and choose ', { strong: 'Create as a plugin' }, '.'],
+              ['Install the plugin and select it with ', { code: '@' }, ' in a new chat.'],
             ],
             blocks: [
               { label: 'MCP endpoint URL', value: cap.endpoint },

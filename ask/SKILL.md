@@ -104,7 +104,7 @@ Sites that keep verbatim locked copies of `ask/server/` under a thin host adapte
 
 - `headExtra`: optional static `<head>` markup (for example host favicons).
 - `bodyEnd`: optional static markup or `({ page, publicBase, inboxBase }) => string` callback appended before `</body>` (keep private/owner scripts restricted to private hosts or `page === 'inbox'`).
-- `pages`: optional partial override map (`renderAskLanding`, `renderConnectPage`, `renderSubmissionPage`, `renderMcpBrowserPage`, `renderInboxPage`, `renderNotFoundPage`); import `renderShell` and `renderTopicBanner` from `ask/server/pages.mjs` (supports `extraCss`, `extraJs`, `mcpEndpoint`, and allowlisted `topic` context for `?for=<slug>`). Public Ask pages also emit `<link rel="mcp" href=".../ask/mcp">` and HTTP `Link: <.../ask/mcp>; rel="mcp"`.
+- `pages`: optional partial override map (`renderAskLanding`, `renderConnectPage`, `renderSubmissionPage`, `renderMcpBrowserPage`, `renderInboxPage`, `renderNotFoundPage`); import `renderShell`, `renderTopicBanner`, and `renderAgentFallbackNote` from `ask/server/pages.mjs` (supports `extraCss`, `extraJs`, `mcpEndpoint`, allowlisted `topic` context for `?for=<slug>`, and static+hydrated mid-chat agent fallback guidance). Public Ask pages also emit `<link rel="mcp" href=".../ask/mcp">` and HTTP `Link: <.../ask/mcp>; rel="mcp"`.
 - `onInboxRequest`: optional `(req, res, { pathname, isRead, noindexHeaders, inboxFrameHeaders, getCounts }) => boolean | Promise<boolean>` hook invoked **only** on the isolated owner inbox listener (never on the public listener). `getCounts()` returns `{ pending, answered, passed, hidden, total }` from the store's aggregate count query without reading message rows.
 
 ## Security boundaries

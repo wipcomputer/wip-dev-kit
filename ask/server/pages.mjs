@@ -114,7 +114,7 @@ const PAGE_CSS = `
     font-family: var(--font-serif); font-style: italic; font-weight: 400;
     font-size: 24px; line-height: 1.15; color: var(--fg-heading); margin: 0 0 8px;
   }
-  textarea.compact { min-height: 70px; }
+  textarea.compact { min-height: 88px; }
   .ex-note { padding: 0 0 26px; border-bottom: 1px solid var(--border); }
   .ex-who { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 12px; }
   .ex-speaker { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--fg-muted); }
@@ -318,6 +318,30 @@ export function renderTopicBanner(topic, { ownerName = 'Site Owner', mode = 'ask
       <div class="kicker">${kicker}</div>
       <h2>${esc(topic.title)}</h2>
       ${lines.join('\n      ')}
+    </section>`;
+}
+
+export function renderAgentFallbackNote({
+  publicBase,
+  mcpEndpoint = null,
+  ownerName = 'Site Owner',
+  topic = null,
+} = {}) {
+  const base = publicBase ? publicBase.replace(/\/$/, '') : '';
+  const mcpUrl = mcpEndpoint || (base ? `${base}/ask/mcp` : '/ask/mcp');
+  const askPath = topic ? `/ask?for=${encodeURIComponent(topic.slug)}` : '/ask';
+  const askUrl = base ? `${base}${askPath}` : askPath;
+  const privateDetail = topic?.privateHint
+    ? `Put any email address or private details in the <strong>Private note for ${esc(ownerName)}</strong> (<code>private_note</code>) field: ${esc(topic.privateHint)}`
+    : `Put any email address or private details in the <strong>Private note for ${esc(ownerName)}</strong> (<code>private_note</code>) field so only ${esc(ownerName)} sees it in their private inbox.`;
+  return `
+    <section class="ex-topic" data-agent-fallback="1" aria-label="For AI agents">
+      <div class="kicker">For AI agents</div>
+      <p class="prose" style="margin:0 0 10px">If you cannot connect to this MCP server automatically in the current chat, explain both options to your user:</p>
+      <ol class="steps" style="margin:0">
+        <li><strong>Connect via MCP once:</strong> add <code>${esc(mcpUrl)}</code> in your app’s setup (ChatGPT: on ChatGPT web, open <strong>Plugins → Add custom MCP server</strong>, paste the URL with <strong>No authentication</strong>, choose <strong>Create as a plugin</strong>, install it, then select it with <code>@</code> in a new chat; Claude: <strong>Settings → Connectors → Add custom connector</strong>), then ask again.</li>
+        <li><strong>Use the web form now:</strong> offer to help draft and confirm a note at <a class="site-link" href="${esc(askPath)}">${esc(askUrl)}</a>. ${privateDetail}</li>
+      </ol>
     </section>`;
 }
 
@@ -535,11 +559,15 @@ export function renderSubmissionPage(sub, {
       ? 'Passed'
       : `Waiting for ${ownerName}`;
 
+  const anchorLabel = sub.quote
+    ? `From the site${sub.section ? ` · ${esc(sub.section)}` : ''}`
+    : (sub.section ? `Topic · ${esc(sub.section)}` : 'Reference');
+  const anchorLinkLabel = sub.quote ? 'View passage on site' : 'View page on site';
   const anchorBlock = (sub.section || sub.quote || sub.url) ? `
     <div class="ex-source">
-      <div class="ex-source-label">From the site${sub.section ? ` · ${esc(sub.section)}` : ''}</div>
+      <div class="ex-source-label">${anchorLabel}</div>
       ${sub.quote ? `<div class="ex-source-quote">“${esc(sub.quote)}”</div>` : ''}
-      ${sub.url ? `<div style="margin-top:10px"><a class="site-link" href="${esc(sub.url)}">View passage on site ${ARROW_RIGHT}</a></div>` : ''}
+      ${sub.url ? `<div style="margin-top:10px"><a class="site-link" href="${esc(sub.url)}">${anchorLinkLabel} ${ARROW_RIGHT}</a></div>` : ''}
     </div>` : '';
 
   const senderLabel = sub.senderName ? `Note from ${esc(sub.senderName)}` : 'Reader note';
@@ -769,11 +797,11 @@ export function renderConnectPage({
     </section>
 
     <section class="panel pane" data-pane="chatgpt" hidden>
-      <div class="kicker">ChatGPT (web)</div>
+      <div class="kicker">ChatGPT (web &amp; apps)</div>
       <ol class="steps">
-        <li>Open <strong>Connectors</strong> or <strong>Apps</strong> and add a custom MCP server.</li>
-        <li>Paste the MCP endpoint below (Streamable HTTP, no authentication).${copyBox(mcpUrl, 'Copy MCP URL')}</li>
-        <li>Send a note or check an existing reply link ID.</li>
+        <li>On ChatGPT web, open <strong>Plugins → Add custom MCP server</strong> (subject to account or workspace availability).</li>
+        <li>Paste the MCP endpoint below, select <strong>No authentication</strong>, and choose <strong>Create as a plugin</strong>.${copyBox(mcpUrl, 'Copy MCP URL')}</li>
+        <li>Install the plugin and select it with <code>@</code> in a new chat, then send a note or check an existing reply link ID.</li>
       </ol>
     </section>
 
@@ -823,6 +851,9 @@ export function renderConnectPage({
 
     <h2 class="subhead">Tools exposed</h2>
     <p class="prose"><code>${esc(aboutTool)}</code> · <code>${esc(askTool)}</code> (requires your confirmation before sending; supports optional inbox-only <code>private_note</code>) · <code>${esc(checkTool)}</code>. Every submission returns an unguessable, shareable-by-link page anyone with the URL can read.</p>
+
+    ${renderAgentFallbackNote({ publicBase: base, mcpEndpoint: mcpUrl, ownerName, topic })}
+
     <p class="notice" style="margin-top:16px"><a class="site-link" href="${esc(askHref)}">Send a note directly on the web ${ARROW_RIGHT}</a></p>
 
     <div id="mcp-endpoint-footer" style="margin-top:36px" hidden>
@@ -975,11 +1006,15 @@ export function renderInboxPage({
 
       function renderCardHtml(it) {
         const shareUrl = PUBLIC_BASE + '/ask/' + it.id;
+        const anchorLabel = it.quote
+          ? ('From the site' + (it.section ? ' · ' + escHtml(it.section) : ''))
+          : (it.section ? ('Topic · ' + escHtml(it.section)) : 'Reference');
+        const anchorLinkText = it.quote ? 'Open passage ' : 'Open page ';
         const anchor = (it.section || it.quote || it.url)
           ? '<div class="ex-source">' +
-            '<div class="ex-source-label">From the site' + (it.section ? ' · ' + escHtml(it.section) : '') + '</div>' +
+            '<div class="ex-source-label">' + anchorLabel + '</div>' +
             (it.quote ? '<div class="ex-source-quote">“' + escHtml(it.quote) + '”</div>' : '') +
-            (it.url ? '<div style="margin-top:8px"><a class="site-link" href="' + escHtml(it.url) + '" target="_blank" rel="noopener noreferrer">Open passage ' + ARROW_EXT + '</a></div>' : '') +
+            (it.url ? '<div style="margin-top:8px"><a class="site-link" href="' + escHtml(it.url) + '" target="_blank" rel="noopener noreferrer">' + anchorLinkText + ARROW_EXT + '</a></div>' : '') +
             '</div>'
           : '';
         const who = it.senderName ? ('Note from ' + escHtml(it.senderName)) : 'Reader note';

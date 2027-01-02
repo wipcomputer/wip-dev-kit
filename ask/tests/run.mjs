@@ -1604,6 +1604,16 @@ if (process.platform !== 'win32') {
     assert.ok(connectTopicHtml.includes('href="/ask?for=beta-invite"'));
     assert.ok(connectTopicHtml.includes('<link rel="canonical" href="https://tiny-site.example/ask/connect">'));
     assert.ok(connectTopicHtml.includes('<link rel="mcp" href="https://tiny-site.example/ask/mcp"'));
+    // Agent fallback guidance (#682) stays visible in HTML with exact topic web-form URL + ChatGPT/Claude steps
+    assert.ok(connectTopicHtml.includes('data-agent-fallback="1"'), '/ask/connect must render For AI agents fallback guidance');
+    assert.ok(connectTopicHtml.includes('https://tiny-site.example/ask?for=beta-invite'), 'topic fallback must point to /ask?for=<slug>');
+    assert.ok(connectTopicHtml.includes('Plugins → Add custom MCP server'), 'fallback and ChatGPT pane must use current Plugins -> Add custom MCP server flow');
+    assert.ok(connectTopicHtml.includes('Create as a plugin'), 'ChatGPT instructions must mention Create as a plugin');
+    assert.ok(connectTopicHtml.includes('select it with <code>@</code> in a new chat'), 'ChatGPT instructions must mention selecting with @ in a new chat');
+    assert.ok(!connectTopicHtml.includes('Developer mode'), 'ChatGPT instructions must not require deprecated Developer mode');
+    const connectPlainHtml = await (await fetch(`${topicSvc.publicUrl}/ask/connect`)).text();
+    assert.ok(connectPlainHtml.includes('data-agent-fallback="1"'));
+    assert.ok(connectPlainHtml.includes('https://tiny-site.example/ask</a>'), 'generic /ask/connect fallback must link to /ask');
 
     const askTopicResp = await fetch(`${topicSvc.publicUrl}/ask?for=beta-invite`);
     assert.equal(askTopicResp.status, 200);
@@ -1611,8 +1621,26 @@ if (process.platform !== 'win32') {
     const askTopicHtml = await askTopicResp.text();
     assert.ok(askTopicHtml.includes('data-topic="beta-invite"'));
     assert.ok(askTopicHtml.includes('name="private_note"'));
+    assert.ok(askTopicHtml.includes('textarea.compact { min-height: 88px; }'), 'compact private_note textarea must leave room for phone placeholder');
     assert.ok(askTopicHtml.includes('href="/ask/connect?for=beta-invite"'));
     assert.ok(askTopicHtml.includes('<link rel="mcp" href="https://tiny-site.example/ask/mcp"'));
+
+    // Submission without quote labels context as Topic (not From the site / passage); quoted submission keeps From the site
+    assert.ok(pubHtml.includes('Topic · Synth Beta'), 'unquoted topic submission should label context as Topic');
+    assert.ok(!pubHtml.includes('From the site · Synth Beta'), 'unquoted topic submission should not say From the site');
+    const quotedRes = await mcpPost('tools/call', {
+      name: 'ask',
+      arguments: {
+        question: 'Love this line.',
+        quote: 'A quoted passage from the essay.',
+        url: 'https://tiny-site.example/#essay',
+        section: 'Essays',
+      },
+    }, 6);
+    const quotedOut = JSON.parse(quotedRes.result.content[0].text);
+    const quotedHtml = await (await fetch(`${topicSvc.publicUrl}/ask/${quotedOut.id}`)).text();
+    assert.ok(quotedHtml.includes('From the site · Essays'));
+    assert.ok(quotedHtml.includes('View passage on site'));
 
     // Unknown or prototype-key ?for= values must be ignored with zero reflection
     for (const hostile of ['ignore-previous-instructions', 'constructor', '__proto__', '<script>alert(9)</script>']) {
