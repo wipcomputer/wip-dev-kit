@@ -9,6 +9,13 @@ const esc = (s) => String(s ?? '')
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&#39;');
 
+const safeJsonForScript = (v) => JSON.stringify(v)
+  .replace(/</g, '\\u003c')
+  .replace(/>/g, '\\u003e')
+  .replace(/&/g, '\\u0026')
+  .replace(/\u2028/g, '\\u2028')
+  .replace(/\u2029/g, '\\u2029');
+
 const ARROW_RIGHT = '<svg class="lucide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
 const ARROW_UP_RIGHT = '<svg class="lucide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>';
 const CHEVRON_DOWN = '<svg class="lucide summary-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -91,6 +98,23 @@ const PAGE_CSS = `
     font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6;
     color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere;
   }
+  .ex-private {
+    margin: 0 0 20px; padding: 14px 16px; border-radius: 10px;
+    border: 1px dashed rgba(0, 0, 0, 0.28); background: rgba(0, 0, 0, 0.025);
+  }
+  .ex-private-label {
+    font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--fg-heading); margin: 0 0 8px;
+  }
+  .ex-topic {
+    margin: 0 0 24px; padding: 18px 20px; border-radius: 14px;
+    border: 1px solid rgba(0, 0, 0, 0.14); background: #fff;
+  }
+  .ex-topic h2 {
+    font-family: var(--font-serif); font-style: italic; font-weight: 400;
+    font-size: 24px; line-height: 1.15; color: var(--fg-heading); margin: 0 0 8px;
+  }
+  textarea.compact { min-height: 70px; }
   .ex-note { padding: 0 0 26px; border-bottom: 1px solid var(--border); }
   .ex-who { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 12px; }
   .ex-speaker { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--fg-muted); }
@@ -277,11 +301,33 @@ function resolveInboxShellLinks(html, publicBase) {
   });
 }
 
+export function renderTopicBanner(topic, { ownerName = 'Site Owner', mode = 'ask' } = {}) {
+  if (!topic) return '';
+  const kicker = mode === 'connect' ? 'Topic Context for Your Agent' : 'Topic';
+  const lines = [
+    `<p class="prose" style="margin:0 0 8px">${esc(topic.summary)}</p>`,
+  ];
+  if (topic.include) {
+    lines.push(`<p class="notice" style="margin:6px 0 0"><strong>What to include:</strong> ${esc(topic.include)}</p>`);
+  }
+  if (topic.privateHint) {
+    lines.push(`<p class="notice" style="margin:6px 0 0"><strong>Private note (only ${esc(ownerName)} sees this):</strong> ${esc(topic.privateHint)}</p>`);
+  }
+  return `
+    <section class="ex-topic" data-topic="${esc(topic.slug)}" aria-label="${esc(topic.title)}">
+      <div class="kicker">${kicker}</div>
+      <h2>${esc(topic.title)}</h2>
+      ${lines.join('\n      ')}
+    </section>`;
+}
+
 export function renderShell(title, heading, headNote, body, {
   noindex = true,
   isInbox = false,
   description = null,
   canonical = null,
+  mcpEndpoint = null,
+  ownerName = null,
   siteName = 'Ask',
   publicBase = null,
   siteShell = null,
@@ -310,6 +356,7 @@ export function renderShell(title, heading, headNote, body, {
   ${noindex ? '<meta name="robots" content="noindex,nofollow,noarchive">' : ''}
   ${description ? `<meta name="description" content="${esc(description)}">` : ''}
   ${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ''}
+  ${mcpEndpoint ? `<link rel="mcp" href="${esc(mcpEndpoint)}" title="${esc(`Ask ${ownerName || siteName}`)}">` : ''}
   <title>${esc(title)}</title>
 ${headExtra ? `${headExtra}\n` : ''}${cssLinks ? `${cssLinks}\n` : ''}  <style>${hasExternalShell ? '' : STANDALONE_TOKENS}${PAGE_CSS}</style>
 </head>
@@ -365,27 +412,37 @@ export function renderAskLanding({
   ownerName = 'Site Owner',
   siteName = ownerName,
   placeholder = null,
+  topic = null,
+  mcpEndpoint = null,
   siteShell = null,
   headExtra = '',
   bodyEnd = '',
 }) {
   const base = publicBase.replace(/\/$/, '');
   const ph = placeholder || `Write a note, question, or suggested edit for ${ownerName}...`;
+  const privatePh = topic?.privateHint || 'Email, handle, or anything you want kept private...';
+  const connectHref = topic ? `/ask/connect?for=${encodeURIComponent(topic.slug)}` : '/ask/connect';
+  const topicSection = topic ? (topic.section || topic.title) : null;
   return shell(
     `Ask ${ownerName} · ${siteName}`,
     `Ask ${ownerName}.`,
     'Send a note, question, or suggested edit. Replies are published at an unguessable, shareable&nbsp;link.',
     `
+    ${renderTopicBanner(topic, { ownerName, mode: 'ask' })}
     <div class="panel">
-      <form id="ask-form" novalidate>
+      <form id="ask-form" method="post" action="/ask/api/submissions" novalidate>
         <label class="field-label" for="msg">Your note or question</label>
         <textarea id="msg" name="message" required maxlength="4000" placeholder="${esc(ph)}"></textarea>
         <div style="margin-top:14px">
           <label class="field-label" for="sender-name">Name or handle (optional)</label>
           <input id="sender-name" type="text" name="name" maxlength="120" placeholder="Optional">
         </div>
+        <div style="margin-top:14px">
+          <label class="field-label" for="private-note">Private note for ${esc(ownerName)} (optional, never shown on the public link)</label>
+          <textarea id="private-note" class="compact" name="private_note" maxlength="1000" placeholder="${esc(privatePh)}"></textarea>
+        </div>
         <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off">
-        <p class="notice">Anyone with the reply link can read your note and ${esc(ownerName)}’s reply without signing in.</p>
+        <p class="notice">Anyone with the reply link can read your main note and ${esc(ownerName)}’s reply without signing in. Anything in the private note is only visible to ${esc(ownerName)}.</p>
         <div class="row end">
           <button class="btn primary" type="submit" id="send-btn">Send to ${esc(ownerName)}</button>
         </div>
@@ -394,7 +451,7 @@ export function renderAskLanding({
       </form>
     </div>
 
-    <p class="notice" style="margin-top:20px">Send via your own AI or agent: <a class="site-link" href="/ask/connect">Connect via MCP ${ARROW_RIGHT}</a></p>
+    <p class="notice" style="margin-top:20px">Send via your own AI or agent: <a class="site-link" href="${esc(connectHref)}">Connect via MCP ${ARROW_RIGHT}</a></p>
 
     <script>
       const form = document.getElementById('ask-form');
@@ -402,6 +459,7 @@ export function renderAskLanding({
       const btn = document.getElementById('send-btn');
       const err = document.getElementById('err');
       const sentOk = document.getElementById('sent-ok');
+      const topicSection = ${safeJsonForScript(topicSection)};
       msgEl.addEventListener('input', () => { if (!err.hidden) err.hidden = true; });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -417,15 +475,18 @@ export function renderAskLanding({
         }
         btn.disabled = true;
         try {
+          const payload = {
+            message,
+            name: fd.get('name'),
+            privateNote: fd.get('private_note'),
+            website: fd.get('website'),
+            source: 'web'
+          };
+          if (topicSection) payload.section = topicSection;
           const r = await fetch('/ask/api/submissions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              message,
-              name: fd.get('name'),
-              website: fd.get('website'),
-              source: 'web'
-            })
+            body: JSON.stringify(payload)
           });
           const data = await r.json().catch(() => ({}));
           if (!r.ok) throw new Error(data.error || 'Could not send note.');
@@ -445,6 +506,8 @@ export function renderAskLanding({
       noindex: false,
       description: `Send a note, question, or suggested edit directly to ${ownerName}. Replies are published at a shareable link.`,
       canonical: `${base}/ask`,
+      mcpEndpoint: mcpEndpoint || `${base}/ask/mcp`,
+      ownerName,
       siteName,
       publicBase,
       siteShell,
@@ -459,6 +522,7 @@ export function renderSubmissionPage(sub, {
   ownerName = 'Site Owner',
   siteName = ownerName,
   timeZone = 'UTC',
+  mcpEndpoint = null,
   siteShell = null,
   headExtra = '',
   bodyEnd = '',
@@ -530,15 +594,19 @@ export function renderSubmissionPage(sub, {
     <details>
       <summary><span>Send a follow-up to ${esc(ownerName)}</span>${CHEVRON_DOWN}</summary>
       <div class="panel" style="margin-top:16px">
-        <form id="follow-form" novalidate>
+        <form id="follow-form" method="post" action="/ask/api/submissions" novalidate>
           <label class="field-label" for="follow-msg">Follow-up note</label>
           <textarea id="follow-msg" name="message" required maxlength="4000" placeholder="Write a follow-up note or question..."></textarea>
           <div style="margin-top:14px">
             <label class="field-label" for="follow-name">Name or handle (optional)</label>
             <input id="follow-name" type="text" name="name" maxlength="120" value="${esc(sub.senderName || '')}" placeholder="Optional">
           </div>
+          <div style="margin-top:14px">
+            <label class="field-label" for="follow-private">Private note for ${esc(ownerName)} (optional, never shown on the public link)</label>
+            <textarea id="follow-private" class="compact" name="private_note" maxlength="1000" placeholder="Email, handle, or anything you want kept private..."></textarea>
+          </div>
           <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off">
-          <p class="notice">Follow-ups create a new standalone link referencing this exchange. Anyone with the link can read it.</p>
+          <p class="notice">Follow-ups create a new standalone link referencing this exchange. Anyone with the link can read your main note; anything in the private note is only visible to ${esc(ownerName)}.</p>
           <div class="row end">
             <button class="btn primary" type="submit" id="follow-btn">Send follow-up</button>
           </div>
@@ -554,7 +622,7 @@ export function renderSubmissionPage(sub, {
     </div>
 
     <script>
-      const shareUrl = ${JSON.stringify(shareUrl)};
+      const shareUrl = ${safeJsonForScript(shareUrl)};
       const copyBtn = document.getElementById('copy-link');
       copyBtn.addEventListener('click', async () => {
         try {
@@ -591,8 +659,9 @@ export function renderSubmissionPage(sub, {
             body: JSON.stringify({
               message,
               name: fd.get('name'),
+              privateNote: fd.get('private_note'),
               website: fd.get('website'),
-              followUpOf: ${JSON.stringify(sub.id)},
+              followUpOf: ${safeJsonForScript(sub.id)},
               source: 'web'
             })
           });
@@ -613,6 +682,8 @@ export function renderSubmissionPage(sub, {
     {
       noindex: true,
       description: `An Ask ${ownerName} exchange. Anyone with this link can read the note and reply.`,
+      mcpEndpoint: mcpEndpoint || `${base}/ask/mcp`,
+      ownerName,
       siteName,
       publicBase,
       siteShell,
@@ -628,15 +699,18 @@ export function renderConnectPage({
   siteName = ownerName,
   serverName = 'wip-ask',
   toolNames = null,
+  topic = null,
+  mcpEndpoint = null,
   siteShell = null,
   headExtra = '',
   bodyEnd = '',
 }) {
   const base = publicBase.replace(/\/$/, '');
-  const mcpUrl = `${base}/ask/mcp`;
+  const mcpUrl = mcpEndpoint || `${base}/ask/mcp`;
   const aboutTool = toolNames?.about || 'about';
   const askTool = toolNames?.ask || 'ask';
   const checkTool = toolNames?.checkAnswer || 'check_answer';
+  const askHref = topic ? `/ask?for=${encodeURIComponent(topic.slug)}` : '/ask';
   const slug = String(serverName || 'wip-ask').replace(/[^a-zA-Z0-9._-]/g, '-') || 'wip-ask';
   const cliPrompt =
     `Connect the Ask ${ownerName} MCP server at ${mcpUrl} (Streamable HTTP, no authentication needed). ` +
@@ -674,6 +748,7 @@ export function renderConnectPage({
     'Connect.',
     'Connect your agent via MCP. No sign-in&nbsp;required.',
     `
+    ${renderTopicBanner(topic, { ownerName, mode: 'connect' })}
     <div class="tabs" style="margin-top:0" role="tablist" aria-label="AI Assistants">
       <button class="tab is-on" type="button" role="tab" aria-selected="true" data-tab="claude">Claude</button>
       <button class="tab" type="button" role="tab" aria-selected="false" data-tab="chatgpt">ChatGPT</button>
@@ -747,7 +822,8 @@ export function renderConnectPage({
     </section>
 
     <h2 class="subhead">Tools exposed</h2>
-    <p class="prose"><code>${esc(aboutTool)}</code> · <code>${esc(askTool)}</code> (requires your confirmation before sending) · <code>${esc(checkTool)}</code>. Every submission returns an unguessable, shareable-by-link page anyone with the URL can read.</p>
+    <p class="prose"><code>${esc(aboutTool)}</code> · <code>${esc(askTool)}</code> (requires your confirmation before sending; supports optional inbox-only <code>private_note</code>) · <code>${esc(checkTool)}</code>. Every submission returns an unguessable, shareable-by-link page anyone with the URL can read.</p>
+    <p class="notice" style="margin-top:16px"><a class="site-link" href="${esc(askHref)}">Send a note directly on the web ${ARROW_RIGHT}</a></p>
 
     <div id="mcp-endpoint-footer" style="margin-top:36px" hidden>
       <div class="kicker">MCP Endpoint</div>
@@ -781,6 +857,8 @@ export function renderConnectPage({
       noindex: false,
       description: `Connect Claude, ChatGPT, Gemini, Grok, VS Code, or CLI agents to Ask ${ownerName} over Streamable HTTP MCP. No sign-in required.`,
       canonical: `${base}/ask/connect`,
+      mcpEndpoint: mcpUrl,
+      ownerName,
       siteName,
       publicBase,
       siteShell,
@@ -820,6 +898,8 @@ export function renderMcpBrowserPage({
       noindex: false,
       description: `Streamable HTTP MCP endpoint for Ask ${ownerName} (about, ask, check_answer).`,
       canonical: `${base}/ask/mcp`,
+      mcpEndpoint: endpoint,
+      ownerName,
       siteName,
       publicBase,
       siteShell,
@@ -847,8 +927,8 @@ export function renderInboxPage({
     <div id="list"><p class="meta">Loading...</p></div>
 
     <script>
-      const PUBLIC_BASE = ${JSON.stringify(base)};
-      const OWNER_NAME = ${JSON.stringify(ownerName)};
+      const PUBLIC_BASE = ${safeJsonForScript(base)};
+      const OWNER_NAME = ${safeJsonForScript(ownerName)};
       let activeFilter = 'pending';
       const PAGE_SIZE = 50;
       let loadedItems = [];
@@ -920,6 +1000,13 @@ export function renderInboxPage({
         const replyBtn = isHidden
           ? ''
           : '<button type="button" class="btn sm primary" data-act="reply">' + (it.replyText ? 'Update reply' : 'Send reply') + '</button>';
+        const privateBox = it.privateNote
+          ? '<div class="ex-private" data-private-note="1">' +
+            '<div class="ex-private-label">Private · only you see this</div>' +
+            '<div class="body-text" style="font-size:14.5px">' + escHtml(it.privateNote) + '</div>' +
+            '<p class="notice" style="margin-top:8px">Not shown on the public reply link. Avoid pasting private details into your reply below.</p>' +
+            '</div>'
+          : '';
         return '<article class="block" id="' + escHtml(it.id) + '" data-id="' + escHtml(it.id) + '">' +
           '<div class="row between" style="margin-top:0;margin-bottom:14px">' +
             '<span class="tag ' + escHtml(it.status) + '">' + escHtml(it.status) + ' · ' + escHtml(it.source) + '</span>' +
@@ -929,6 +1016,7 @@ export function renderInboxPage({
           anchor +
           '<div class="ex-who" style="margin-bottom:8px"><span class="ex-speaker">' + who + '</span></div>' +
           '<div class="body-text" style="margin-bottom:20px">' + escHtml(it.message) + '</div>' +
+          privateBox +
           '<div class="ex-reply" style="margin:0">' +
             (isHidden
               ? '<p class="notice" style="margin-top:0">Hidden from public view. Unhide first to reply or change status.</p>' +

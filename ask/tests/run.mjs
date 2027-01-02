@@ -1329,5 +1329,350 @@ if (process.platform !== 'win32') {
   }
 }
 
+// 11. Inbox-only private_note, allowlisted ?for=<topic> links, richer about/replyExpectation, and MCP discovery
+{
+  // Invalid topics and replyExpectation reject BEFORE binding ports
+  const probeFreePort = () => new Promise((resolve, reject) => {
+    const srv = http.createServer();
+    srv.listen(0, '127.0.0.1', () => {
+      const { port } = srv.address();
+      srv.close((err) => (err ? reject(err) : resolve(port)));
+    });
+  });
+  const tPub = await probeFreePort();
+  const tInb = await probeFreePort();
+  for (const badTopics of [
+    'not-an-array',
+    [{ slug: 'BAD_SLUG', title: 'T', summary: 'S' }],
+    [{ slug: 'dup', title: 'T', summary: 'S' }, { slug: 'dup', title: 'T2', summary: 'S2' }],
+    [{ slug: 'ok', title: '', summary: 'S' }],
+    [{ slug: 'ok', title: 'T', summary: '' }],
+    [{ slug: 'ok', title: 'T', summary: 'S', privateHint: '' }],
+    [{ slug: 'ok', title: 'T', summary: 'S', include: 123 }],
+  ]) {
+    await assert.rejects(
+      () => startAskService({ publicPort: tPub, inboxPort: tInb, dbPath: ':memory:', topics: badTopics }),
+      /Invalid topics/
+    );
+  }
+  for (const badReplyExp of ['', '   ', 42, 'x'.repeat(401)]) {
+    await assert.rejects(
+      () => startAskService({ publicPort: tPub, inboxPort: tInb, dbPath: ':memory:', replyExpectation: badReplyExp }),
+      /Invalid replyExpectation/
+    );
+  }
+  await new Promise((resolve, reject) => {
+    const s1 = http.createServer();
+    const s2 = http.createServer();
+    s1.listen(tPub, '127.0.0.1', () => {
+      s2.listen(tInb, '127.0.0.1', () => s1.close(() => s2.close(resolve)));
+    });
+    s1.on('error', reject);
+    s2.on('error', reject);
+  });
+
+  // Legacy DB without private_note column migrates cleanly
+  const legacyPrivDb = path.join(tmpDir, 'legacy-no-private-note.sqlite');
+  const rawOld = new DatabaseSync(legacyPrivDb);
+  rawOld.exec(`
+    CREATE TABLE submissions (
+      id TEXT PRIMARY KEY,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      source TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      prior_status TEXT,
+      sender_name TEXT,
+      section TEXT,
+      url TEXT,
+      quote TEXT,
+      message TEXT NOT NULL,
+      follow_up_of TEXT,
+      reply_text TEXT,
+      replied_at TEXT
+    );
+    CREATE TABLE events (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_type TEXT NOT NULL,
+      submission_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      payload_json TEXT NOT NULL
+    );
+  `);
+  const oldId = '40000000-0000-4000-8000-000000000001';
+  rawOld.prepare(`
+    INSERT INTO submissions (id, created_at, updated_at, source, status, message)
+    VALUES (?, '2026-12-20T00:00:00.000Z', '2026-12-20T00:00:00.000Z', 'web', 'pending', 'Pre-migration note')
+  `).run(oldId);
+  rawOld.close();
+
+  const topicSvc = await startAskService({
+    host: '127.0.0.1',
+    publicPort: 0,
+    inboxPort: 0,
+    dbPath: legacyPrivDb,
+    publicBase: 'https://tiny-site.example',
+    inboxBase: 'https://inbox.tiny-site.example',
+    ownerName: 'Juniper',
+    siteName: 'Juniper Vale',
+    replyExpectation: 'Juniper reads notes personally within a couple of days. Check back with check_answer.',
+    topics: [
+      {
+        slug: 'beta-invite',
+        title: 'Synth Beta (TestFlight)',
+        summary: 'Request a TestFlight invite for the Synth iOS beta.',
+        include: 'Include your name and which device you use in question.',
+        privateHint: 'Put your Apple ID email in private_note so only Juniper sees it.',
+        section: 'Synth Beta',
+      },
+    ],
+  });
+
+  try {
+    const mcpPost = async (method, params = {}, id = 1) => {
+      const r = await fetch(`${topicSvc.publicUrl}/ask/mcp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
+      });
+      assert.equal(r.status, 200);
+      return r.json();
+    };
+
+    // Migrated legacy row works with privateNote === null in inbox and omitted publicly
+    const migratedInbox = await (await fetch(`${topicSvc.inboxUrl}/ask/inbox/api/items?status=pending`)).json();
+    const migratedRow = migratedInbox.items.find((x) => x.id === oldId);
+    assert.ok(migratedRow, 'legacy row must remain in inbox after private_note migration');
+    assert.equal(migratedRow.privateNote, null);
+
+    // about tool returns topics, connectPage, replyExpectation, and private_note guidance
+    const aboutRes = await mcpPost('tools/call', { name: 'about', arguments: {} }, 1);
+    const aboutData = JSON.parse(aboutRes.result.content[0].text);
+    assert.equal(aboutData.connectPage, 'https://tiny-site.example/ask/connect');
+    assert.match(aboutData.replyExpectation, /Juniper reads notes personally/);
+    assert.match(aboutData.howItWorks, /private_note/);
+    assert.equal(aboutData.topics.length, 1);
+    assert.equal(aboutData.topics[0].for, 'beta-invite');
+    assert.equal(aboutData.topics[0].section, 'Synth Beta');
+    assert.equal(aboutData.topics[0].connectUrl, 'https://tiny-site.example/ask/connect?for=beta-invite');
+    assert.equal(aboutData.topics[0].askUrl, 'https://tiny-site.example/ask?for=beta-invite');
+
+    // tools/list advertises private_note on ask
+    const listRes = await mcpPost('tools/list', {}, 2);
+    const askTool = listRes.result.tools.find((t) => t.name === 'ask');
+    assert.ok(askTool.inputSchema.properties.private_note, 'ask schema must expose optional private_note');
+    assert.ok(!askTool.inputSchema.required.includes('private_note'), 'private_note must be optional');
+
+    // MCP ask with private_note stores privately and never leaks publicly or in events
+    const secretEmail = 'tester-secret@tiny-site.example <script>alert(1)</script>';
+    const askRes = await mcpPost('tools/call', {
+      name: 'ask',
+      arguments: {
+        question: 'Hi Juniper, could I try the Synth beta?',
+        private_note: secretEmail,
+        name: 'Avery',
+        section: 'Synth Beta',
+      },
+    }, 3);
+    assert.ok(!askRes.result.isError);
+    const askOut = JSON.parse(askRes.result.content[0].text);
+    assert.equal(askOut.private_note_saved, true);
+    assert.match(askOut.reply_expectation, /Juniper reads notes personally/);
+    assert.ok(!askRes.result.content[0].text.includes('tester-secret@tiny-site.example'), 'MCP ask response must not echo private_note');
+
+    // Public HTML, public JSON, and check_answer must NEVER expose private_note
+    const pubJsonResp = await fetch(`${topicSvc.publicUrl}/ask/api/submissions/${askOut.id}`);
+    const pubJson = await pubJsonResp.json();
+    assert.equal('privateNote' in pubJson, false, 'public JSON must omit privateNote');
+    assert.equal('private_note' in pubJson, false, 'public JSON must omit private_note');
+    assert.ok(!JSON.stringify(pubJson).includes('tester-secret@tiny-site.example'));
+
+    const pubPageResp = await fetch(`${topicSvc.publicUrl}/ask/${askOut.id}`);
+    assert.equal(pubPageResp.headers.get('link'), '<https://tiny-site.example/ask/mcp>; rel="mcp"');
+    const pubHtml = await pubPageResp.text();
+    assert.ok(!pubHtml.includes('tester-secret@tiny-site.example'), 'public reply HTML must never leak private_note');
+    assert.ok(pubHtml.includes('<link rel="mcp" href="https://tiny-site.example/ask/mcp"'), 'public reply page must include <link rel="mcp">');
+
+    const checkRes = await mcpPost('tools/call', { name: 'check_answer', arguments: { id: askOut.id } }, 4);
+    assert.ok(!checkRes.result.content[0].text.includes('tester-secret@tiny-site.example'), 'check_answer must never leak private_note');
+
+    // Owner inbox DOES see privateNote, while events omit raw privateNote and set hasPrivateNote: true
+    const inboxItems = await (await fetch(`${topicSvc.inboxUrl}/ask/inbox/api/items?status=pending`)).json();
+    const saved = inboxItems.items.find((x) => x.id === askOut.id);
+    assert.ok(saved);
+    assert.equal(saved.privateNote, secretEmail);
+
+    const eventsRes = await (await fetch(`${topicSvc.inboxUrl}/ask/inbox/api/events?after=0`)).json();
+    const createdEv = eventsRes.events.find((e) => e.id === askOut.id && e.event === 'ask.created');
+    assert.ok(createdEv);
+    assert.equal(createdEv.hasPrivateNote, true);
+    assert.equal('privateNote' in createdEv, false, 'event payload must not carry raw privateNote');
+    assert.ok(!JSON.stringify(eventsRes).includes('tester-secret@tiny-site.example'), 'events feed must never leak raw private_note');
+
+    // Owner reply preserves privateNote in inbox response and never leaks it publicly
+    const repRes = await (await fetch(`${topicSvc.inboxUrl}/ask/inbox/api/items/${askOut.id}/reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reply: 'Sent your invite!' }),
+    })).json();
+    assert.equal(repRes.item.privateNote, secretEmail);
+    const pubHtmlAfter = await (await fetch(`${topicSvc.publicUrl}/ask/${askOut.id}`)).text();
+    assert.ok(pubHtmlAfter.includes('Sent your invite!'));
+    assert.ok(!pubHtmlAfter.includes('tester-secret@tiny-site.example'));
+
+    // Follow-up must NOT inherit prior submission's privateNote
+    const followRes = await mcpPost('tools/call', {
+      name: 'ask',
+      arguments: { question: 'Thanks, got it!', follow_up_of: askOut.id },
+    }, 5);
+    const followOut = JSON.parse(followRes.result.content[0].text);
+    assert.equal(followOut.private_note_saved, false);
+    const followInbox = await (await fetch(`${topicSvc.inboxUrl}/ask/inbox/api/items?status=pending`)).json();
+    const followRow = followInbox.items.find((x) => x.id === followOut.id);
+    assert.equal(followRow.privateNote, null, 'follow-up must never inherit prior privateNote');
+    assert.equal(followRow.section, 'Synth Beta', 'follow-up still inherits public section');
+
+    // Web submission validation on privateNote (non-string and >1000 chars rejected 400)
+    const badType = await fetch(`${topicSvc.publicUrl}/ask/api/submissions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'hi', privateNote: { bad: true } }),
+    });
+    assert.equal(badType.status, 400);
+    const tooLong = await fetch(`${topicSvc.publicUrl}/ask/api/submissions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'hi', privateNote: 'a'.repeat(1001) }),
+    });
+    assert.equal(tooLong.status, 400);
+    // Reject ambiguous dual-alias privateNote + private_note requests
+    for (const dual of [
+      { message: 'hi', privateNote: null, private_note: 'secret@tiny-site.example' },
+      { message: 'hi', privateNote: '', private_note: 123 },
+      { message: 'hi', privateNote: 'a', private_note: 'b' },
+    ]) {
+      const r = await fetch(`${topicSvc.publicUrl}/ask/api/submissions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(dual),
+      });
+      assert.equal(r.status, 400, 'supplying both privateNote and private_note must reject 400');
+    }
+
+    // Both /ask and /ask/<id> forms must specify method="post" action="/ask/api/submissions" so non-JS submit never puts private_note in URL
+    const formLandingHtml = await (await fetch(`${topicSvc.publicUrl}/ask`)).text();
+    assert.match(formLandingHtml, /<form id="ask-form" method="post" action="\/ask\/api\/submissions" novalidate>/);
+    assert.match(pubHtml, /<form id="follow-form" method="post" action="\/ask\/api\/submissions" novalidate>/);
+    const nonJsPost = await fetch(`${topicSvc.publicUrl}/ask/api/submissions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'message=hello&private_note=secret%40tiny-site.example',
+    });
+    assert.equal(nonJsPost.status, 415, 'non-JS form-encoded POST must fail closed with 415');
+
+    // Regression: topic.section containing </script> must be escaped inside inline script (never breaks out of <script>)
+    const scriptBreakSvc = await startAskService({
+      host: '127.0.0.1',
+      publicPort: 0,
+      inboxPort: 0,
+      dbPath: ':memory:',
+      publicBase: 'https://tiny-site.example',
+      inboxBase: 'https://inbox.tiny-site.example',
+      topics: [{
+        slug: 'script-edge',
+        title: 'Script Edge',
+        summary: 'Verify inline script escaping.',
+        section: 'A</script><script>window.__pwn=1</script>',
+      }],
+    });
+    try {
+      const edgeHtml = await (await fetch(`${scriptBreakSvc.publicUrl}/ask?for=script-edge`)).text();
+      assert.ok(!edgeHtml.includes('A</script><script>'), 'inline script JSON must escape </script>');
+      assert.ok(edgeHtml.includes('A\\u003c/script\\u003e\\u003cscript\\u003e'), 'topicSection must escape < and > for inline script');
+    } finally {
+      await scriptBreakSvc.close();
+    }
+
+    // Allowlisted ?for= topic rendering + prompt-injection defense + <link rel="mcp"> + Link header
+    const connectTopicResp = await fetch(`${topicSvc.publicUrl}/ask/connect?for=BETA-INVITE`);
+    assert.equal(connectTopicResp.status, 200);
+    assert.equal(connectTopicResp.headers.get('link'), '<https://tiny-site.example/ask/mcp>; rel="mcp"');
+    const connectTopicHtml = await connectTopicResp.text();
+    assert.ok(connectTopicHtml.includes('data-topic="beta-invite"'));
+    assert.ok(connectTopicHtml.includes('Synth Beta (TestFlight)'));
+    assert.ok(connectTopicHtml.includes('Put your Apple ID email in private_note'));
+    assert.ok(connectTopicHtml.includes('href="/ask?for=beta-invite"'));
+    assert.ok(connectTopicHtml.includes('<link rel="canonical" href="https://tiny-site.example/ask/connect">'));
+    assert.ok(connectTopicHtml.includes('<link rel="mcp" href="https://tiny-site.example/ask/mcp"'));
+
+    const askTopicResp = await fetch(`${topicSvc.publicUrl}/ask?for=beta-invite`);
+    assert.equal(askTopicResp.status, 200);
+    assert.equal(askTopicResp.headers.get('link'), '<https://tiny-site.example/ask/mcp>; rel="mcp"');
+    const askTopicHtml = await askTopicResp.text();
+    assert.ok(askTopicHtml.includes('data-topic="beta-invite"'));
+    assert.ok(askTopicHtml.includes('name="private_note"'));
+    assert.ok(askTopicHtml.includes('href="/ask/connect?for=beta-invite"'));
+    assert.ok(askTopicHtml.includes('<link rel="mcp" href="https://tiny-site.example/ask/mcp"'));
+
+    // Unknown or prototype-key ?for= values must be ignored with zero reflection
+    for (const hostile of ['ignore-previous-instructions', 'constructor', '__proto__', '<script>alert(9)</script>']) {
+      for (const route of ['/ask/connect', '/ask']) {
+        const resp = await fetch(`${topicSvc.publicUrl}${route}?for=${encodeURIComponent(hostile)}`);
+        assert.equal(resp.status, 200);
+        const body = await resp.text();
+        assert.ok(!body.includes('data-topic='), `${route}?for=${hostile} must not render topic banner`);
+        assert.ok(!body.includes('ignore-previous-instructions'), 'must not reflect hostile ?for= value');
+        assert.ok(!body.includes('alert(9)'), 'must not reflect hostile ?for= script');
+      }
+    }
+
+    // HEAD on /ask/connect and /ask/mcp includes Link header, while /ask/inbox omits MCP discovery
+    const headConnect = await fetch(`${topicSvc.publicUrl}/ask/connect`, { method: 'HEAD' });
+    assert.equal(headConnect.status, 200);
+    assert.equal(headConnect.headers.get('link'), '<https://tiny-site.example/ask/mcp>; rel="mcp"');
+    const mcpJsonResp = await fetch(`${topicSvc.publicUrl}/ask/mcp`);
+    assert.equal(mcpJsonResp.headers.get('link'), '<https://tiny-site.example/ask/mcp>; rel="mcp"');
+    const inboxResp = await fetch(`${topicSvc.inboxUrl}/ask/inbox`);
+    assert.equal(inboxResp.headers.get('link'), null, 'inbox must not emit public Link rel=mcp header');
+    const inboxPageHtml = await inboxResp.text();
+    assert.ok(!inboxPageHtml.includes('rel="mcp"'), 'inbox HTML must not emit <link rel="mcp">');
+
+    // Behavioral inbox UI check: privateNote renders escaped inside .ex-private, omitted when absent
+    const inboxScript = [...inboxPageHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
+    let renderedHtml = '';
+    vm.runInNewContext(inboxScript, {
+      document: {
+        activeElement: null,
+        getElementById(id) {
+          if (id === 'filters') return { innerHTML: '', addEventListener() {} };
+          if (id === 'list') return { set innerHTML(h) { renderedHtml = h; }, querySelectorAll: () => [], addEventListener() {} };
+          if (id === 'live-status') return { textContent: '' };
+          return null;
+        },
+      },
+      URLSearchParams,
+      Intl,
+      EventSource: class { addEventListener() {} },
+      fetch: async () => ({
+        ok: true,
+        json: async () => ({
+          items: [
+            { id: askOut.id, status: 'pending', source: 'mcp', message: 'Public Q', privateNote: secretEmail, createdAt: '2027-01-01T00:00:00.000Z', replyText: null },
+            { id: followOut.id, status: 'pending', source: 'mcp', message: 'No private note', privateNote: null, createdAt: '2027-01-01T00:01:00.000Z', replyText: null },
+          ],
+          counts: { pending: 2, answered: 0, passed: 0, hidden: 0, total: 2 },
+          hasMore: false,
+        }),
+      }),
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.ok(renderedHtml.includes('data-private-note="1"'), 'inbox card must render private note callout');
+    assert.ok(renderedHtml.includes('tester-secret@tiny-site.example &lt;script&gt;alert(1)&lt;/script&gt;'), 'inbox private note must HTML-escape user input');
+    assert.equal((renderedHtml.match(/data-private-note="1"/g) || []).length, 1, 'only cards with privateNote render .ex-private');
+  } finally {
+    await topicSvc.close();
+  }
+}
+
 fs.rmSync(tmpDir, { recursive: true, force: true });
 console.log('PASS ask/tests/run.mjs (all assertions passed)');

@@ -90,6 +90,7 @@ export function openAskStore(dbPath, { eventSchema = 'wip.ask.alert.v1' } = {}) 
         url TEXT,
         quote TEXT,
         message TEXT NOT NULL,
+        private_note TEXT,
         follow_up_of TEXT,
         reply_text TEXT,
         replied_at TEXT
@@ -115,12 +116,15 @@ export function openAskStore(dbPath, { eventSchema = 'wip.ask.alert.v1' } = {}) 
   if (!cols.has('prior_status')) {
     db.exec('ALTER TABLE submissions ADD COLUMN prior_status TEXT');
   }
+  if (!cols.has('private_note')) {
+    db.exec('ALTER TABLE submissions ADD COLUMN private_note TEXT');
+  }
 
   const stmtInsert = db.prepare(`
     INSERT INTO submissions (
       id, created_at, updated_at, source, status,
-      sender_name, section, url, quote, message, follow_up_of
-    ) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)
+      sender_name, section, url, quote, message, private_note, follow_up_of
+    ) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?)
   `);
   const stmtGet = db.prepare(`SELECT * FROM submissions WHERE id = ?`);
   const stmtInsertEvent = db.prepare(`
@@ -154,6 +158,7 @@ export function openAskStore(dbPath, { eventSchema = 'wip.ask.alert.v1' } = {}) 
       url: row.url || null,
       quote: row.quote || null,
       message: row.message,
+      privateNote: row.private_note || null,
       followUpOf: row.follow_up_of || null,
       replyText: row.reply_text || null,
       repliedAt: row.replied_at || null,
@@ -175,6 +180,7 @@ export function openAskStore(dbPath, { eventSchema = 'wip.ask.alert.v1' } = {}) 
       url: submission.url,
       quote: submission.quote,
       message: submission.message,
+      hasPrivateNote: Boolean(submission.privateNote),
       followUpOf: submission.followUpOf,
       replyText: submission.replyText,
       repliedAt: submission.repliedAt,
@@ -197,6 +203,20 @@ export function openAskStore(dbPath, { eventSchema = 'wip.ask.alert.v1' } = {}) 
     if (normMsg.length > 4000) {
       throw Object.assign(new Error('Message must be 4,000 characters or fewer.'), { status: 400 });
     }
+    const hasCamelPrivate = input != null && Object.prototype.hasOwnProperty.call(input, 'privateNote') && input.privateNote !== undefined;
+    const hasSnakePrivate = input != null && Object.prototype.hasOwnProperty.call(input, 'private_note') && input.private_note !== undefined;
+    if (hasCamelPrivate && hasSnakePrivate) {
+      throw Object.assign(new Error('Provide either privateNote or private_note, not both.'), { status: 400 });
+    }
+    const rawPrivate = hasCamelPrivate ? input.privateNote : (hasSnakePrivate ? input.private_note : undefined);
+    if (rawPrivate != null && typeof rawPrivate !== 'string') {
+      throw Object.assign(new Error('Private note must be a string.'), { status: 400 });
+    }
+    const normPrivate = rawPrivate == null ? '' : rawPrivate.replace(/\r\n?/g, '\n').trim();
+    if (normPrivate.length > 1000) {
+      throw Object.assign(new Error('Private note must be 1,000 characters or fewer.'), { status: 400 });
+    }
+    const privateNote = normPrivate || null;
     const allowedOrigins = buildAllowedOrigins(urls.publicBase, urls.allowedLinkOrigins);
     const message = normMsg;
     const source = VALID_SOURCES.has(input?.source) ? input.source : 'web';
@@ -223,7 +243,7 @@ export function openAskStore(dbPath, { eventSchema = 'wip.ask.alert.v1' } = {}) 
 
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
-    stmtInsert.run(id, now, now, source, senderName, section, url, quote, message, followUpOf);
+    stmtInsert.run(id, now, now, source, senderName, section, url, quote, message, privateNote, followUpOf);
     const submission = rowToRecord(stmtGet.get(id));
     const replyUrl = urls.publicBase ? `${urls.publicBase.replace(/\/$/, '')}/ask/${id}` : `/ask/${id}`;
     const inboxUrl = urls.inboxBase ? `${urls.inboxBase.replace(/\/$/, '')}/ask/inbox#${id}` : `/ask/inbox#${id}`;
@@ -235,10 +255,11 @@ export function openAskStore(dbPath, { eventSchema = 'wip.ask.alert.v1' } = {}) 
     if (!isUuid(id)) return null;
     const rec = rowToRecord(stmtGet.get(id));
     if (!rec || rec.status === 'hidden') return null;
-    if (rec.status !== 'answered') {
-      return { ...rec, replyText: null, repliedAt: null };
+    const { privateNote: _privateNote, ...pub } = rec;
+    if (pub.status !== 'answered') {
+      return { ...pub, replyText: null, repliedAt: null };
     }
-    return rec;
+    return pub;
   }
 
   function getCounts() {
