@@ -28,7 +28,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createAskMcp, resolveToolNames } from './mcp.mjs';
+import { createAskMcp, resolveReplyExpectation, resolveToolNames, resolveTopics } from './mcp.mjs';
 import { createAlertHub } from './notify.mjs';
 import {
   renderAskLanding,
@@ -201,6 +201,8 @@ export function parseArgs(argv) {
     siteName: process.env.ASK_SITE_NAME || fromFile.siteName || null,
     serverName: process.env.ASK_SERVER_NAME || fromFile.serverName || 'wip-ask',
     placeholder: process.env.ASK_PLACEHOLDER || fromFile.placeholder || null,
+    replyExpectation: process.env.ASK_REPLY_EXPECTATION ?? fromFile.replyExpectation ?? null,
+    topics: fromFile.topics ?? null,
     timeZone: process.env.ASK_TIME_ZONE || fromFile.timeZone || 'UTC',
     publicBase: process.env.ASK_PUBLIC_BASE || fromFile.publicBase || null,
     inboxBase: process.env.ASK_INBOX_BASE || fromFile.inboxBase || null,
@@ -354,6 +356,8 @@ export async function startAskService(opts = {}) {
   const extraInboxOrigins = parseOriginList(opts.inboxAllowedOrigins, 'ASK_INBOX_ALLOWED_ORIGINS');
   const allowedLinkOrigins = parseOriginList(opts.allowedLinkOrigins, 'ASK_ALLOWED_LINK_ORIGINS');
   const resolvedToolNames = resolveToolNames(opts.toolNames);
+  const resolvedTopics = resolveTopics(opts.topics);
+  const resolvedReplyExpectation = resolveReplyExpectation(opts.replyExpectation);
   let validatedCorsOrigin = null;
   if (opts.mcpCorsOrigin != null && opts.mcpCorsOrigin !== '') {
     const parsedCors = parseOriginList([opts.mcpCorsOrigin], 'ASK_MCP_CORS_ORIGIN');
@@ -438,18 +442,27 @@ export async function startAskService(opts = {}) {
     return sendJson(res, status, { error: err.message || 'Request failed.' });
   }
 
-  const pageOpts = (page = 'public') => ({
+  const pageOpts = (page = 'public', extra = {}) => ({
     publicBase,
     ownerName,
     siteName,
     serverName,
     toolNames: mcp?.toolNames || opts.toolNames || null,
+    mcpEndpoint: (page === 'inbox' || page === 'not-found') ? null : `${publicBase}/ask/mcp`,
     placeholder,
+    replyExpectation: resolvedReplyExpectation,
     timeZone,
     siteShell,
     headExtra,
     bodyEnd: resolveBodyEnd({ page, publicBase, inboxBase }),
+    ...extra,
   });
+
+  const resolveTopicForQuery = (u) => {
+    const rawFor = u.searchParams.get('for');
+    if (!rawFor) return null;
+    return resolvedTopics.bySlug.get(rawFor.trim().toLowerCase()) || null;
+  };
 
   const publicServer = http.createServer(async (req, res) => {
     try {
@@ -463,6 +476,7 @@ export async function startAskService(opts = {}) {
       }
 
       if (p === '/ask/mcp') {
+        const mcpLinkHeaders = { Link: `<${publicBase}/ask/mcp>; rel="mcp"` };
         if (req.method === 'OPTIONS') {
           res.writeHead(204, corsHeaders);
           return res.end();
@@ -470,14 +484,14 @@ export async function startAskService(opts = {}) {
         if (isRead) {
           const accept = String(req.headers.accept || '');
           if (accept.includes('text/html')) {
-            return sendHtml(res, 200, renderers.renderMcpBrowserPage({ ...pageOpts('mcp'), tools: mcp.tools }), frameDenyHeaders);
+            return sendHtml(res, 200, renderers.renderMcpBrowserPage({ ...pageOpts('mcp'), tools: mcp.tools }), { ...frameDenyHeaders, ...mcpLinkHeaders });
           }
           return sendJson(res, 200, {
             name: serverName,
             endpoint: mcp.endpoint,
             transport: 'streamable-http',
             tools: mcp.tools.map((t) => t.name),
-          }, corsHeaders);
+          }, { ...corsHeaders, ...mcpLinkHeaders });
         }
         if (req.method === 'POST') {
           if (corsOrigin && !isAllowedMcpOrigin(req, corsOrigin)) {
@@ -509,11 +523,19 @@ export async function startAskService(opts = {}) {
       }
 
       if (p === '/ask' && isRead) {
-        return sendHtml(res, 200, renderers.renderAskLanding(pageOpts('landing')), frameDenyHeaders);
+        const topic = resolveTopicForQuery(u);
+        return sendHtml(res, 200, renderers.renderAskLanding(pageOpts('landing', { topic })), {
+          ...frameDenyHeaders,
+          Link: `<${publicBase}/ask/mcp>; rel="mcp"`,
+        });
       }
 
       if (p === '/ask/connect' && isRead) {
-        return sendHtml(res, 200, renderers.renderConnectPage(pageOpts('connect')), frameDenyHeaders);
+        const topic = resolveTopicForQuery(u);
+        return sendHtml(res, 200, renderers.renderConnectPage(pageOpts('connect', { topic })), {
+          ...frameDenyHeaders,
+          Link: `<${publicBase}/ask/mcp>; rel="mcp"`,
+        });
       }
 
       if (p === '/ask/api/submissions' && req.method === 'POST') {
@@ -547,6 +569,7 @@ export async function startAskService(opts = {}) {
           replyUrl: `${publicBase}/ask/${submission.id}`,
           checkUrl: `${publicBase}/ask/api/submissions/${submission.id}`,
           followUpOf: submission.followUpOf,
+          privateNoteSaved: Boolean(submission.privateNote),
         });
       }
 
@@ -575,7 +598,10 @@ export async function startAskService(opts = {}) {
       if (pageMatch && isUuid(pageMatch[1]) && isRead) {
         const sub = store.getPublicSubmission(pageMatch[1]);
         if (!sub) return sendHtml(res, 404, renderers.renderNotFoundPage(pageOpts('not-found')), inboxFrameHeaders);
-        return sendHtml(res, 200, renderers.renderSubmissionPage(sub, pageOpts('submission')), inboxFrameHeaders);
+        return sendHtml(res, 200, renderers.renderSubmissionPage(sub, pageOpts('submission')), {
+          ...inboxFrameHeaders,
+          Link: `<${publicBase}/ask/mcp>; rel="mcp"`,
+        });
       }
 
       return sendJson(res, 404, { error: 'Not found.' });
@@ -759,6 +785,8 @@ export async function startAskService(opts = {}) {
     serverName,
     toolNames: resolvedToolNames,
     allowedLinkOrigins,
+    topics: resolvedTopics,
+    replyExpectation: resolvedReplyExpectation,
   });
 
   log(`public listening on ${publicUrl} | inbox listening on ${inboxUrl}`);

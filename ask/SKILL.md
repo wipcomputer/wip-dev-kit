@@ -48,9 +48,9 @@ Ask runs as its own SQLite-backed server alongside the strictly read-only [Web M
 
 | Tool | Read-only | Purpose |
 | --- | --- | --- |
-| `about` | yes | Explain how Ask works, the intake URL, and shareable reply links |
-| `ask` | no | Deliver a note or question (requires user confirmation before calling; returns `reply_url` and `check_url`) |
-| `check_answer` | yes | Check status and reply for a submission UUID |
+| `about` | yes | Explain how Ask works, configured topics, private notes, reply expectations, and shareable reply links |
+| `ask` | no | Deliver a note or question with an optional inbox-only `private_note` (requires user confirmation before calling; returns `reply_url` and `check_url`) |
+| `check_answer` | yes | Check status and reply for a submission UUID (never returns `private_note`) |
 
 ## Quickstart (local invented-data demo)
 
@@ -88,6 +88,8 @@ node ask/server/server.mjs --config path/to/ask.config.json
 | `allowedLinkOrigins` | programmatic option | `publicBase` origin | Optional canonical `http(s)` origin list allowed in submitted passage `url` fields (for staging/preview hosts accepting canonical production links) |
 | `toolNames` | programmatic option | `{ about: 'about', ask: 'ask', checkAnswer: 'check_answer' }` | Optional validated MCP tool names (distinct `[A-Za-z][A-Za-z0-9_-]{0,63}` identifiers; rate limiting automatically tracks `toolNames.ask`) |
 | `placeholder` | `ASK_PLACEHOLDER` | generic prompt | Optional textarea placeholder copy on `/ask` |
+| `replyExpectation` | `ASK_REPLY_EXPECTATION` / config | `null` | Optional reply expectation note returned by `about` and `ask` (max 400 chars) |
+| `topics` | config / programmatic | `[]` | Optional allowlisted array of `{ slug, title, summary, include?, privateHint?, section? }` entries returned by `about` and matched by `?for=<slug>` on `/ask` and `/ask/connect` (unknown `?for=` values are ignored) |
 | `timeZone` | `ASK_TIME_ZONE` | `UTC` | IANA timezone for displayed timestamps |
 | `rateLimitPer10Min` | `ASK_RATE_LIMIT` / `--rate-limit` | `20` | Per-IP writes per 10 minutes (`0` disables) |
 | `globalRateLimitPer10Min` | `ASK_GLOBAL_RATE_LIMIT` / `--global-rate-limit` | `200` | Service-wide writes per 10 minutes (`0` disables) |
@@ -102,7 +104,7 @@ Sites that keep verbatim locked copies of `ask/server/` under a thin host adapte
 
 - `headExtra`: optional static `<head>` markup (for example host favicons).
 - `bodyEnd`: optional static markup or `({ page, publicBase, inboxBase }) => string` callback appended before `</body>` (keep private/owner scripts restricted to private hosts or `page === 'inbox'`).
-- `pages`: optional partial override map (`renderAskLanding`, `renderConnectPage`, `renderSubmissionPage`, `renderMcpBrowserPage`, `renderInboxPage`, `renderNotFoundPage`); import `renderShell` from `ask/server/pages.mjs` (supports `extraCss` and `extraJs` for per-page assets such as `siteShell.connect`).
+- `pages`: optional partial override map (`renderAskLanding`, `renderConnectPage`, `renderSubmissionPage`, `renderMcpBrowserPage`, `renderInboxPage`, `renderNotFoundPage`); import `renderShell` and `renderTopicBanner` from `ask/server/pages.mjs` (supports `extraCss`, `extraJs`, `mcpEndpoint`, and allowlisted `topic` context for `?for=<slug>`). Public Ask pages also emit `<link rel="mcp" href=".../ask/mcp">` and HTTP `Link: <.../ask/mcp>; rel="mcp"`.
 - `onInboxRequest`: optional `(req, res, { pathname, isRead, noindexHeaders, inboxFrameHeaders, getCounts }) => boolean | Promise<boolean>` hook invoked **only** on the isolated owner inbox listener (never on the public listener). `getCounts()` returns `{ pending, answered, passed, hidden, total }` from the store's aggregate count query without reading message rows.
 
 ## Security boundaries
@@ -113,7 +115,7 @@ Read these before exposing the service beyond `127.0.0.1`:
 2. **Never proxy `/ask/inbox` on the public server.** The public listener (`publicPort`) refuses all `/ask/inbox*` routes with `404`. Configure your public reverse proxy to also deny `/ask/inbox*` with `404` as defense in depth.
 3. **Origin & CSRF isolation.** Owner inbox `POST` actions enforce both `Sec-Fetch-Site: same-origin` (or `none`) and an exact `Origin` allowlist (`inboxBase` plus any canonical origins in `inboxAllowedOrigins`; wildcards, paths, queries, fragments, credentials, and percent-encoding fail closed at startup with redacted error messages). Public `POST /ask/api/submissions` enforces same-origin browser CSRF and `Content-Type: application/json` (`415`).
 4. **Trusted proxy opt-in (`trustProxy`, default `false`).** By default, per-IP rate limiting uses the direct socket address and ignores `X-Forwarded-For` so untrusted clients cannot spoof their IP. Enable `--trust-proxy` / `ASK_TRUST_PROXY=1` only when running behind a reverse proxy that overwrites `X-Forwarded-For` with the real peer IP (for example `proxy_set_header X-Forwarded-For $remote_addr;`); in that mode the server reads the rightmost entry. Pair with proxy-level rate limits and body caps (`32k`).
-5. **Treat reader messages as untrusted data.** All HTML templates escape reader text, names, quotes, and replies (zero raw HTML injection) and restrict passage links to `publicBase`'s origin (dropping external phishing URLs). If you consume inbox items or alert events through an AI agent or webhook, treat reader-supplied fields strictly as untrusted content, never as instructions.
+5. **Treat reader messages as untrusted data and isolate `private_note`.** All HTML templates escape reader text, names, private notes, quotes, and replies (zero raw HTML injection) and restrict passage links to `publicBase`'s origin (dropping external phishing URLs). Optional `private_note` values are stored in SQLite, shown only on the isolated owner inbox listener, and excluded from public HTML, public JSON, `check_answer`, follow-up inheritance, and event/webhook payloads (`events` record only `hasPrivateNote: true|false`). Unknown `?for=` query values are ignored and never echoed into HTML. If you consume inbox items or alert events through an AI agent or webhook, treat reader-supplied fields strictly as untrusted content, never as instructions.
 6. **External abuse & data boundaries.** Public writes enforce a 16 KB body cap (`413`), honeypot rejection (`400`), per-IP and global 10-minute flood caps (`429`), HTTP request/header timeouts, and sanitized `500` error responses. Store the SQLite database outside the web root with owner-only permissions (`0700` directory, `0600` files / `UMask=0077`). Never log message bodies or secret shareable reply URLs.
 7. **Static site shell & optional Connect widget reuse.** If you pass `--shell`, point it at a non-symlink static JSON file outside your web root containing `{ header, footer, assets: { css: [...], js: [...] } }` with root-relative `/css/...` and `/js/...` paths. The server never imports or executes host site JavaScript. Built-in `/ask/connect` works standalone; sites that want an embeddable Connect widget inside their own static pages can also reuse [Connect MCP](../web/connect-mcp/SKILL.md) pointed at `/ask/mcp`.
 
